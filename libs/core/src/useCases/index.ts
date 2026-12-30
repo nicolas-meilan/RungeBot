@@ -73,7 +73,7 @@ const notifying = <T extends object>(
 
 export const createServices = (repos: Repositories, { onChange, http, onMusicUsage }: ServicesOptions = {}): Services => ({
   commands: notifying(createCommandService(repos), 'commands', [
-    'addCommand', 'updateCommand', 'updateDescription', 'removeCommand', 'setDefaultValues', 'addDefaultValue', 'removeDefaultValues',
+    'addCommand', 'updateCommand', 'updateDescription', 'setCounter', 'removeCommand', 'setDefaultValues', 'addDefaultValue', 'removeDefaultValues',
   ], onChange),
   reactions: notifying(createReactionService(repos), 'reactions', ['addReaction', 'updateReaction', 'removeReaction'], onChange),
   events: notifying(createEventService(repos), 'events', ['addEvent', 'removeEvent'], onChange),

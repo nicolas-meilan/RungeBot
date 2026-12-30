@@ -12,6 +12,10 @@ export const RUNTIME_VARIABLES = {
   USER: 'USER',
   /** The text sent after the command. */
   VALUE: 'VALUE',
+  /** Whoever the message of a command names, or whoever used it when it names nobody. */
+  MENTIONED_USER: 'MENTIONED_USER',
+  /** How many times the command was used; {COUNTER.alias} reads the counter of another command. */
+  COUNTER: 'COUNTER',
   /** JSON received by a command, or the Twitch event payload. */
   DATA: 'DATA',
   /** The channel lists. */

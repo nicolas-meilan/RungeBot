@@ -393,7 +393,7 @@ const RecipeIntro = ({ site }: { site: DocsSite }) => {
   const { t } = useTranslation();
   return (
     <p className="m-0 max-w-3xl text-[15px] leading-relaxed text-fg-soft">
-      {t('docs.recipeIntro')} <a href={site.homes[site.language]}>{t('docs.recipeIntroLink')}</a>
+      {t('docs.recipeIntro')} <a href={site.homes[site.language]}>{t('docs.recipeIntroLink')}</a> {t('docs.recipeIntroEnd')}
     </p>
   );
 };

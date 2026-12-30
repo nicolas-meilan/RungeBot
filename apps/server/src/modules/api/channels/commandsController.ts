@@ -2,7 +2,7 @@ import {
   Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Put, Query, UseGuards,
 } from '@nestjs/common';
 import {
-  Command, CommandDefaults, CreateCommand, createCommandSchema, SetCommandDefaults, setCommandDefaultsSchema, UpdateCommand, updateCommandSchema,
+  Command, CommandDefaults, CreateCommand, createCommandSchema, SetCommandDefaults, setCommandDefaultsSchema, SetCommandCounter, setCommandCounterSchema, UpdateCommand, updateCommandSchema,
 } from '@runge-bot/contracts/channels';
 import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
 import type { ChatCommand } from '@runge-bot/core/domain/commands';
@@ -14,13 +14,14 @@ import { CurrentChannel, PanelGuard } from '../panelGuard';
 import { runUseCase, ZodBody } from './validation';
 
 /** A command as the panel reads it: the definition always carries its separator, / when none is stored. */
-const toCommand = ({ id, aliases, definition, description, allowedRoles, isSubcommand }: ChatCommand): Command => ({
+const toCommand = ({ id, aliases, definition, description, allowedRoles, isSubcommand, counter }: ChatCommand): Command => ({
   id,
   aliases,
   definition: { ...definition, argumentSeparator: definition.argumentSeparator ?? COMMAND_DELIMITER } as Command['definition'],
   description,
   allowedRoles,
   isSubcommand,
+  counter,
 });
 
 /** The stored commands of a channel, subcommands included. */
@@ -79,6 +80,15 @@ export class CommandsController {
     @Body(new ZodBody(updateCommandSchema)) body: UpdateCommand,
   ): Promise<Command> {
     return toCommand(await runUseCase(() => this.services.commands.updateDescription(channel.databaseId, alias, body.description)));
+  }
+
+  @Put(':alias/counter')
+  async setCounter(
+    @CurrentChannel() channel: PanelChannel,
+    @Param('alias') alias: string,
+    @Body(new ZodBody(setCommandCounterSchema)) body: SetCommandCounter,
+  ): Promise<Command> {
+    return toCommand(await runUseCase(() => this.services.commands.setCounter(channel.databaseId, alias, body.counter)));
   }
 
   /** Removes one alias; the command goes too when it was its last one. */

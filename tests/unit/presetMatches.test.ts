@@ -19,6 +19,7 @@ describe('the presets a message may ask for', () => {
     ['un comando para hacerle un shoutout a otro streamer', 'shoutout'],
     ['comando que muestre cuántos viewers hay', 'viewers'],
     ['a command that opens a prediction', 'prediction'],
+    ['un !dado que tire un número del 1 al 6', 'dice'],
     ['can you make a command to clear the chat?', 'clear-chat'],
   ])('finds what "%s" asks for', (text, id) => {
     expect(idsFor(text)).toContain(id);
@@ -26,7 +27,7 @@ describe('the presets a message may ask for', () => {
   });
 
   it.each([
-    'haceme un comando !hola que salude', 'un !dado que tire un número del 1 al 6', '¿cómo funciona !followage?', 'borrá !ban',
+    'haceme un comando !hola que salude', 'un !sorteador que diga un número del 1 al 6', '¿cómo funciona !followage?', 'borrá !ban',
     'cambiá el comando !titulo para que lo usen los vips', 'sacá el modo lento del comando !hola', 'comando !titulo que diga: El faro', 'gracias!',
     'cada 20 minutos recordá en el chat que me sigan', 'mostrá en pantalla un texto cuando me hacen un raid', 'when someone raids me, thank them',
     'comando !color que elija al azar entre rojo, verde y azul',
@@ -49,12 +50,12 @@ describe('the presets a message may ask for', () => {
       ['followage', 'haceme !followage', true], ['uptime', '!uptime', true], ['shoutout-text', '!so', true],
     ]);
     expect(parts('quiero !viewers y que salga una alerta en pantalla')).toEqual([['viewers', 'quiero !viewers', false]]);
-    expect(parts('a !title and a !dice')).toEqual([['title', 'a !title', false]]);
+    expect(parts('a !title and a !quiz')).toEqual([['title', 'a !title', false]]);
     expect(matchPresets('un comando para banear y otro para desbanear').map(({ id }) => id)).toEqual(expect.arrayContaining(['ban', 'unban']));
   });
 
   it('leaves alone a command of the channel that something else is asked about', () => {
-    const own = { id: 1, aliases: ['so'], definition: { response: 'x' }, description: '', allowedRoles: ['BASIC'], isSubcommand: false };
+    const own = { id: 1, aliases: ['so'], definition: { response: 'x' }, description: '', allowedRoles: ['BASIC'], isSubcommand: false, counter: 0 };
     const offered = (text: string) => presetsFor(text, matchPresets(text), [own], 'es', () => (key) => key).map(({ id }) => id);
     expect(offered('hacé que !so también muestre una alerta')).not.toContain('shoutout-text');
     expect(offered('creá !so')[0]).toBe('shoutout-text');

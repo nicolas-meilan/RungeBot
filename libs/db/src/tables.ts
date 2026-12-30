@@ -67,6 +67,8 @@ export interface ChatCommandValueTable {
   value: string;
   description: string;
   is_subcommand: Generated<number>;
+  /** What {COUNTER} shows; it goes up each time the command runs with it. */
+  counter: Generated<number>;
 }
 
 /** The roles that can run a command, each on its own; none means only the broadcaster. */

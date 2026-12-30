@@ -9,7 +9,7 @@ import { aliasLabel, argumentNames, optionalNames, words, type CommandForm } fro
 const OTHER = 'other';
 
 /** As tall with the select as without it, so nothing under it moves while the response is written. */
-const boxClass = 'flex min-h-[52px] flex-wrap items-center gap-x-6 gap-y-2 rounded-lg px-3.5 py-2.5';
+const boxClass = 'flex min-h-[62px] flex-wrap items-center gap-x-6 gap-y-2 rounded-lg px-3.5 py-2.5';
 
 /** How a separator looks between two arguments, as people type it. */
 const between = (separator: string): string => (separator === ' ' ? ' ' : separator === ',' ? ', ' : ` ${separator} `);
@@ -24,16 +24,16 @@ export const CommandArguments = ({ form, onChange }: {
 }) => {
   const { t } = useTranslation();
   const names = argumentNames(form);
+  const alias = (words(form.aliases)[0] ?? t('commandEditor.arguments.anyCommand')).replace(/^!/, '');
   if (names.length === 0) {
     return (
       <p className={cn(boxClass, 'm-0 bg-bg/40 text-[13px] text-fg-muted')}>
-        <span className="flex min-w-0 items-center gap-2"><CornerDownRight className="size-4 shrink-0" aria-hidden />{t('commandEditor.arguments.none')}</span>
+        <span className="flex min-w-0 items-center gap-2"><CornerDownRight className="size-4 shrink-0" aria-hidden />{t('commandEditor.arguments.none', { typed: `${aliasLabel(alias)} ${t('commandEditor.arguments.example', { separator: between(form.argumentSeparator) })}` })}</span>
       </p>
     );
   }
   const optional = optionalNames(form);
   const typed = [...names.filter((name) => !optional.includes(name)), ...optional];
-  const alias = (words(form.aliases)[0] ?? t('commandEditor.arguments.anyCommand')).replace(/^!/, '');
   // The engine does not take an optional argument in the URL.
   const canBeOptional = names.filter((name) => optional.includes(name) || (form.hasRequest && !form.url.includes(`{${name}}`)));
   const { argumentSeparator } = form;

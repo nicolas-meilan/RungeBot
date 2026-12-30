@@ -6,7 +6,7 @@ const ROLES = ['BASIC', 'SUBSCRIPTOR', 'VIP', 'MOD', 'BOT'];
 const preset = twitchPreset('en', 'followage-of');
 const userId = preset.subcommands[0]!;
 const store = (command: CreateCommand, changes: Partial<Command> = {}): Command => ({
-  id: 1, description: '', allowedRoles: ['BASIC'], isSubcommand: true, ...command, ...changes,
+  id: 1, description: '', allowedRoles: ['BASIC'], isSubcommand: true, counter: 0, ...command, ...changes,
 });
 const taken = store({ aliases: ['userid'], definition: { response: 'hi' } });
 /** The name the preset calls its subcommand by, in both places it appears. */

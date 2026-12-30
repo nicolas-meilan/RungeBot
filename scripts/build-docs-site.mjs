@@ -68,6 +68,12 @@ await writeFile(join(dist, 'docs/ai.md'), server.aiGuide());
 const languageRoot = (language) => (language === 'en' ? siteBase : `${siteBase}${language}/`);
 const pageAddress = (language, path) => `${languageRoot(language)}${path.replace(/^\//, '')}`;
 
+// The image a page is shared with: its own (apps/landing/public/og, drawn by the landing's og-image script) or the site's.
+const shareImageOf = (language, page) => {
+  const own = `og/${page.path.replace(/^\/docs\/|\/$/g, '').replaceAll('/', '-')}-${language}.jpg`;
+  return existsSync(join(dist, own)) ? own : 'og.png';
+};
+
 const OG_LOCALES = { en: 'en_US', es: 'es_AR' };
 
 // What search engines read of a page (schema.org): where it is in the site, and that it is an article of the guide.
@@ -101,7 +107,7 @@ const structuredDataOf = (language, page, { title, description, docsTitle }, pag
         url: address,
         mainEntityOfPage: address,
         ...(page.checked && { dateModified: page.checked }),
-        image: absolute(`${siteBase}og.png`),
+        image: absolute(`${siteBase}${shareImageOf(language, page)}`),
         publisher: { '@type': 'Organization', name: 'RungeBot', url: absolute(siteBase), logo: absolute(`${siteBase}logo.png`) },
       },
     ],
@@ -130,7 +136,7 @@ const headOf = (language, page, rendered, pages) => {
     `<meta property="og:title" content="${escapeHtml(title)}" />`,
     `<meta property="og:description" content="${escapeHtml(description)}" />`,
     `<meta property="og:url" content="${absolute(pageAddress(language, page.path))}" />`,
-    `<meta property="og:image" content="${absolute(`${siteBase}og.png`)}" />`,
+    `<meta property="og:image" content="${absolute(`${siteBase}${shareImageOf(language, page)}`)}" />`,
     '<meta property="og:image:width" content="1200" />',
     '<meta property="og:image:height" content="630" />',
     `<meta property="og:locale" content="${OG_LOCALES[language]}" />`,

@@ -14,6 +14,7 @@ import { FormSkeleton } from '../ui/Skeleton';
 import { Switch } from '../ui/Switch';
 import { GuideLink } from '../docs/GuideLink';
 import { RecipeLink } from '../docs/GuideLink';
+import { SettingsTabs } from './SettingsTabs';
 import { DesktopSettings } from '../desktop/DesktopSettings';
 import { PrivacySettings } from '../telemetry/StatsSettings';
 import { LanguageSelect } from '../i18n/LanguageSelect';
@@ -240,6 +241,7 @@ export const SettingsPage = () => {
   return (
     <>
       <PageHeader title={isAiPage ? t('settings.aiTitle') : t('settings.title')} description={isAiPage ? t('settings.aiDescription') : t('settings.description')} actions={isAiPage ? <><GuideLink page="ai" /><RecipeLink group="basics" recipeId="groq-chat-ai" label={t('settings.aiRecipeLink')} /><GuideHelpButton channelId={channel.id} resource="ai" /></> : <GuideLink page="channel" section="settings" />} />
+      {!isAiPage && <SettingsTabs />}
       {settings.isPending && <FormSkeleton fields={5} />}
       <ErrorMessage error={settings.error} />
       {data && (

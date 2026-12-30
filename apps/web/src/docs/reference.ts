@@ -129,6 +129,32 @@ export const VARIABLES: ReferenceEntry[] = [
     anchor: 'value',
   },
   {
+    name: 'MENTIONED_USER',
+    insert: '{MENTIONED_USER}',
+    contexts: COMMAND,
+    group: 'message',
+    description: {
+      es: 'A quién nombran en el comando, sin la `@`: el primer `@usuario` o, si no hay, la primera palabra. Si no nombran a nadie, quien usó el comando.',
+      en: 'Whom the command names, without `@`; else whoever used it.',
+    },
+    example: { es: '{USER.displayName} abraza a {MENTIONED_USER}', en: '{USER.displayName} hugs {MENTIONED_USER}' },
+    page: 'variables',
+    anchor: 'mentioned-user',
+  },
+  {
+    name: 'COUNTER',
+    insert: '{COUNTER}',
+    contexts: COMMAND,
+    group: 'message',
+    description: {
+      es: 'El contador del comando: suma uno cada vez que se usa. `{COUNTER.nombre}` muestra el de otro comando sin sumar, también en eventos, reacciones y timers.',
+      en: 'Uses of the command, adding one. `{COUNTER.name}` reads another command\'s.',
+    },
+    example: { es: 'Muertes: {COUNTER}', en: 'Deaths: {COUNTER}' },
+    page: 'variables',
+    anchor: 'counter',
+  },
+  {
     name: 'DATA',
     insert: '{DATA.}',
     contexts: [...COMMAND, 'event'],
@@ -401,8 +427,8 @@ export const REQUEST_VARIABLES: ReferenceEntry[] = [
     group: 'request',
     secret: true,
     description: {
-      es: 'Cualquier otro nombre en mayúsculas es una variable del canal (sección Variables), como la clave de una API.',
-      en: 'Any other uppercase name is a variable of the channel (Variables section), such as an API key.',
+      es: 'Cualquier otro nombre en mayúsculas es una variable del canal (Configuración → Variables privadas), como la clave de una API.',
+      en: 'Any other uppercase name is a variable of the channel (Settings → Private variables), such as an API key.',
     },
     page: 'variables',
     anchor: 'own',

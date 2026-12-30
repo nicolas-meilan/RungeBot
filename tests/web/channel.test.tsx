@@ -35,13 +35,24 @@ describe('channel layout', () => {
     await screen.findByRole('heading', { level: 1, name: 'streamer' });
     expect(sections()).toEqual([
       'Home', 'Commands', 'Reactions', 'Events', 'Timers', 'Lists',
-      'Alerts', 'Music', 'Giveaways', 'Artificial Intelligence', 'Bot', 'Variables', 'Settings', 'Export & import',
+      'Alerts', 'Music', 'Giveaways', 'Artificial Intelligence', 'Bot', 'Settings',
     ]);
 
     await chooseOption('Channel', 'friend (moderator)');
     expect(await screen.findByRole('heading', { level: 1, name: 'friend' })).toBeTruthy();
     expect(sections()).toEqual(['Home', 'Commands', 'Reactions', 'Events', 'Timers', 'Lists', 'Music', 'Giveaways']);
     expect(screen.getByLabelText('Channel').textContent).toBe('friend (moderator)');
+  });
+
+  it('keeps private variables and export as tabs of Settings, which the menu marks there too', async () => {
+    mockSession();
+    mockStatus();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/variables');
+    const tabs = within(await screen.findByRole('navigation', { name: 'Settings' }));
+    expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['General', 'Private variables', 'Export & import']);
+    expect(tabs.getByRole('link', { name: 'Private variables' }).getAttribute('aria-current')).toBe('page');
+    const menu = within(screen.getByRole('navigation', { name: 'Panel' }));
+    expect(menu.getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page');
   });
 
   it('redirects a channel outside the session to the first assigned channel', async () => {

@@ -28,7 +28,7 @@ export const isMusicError = (error: unknown): error is MusicError => error insta
 /** YouTube does not allow a smaller player. */
 export const MIN_MUSIC_VIDEO_SIZE = 200;
 export const MAX_MUSIC_QUEUE = 100;
-export const MAX_MUSIC_PLAYLIST = 500;
+export const MAX_MUSIC_PLAYLIST = 1_000;
 export const MIN_MUSIC_DURATION_SECONDS = 30;
 export const MAX_MUSIC_DURATION_SECONDS = 86_400;
 

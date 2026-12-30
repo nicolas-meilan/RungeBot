@@ -8,7 +8,6 @@ import type { CommandRole, CommandStep, DocsLanguage, Recipe } from './model';
  */
 
 const TWITCH_HEADERS_USER = { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
-const TWITCH_HEADERS_BOT = { Authorization: 'Bearer {TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
 
 const presetStep = ({ aliases, description, allowedRoles, isSubcommand, definition }: CreateCommand): CommandStep => ({
   kind: 'command',
@@ -20,11 +19,14 @@ const presetStep = ({ aliases, description, allowedRoles, isSubcommand, definiti
   ...(definition.request ? { request: definition.request as CommandStep['request'] } : {}),
 });
 
-/** The commands of the panel's own Twitch presets, each after the subcommands it calls, so a recipe never differs from them. */
-const presetSteps = (language: DocsLanguage, ids: string[]): CommandStep[] => ids.flatMap((id) => {
-  const { command, subcommands } = twitchPreset(language, id);
-  return [...subcommands, command].map(presetStep);
-});
+/** The commands of the panel's own Twitch presets, each after the subcommands it calls (once), so a recipe never differs from them. */
+const presetSteps = (language: DocsLanguage, ids: string[]): CommandStep[] => {
+  const steps = ids.flatMap((id) => {
+    const { command, subcommands } = twitchPreset(language, id);
+    return [...subcommands, command].map(presetStep);
+  });
+  return steps.filter(({ aliases }, index) => steps.findIndex((step) => step.aliases[0] === aliases[0]) === index);
+};
 
 export const RECIPES: Recipe[] = [
   {
@@ -262,112 +264,129 @@ export const RECIPES: Recipe[] = [
   {
     id: 'shoutout',
     group: 'basics',
-    topics: ['commands', 'functions'],
+    topics: ['commands', 'requests'],
+    presets: ['shoutout-text', 'shoutout'],
+    api: [
+      { method: 'GET', url: 'https://api.twitch.tv/helix/users', status: 200, json: { data: [{ id: '9001', login: 'beto', display_name: 'Beto' }] } },
+      { method: 'GET', url: 'https://api.twitch.tv/helix/channels', status: 200, json: { data: [{ broadcaster_id: '9001', broadcaster_login: 'beto', broadcaster_name: 'Beto', game_name: 'Minecraft' }] } },
+      { method: 'POST', url: 'https://api.twitch.tv/helix/chat/shoutouts', status: 204, json: null },
+    ],
     content: {
       es: {
-        title: 'Shoutout para moderadores',
-        summary: 'Un comando solo para moderadores que recomienda otro canal.',
-        steps: [
-          { kind: 'command', aliases: ['so'], roles: ['MOD'], response: '📣 Vayan a seguir a @{username=({canal})}: twitch.tv/{username=({canal})} 💜', description: 'Recomienda un canal' },
-        ],
+        title: 'Comando !so: shoutout con el último juego',
+        summary: 'Tus moderadores recomiendan otro canal con !so, que dice a qué jugó por última vez, y con !shoutout hacen el shoutout oficial de Twitch.',
+        steps: presetSteps('es', ['shoutout-text', 'shoutout']),
         conversation: [
-          { kind: 'chat', user: 'mod', message: '!so @Beto', replies: ['📣 Vayan a seguir a @beto: twitch.tv/beto 💜'] },
+          { kind: 'chat', user: 'mod', message: '!so @Beto', replies: ['💜 Sigan a Beto en https://twitch.tv/beto (última categoría: Minecraft)'] },
+          { kind: 'chat', user: 'mod', message: '!shoutout beto', replies: ['📣 Shoutout para beto'] },
           { kind: 'chat', user: 'viewer', message: '!so @Beto', replies: ['You are not allowed to do that'] },
         ],
         notes: [
-          'Con `MOD` solo lo usan los moderadores (y tú, que siempre puedes).',
-          '`{username=(...)}` saca la `@` y pasa el nombre a minúsculas, así el link funciona aunque escriban `@Beto`.',
+          '`!so` es un mensaje de tu bot: le pregunta a Twitch el nombre del canal y su última categoría, y arma el enlace.',
+          '`!shoutout` usa el shoutout de Twitch, el que muestra la tarjeta para seguir al canal. Funciona solo en vivo y cada 2 minutos como mucho.',
+          'Con `MOD` solo los usan los moderadores (y tú, que siempre puedes). Da igual si escriben `@Beto` o `beto`.',
+          'Si solo quieres el enlace, sin consultar a Twitch, alcanza con esta respuesta: `📣 Vayan a seguir a @{username=({canal})}: twitch.tv/{username=({canal})} 💜`.',
           'Los mensajes fijos del bot, como el de permiso denegado, están en inglés.',
         ],
       },
       en: {
-        title: 'Shoutout for moderators',
-        summary: 'A command only moderators can use that recommends another channel.',
-        steps: [
-          { kind: 'command', aliases: ['so'], roles: ['MOD'], response: '📣 Go follow @{username=({channel})}: twitch.tv/{username=({channel})} 💜', description: 'Recommends a channel' },
-        ],
+        title: '!so command: shoutout with the last game played',
+        summary: 'Your moderators recommend another channel with !so, which says what it last played, and give Twitch\'s official shoutout with !shoutout.',
+        steps: presetSteps('en', ['shoutout-text', 'shoutout']),
         conversation: [
-          { kind: 'chat', user: 'mod', message: '!so @Beto', replies: ['📣 Go follow @beto: twitch.tv/beto 💜'] },
+          { kind: 'chat', user: 'mod', message: '!so @Beto', replies: ['💜 Go follow Beto at https://twitch.tv/beto (last category: Minecraft)'] },
+          { kind: 'chat', user: 'mod', message: '!shoutout beto', replies: ['📣 Shoutout to beto'] },
           { kind: 'chat', user: 'viewer', message: '!so @Beto', replies: ['You are not allowed to do that'] },
         ],
         notes: [
-          'With `MOD` only moderators use it (and you, who always can).',
-          '`{username=(...)}` removes the `@` and lowercases the name, so the link works even if they type `@Beto`.',
+          '`!so` is a message of your bot: it asks Twitch for the channel\'s name and its last category, and writes the link.',
+          '`!shoutout` uses Twitch\'s own shoutout, the one that shows the card to follow the channel. It works only while you are live, every 2 minutes at most.',
+          'With `MOD` only moderators use them (and you, who always can). `@Beto` and `beto` both work.',
+          'If you only want the link, without asking Twitch, this response is enough: `📣 Go follow @{username=({channel})}: twitch.tv/{username=({channel})} 💜`.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'lurk',
+    group: 'basics',
+    topics: ['commands', 'functions'],
+    content: {
+      es: {
+        title: 'Comando !lurk: avisar que miras en silencio',
+        summary: 'Quien se queda mirando sin escribir lo avisa con !lurk, y con !volvi cuenta que está de vuelta.',
+        steps: [
+          ...presetSteps('es', ['lurk']),
+          { kind: 'command', aliases: ['volvi', 'unlurk'], response: '👋 ¡{USER.displayName} volvió al chat!', description: 'Avisa que volviste' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!lurk', replies: [{ shown: '👻 Ana se queda mirando en silencio. ¡Gracias por estar!', pattern: '^(👻 Ana se queda mirando en silencio\\. ¡Gracias por estar!|🍿 Ana deja el stream de fondo y se va por palomitas|🥷 Ana desaparece entre las sombras del chat)$' }] },
+          { kind: 'chat', user: 'viewer', message: '!volvi', replies: ['👋 ¡Ana volvió al chat!'] },
+        ],
+        notes: [
+          'Hacer lurk es mirar un stream sin escribir en el chat. El comando deja que esa persona salude sin tener que conversar.',
+          '[`{random=(...)}`](/docs/functions#random) elige una de las frases. Van separadas por comas, así que no pongas comas dentro de una frase.',
+          'Para sumar una frase tuya, agrega una coma y el texto antes del último `)`.',
+          'Si el chat es grande, ponle un **cooldown** al comando para que no se repita muy seguido.',
+        ],
+      },
+      en: {
+        title: '!lurk command: tell chat you are lurking',
+        summary: 'Viewers who stay without chatting say so with !lurk, and tell chat they are back with !unlurk.',
+        steps: [
+          ...presetSteps('en', ['lurk']),
+          { kind: 'command', aliases: ['unlurk', 'back'], response: '👋 {USER.displayName} is back in chat!', description: 'Says you are back' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!lurk', replies: [{ shown: '👻 Ana is lurking. Thanks for being here!', pattern: '^(👻 Ana is lurking\\. Thanks for being here!|🍿 Ana keeps the stream on and goes for popcorn|🥷 Ana vanishes into the shadows of the chat)$' }] },
+          { kind: 'chat', user: 'viewer', message: '!unlurk', replies: ['👋 Ana is back in chat!'] },
+        ],
+        notes: [
+          'To lurk is to watch a stream without typing in chat. The command lets those viewers say hi without having to talk.',
+          '[`{random=(...)}`](/docs/functions#random) picks one of the lines. Commas separate them, so do not use a comma inside a line.',
+          'To add a line of your own, write a comma and the text before the last `)`.',
+          'In a busy chat, give the command a **cooldown** so it does not repeat too often.',
         ],
       },
     },
   },
   {
     id: 'death-counter',
-    group: 'lists',
-    topics: ['lists', 'functions'],
+    group: 'basics',
+    topics: ['commands', 'variables'],
     content: {
       es: {
         title: 'Contador de muertes',
-        summary: 'Un número guardado en una lista que los moderadores suben y cualquiera puede ver.',
+        summary: 'Un número que los moderadores suben y cualquiera puede ver.',
         steps: [
-          { kind: 'list', name: 'contadores', items: [{ key: 'muertes', value: '0' }] },
-          {
-            kind: 'command',
-            aliases: ['muerte'],
-            roles: ['MOD'],
-            response: '{silent=({updatelistitem=(contadores, muertes, {math=({LIST.contadores.find(muertes).value} + 1)})})}💀 Muertes: {LIST.contadores.find(muertes).value}',
-            description: 'Suma una muerte',
-          },
-          { kind: 'command', aliases: ['muertes'], response: '💀 {BROADCASTER} lleva {LIST.contadores.find(muertes).value} muertes', description: 'Muestra el contador' },
-          {
-            kind: 'command',
-            aliases: ['reiniciarmuertes'],
-            roles: ['MOD'],
-            response: '{silent=({updatelistitem=(contadores, muertes, 0)})}Contador de muertes en 0 ✨',
-            description: 'Pone el contador en 0',
-          },
+          { kind: 'command', aliases: ['muerte'], roles: ['MOD'], response: '💀 Muertes: {COUNTER}', description: 'Suma una muerte' },
+          { kind: 'command', aliases: ['muertes'], response: '💀 {BROADCASTER} lleva {COUNTER.muerte} muertes', description: 'Muestra el contador' },
         ],
         conversation: [
           { kind: 'chat', user: 'mod', message: '!muerte', replies: ['💀 Muertes: 1'] },
           { kind: 'chat', user: 'mod', message: '!muerte', replies: ['💀 Muertes: 2'] },
           { kind: 'chat', user: 'viewer', message: '!muertes', replies: ['💀 streamer lleva 2 muertes'] },
-          { kind: 'chat', user: 'mod', message: '!reiniciarmuertes', replies: ['Contador de muertes en 0 ✨'] },
         ],
         notes: [
-          'La lista `contadores` guarda un elemento con clave `muertes`; su `value` es el número.',
-          '`{LIST.contadores.find(muertes).value}` lee ese número; `{math=(... + 1)}` le suma uno.',
-          '`{updatelistitem=(contadores, muertes, ...)}` cambia el `value` del elemento por el texto que le pases. Está dentro de `{silent=(...)}` porque responde `true`, y eso no tiene que aparecer en el chat.',
-          'Después de cambiar una lista, el resto de la respuesta ya ve el valor nuevo.',
+          '`{COUNTER}` suma uno en cada uso; `{COUNTER.muerte}` solo lo muestra.',
+          'El número se cambia en `!muerte`, en el panel.',
         ],
       },
       en: {
         title: 'Death counter',
-        summary: 'A number kept in a list that moderators increase and anyone can see.',
+        summary: 'A number that moderators increase and anyone can see.',
         steps: [
-          { kind: 'list', name: 'counters', items: [{ key: 'deaths', value: '0' }] },
-          {
-            kind: 'command',
-            aliases: ['death'],
-            roles: ['MOD'],
-            response: '{silent=({updatelistitem=(counters, deaths, {math=({LIST.counters.find(deaths).value} + 1)})})}💀 Deaths: {LIST.counters.find(deaths).value}',
-            description: 'Adds a death',
-          },
-          { kind: 'command', aliases: ['deaths'], response: '💀 {BROADCASTER} has died {LIST.counters.find(deaths).value} times', description: 'Shows the counter' },
-          {
-            kind: 'command',
-            aliases: ['resetdeaths'],
-            roles: ['MOD'],
-            response: '{silent=({updatelistitem=(counters, deaths, 0)})}Death counter back to 0 ✨',
-            description: 'Sets the counter to 0',
-          },
+          { kind: 'command', aliases: ['death'], roles: ['MOD'], response: '💀 Deaths: {COUNTER}', description: 'Adds a death' },
+          { kind: 'command', aliases: ['deaths'], response: '💀 {BROADCASTER} has died {COUNTER.death} times', description: 'Shows the counter' },
         ],
         conversation: [
           { kind: 'chat', user: 'mod', message: '!death', replies: ['💀 Deaths: 1'] },
           { kind: 'chat', user: 'mod', message: '!death', replies: ['💀 Deaths: 2'] },
           { kind: 'chat', user: 'viewer', message: '!deaths', replies: ['💀 streamer has died 2 times'] },
-          { kind: 'chat', user: 'mod', message: '!resetdeaths', replies: ['Death counter back to 0 ✨'] },
         ],
         notes: [
-          'The `counters` list keeps one item with the key `deaths`; its `value` is the number.',
-          '`{LIST.counters.find(deaths).value}` reads that number; `{math=(... + 1)}` adds one.',
-          '`{updatelistitem=(counters, deaths, ...)}` sets the item\'s `value` to the text you pass. It is inside `{silent=(...)}` because it answers `true`, which should not show in the chat.',
-          'After a list changes, the rest of the response already sees the new value.',
+          '`{COUNTER}` adds one per use; `{COUNTER.death}` only shows it.',
+          'Change the number on `!death` in the panel.',
         ],
       },
     },
@@ -930,6 +949,82 @@ export const RECIPES: Recipe[] = [
     },
   },
   {
+    id: 'hydration',
+    group: 'events',
+    topics: ['timers', 'lists'],
+    online: true,
+    content: {
+      es: {
+        title: 'Recordatorio para tomar agua en el stream',
+        summary: 'Tu bot te recuerda tomar agua cada 30 minutos mientras estás en vivo, y el chat ve cuántos vasos llevas.',
+        steps: [
+          { kind: 'list', name: 'contadores', items: [{ key: 'vasos', value: '0' }] },
+          { kind: 'timer', name: 'agua', minutes: 30, action: '💧 ¡{BROADCASTER}, hora de tomar agua! Chat, ustedes también. Vasos de hoy: {LIST.contadores.find(vasos).value}' },
+          {
+            kind: 'command',
+            aliases: ['vaso'],
+            roles: ['MOD'],
+            response: '{silent=({updatelistitem=(contadores, vasos, {math=({LIST.contadores.find(vasos).value} + 1)})})}🥤 ¡Salud! Vasos de hoy: {LIST.contadores.find(vasos).value}',
+            description: 'Suma un vaso de agua',
+          },
+          {
+            kind: 'command',
+            aliases: ['reiniciarvasos'],
+            roles: ['MOD'],
+            response: '{silent=({updatelistitem=(contadores, vasos, 0)})}🥤 Vasos en 0',
+            description: 'Pone los vasos en 0',
+          },
+        ],
+        conversation: [
+          { kind: 'timer', name: 'agua', replies: ['💧 ¡streamer, hora de tomar agua! Chat, ustedes también. Vasos de hoy: 0'] },
+          { kind: 'chat', user: 'mod', message: '!vaso', replies: ['🥤 ¡Salud! Vasos de hoy: 1'] },
+          { kind: 'chat', user: 'mod', message: '!reiniciarvasos', replies: ['🥤 Vasos en 0'] },
+        ],
+        notes: [
+          'El [timer](/docs/timers) corre solo mientras estás en vivo. Cambia los 30 minutos por los que quieras.',
+          'Si solo quieres el recordatorio, crea nada más que el timer y borra de su texto lo de los vasos.',
+          'La lista `contadores` guarda el número. Si ya la tienes por [el contador de muertes](/docs/recipes/death-counter), agrégale el elemento `vasos`.',
+          'El número queda guardado entre un stream y otro: usa `!reiniciarvasos` al empezar.',
+          'Para que te lo pida tu chat, usa una [recompensa de puntos de canal](/docs/recipes/rewards) llamada "Hidrátate".',
+        ],
+      },
+      en: {
+        title: 'Hydration reminder: a bot that tells you to drink water',
+        summary: 'Your bot reminds you to drink water every 30 minutes while you are live, and chat sees how many glasses you had.',
+        steps: [
+          { kind: 'list', name: 'counters', items: [{ key: 'glasses', value: '0' }] },
+          { kind: 'timer', name: 'water', minutes: 30, action: '💧 {BROADCASTER}, time to drink some water! You too, chat. Glasses today: {LIST.counters.find(glasses).value}' },
+          {
+            kind: 'command',
+            aliases: ['glass'],
+            roles: ['MOD'],
+            response: '{silent=({updatelistitem=(counters, glasses, {math=({LIST.counters.find(glasses).value} + 1)})})}🥤 Cheers! Glasses today: {LIST.counters.find(glasses).value}',
+            description: 'Adds a glass of water',
+          },
+          {
+            kind: 'command',
+            aliases: ['resetglasses'],
+            roles: ['MOD'],
+            response: '{silent=({updatelistitem=(counters, glasses, 0)})}🥤 Glasses back to 0',
+            description: 'Sets the glasses to 0',
+          },
+        ],
+        conversation: [
+          { kind: 'timer', name: 'water', replies: ['💧 streamer, time to drink some water! You too, chat. Glasses today: 0'] },
+          { kind: 'chat', user: 'mod', message: '!glass', replies: ['🥤 Cheers! Glasses today: 1'] },
+          { kind: 'chat', user: 'mod', message: '!resetglasses', replies: ['🥤 Glasses back to 0'] },
+        ],
+        notes: [
+          'The [timer](/docs/timers) runs only while you are live. Change the 30 minutes to whatever suits you.',
+          'If you only want the reminder, create just the timer and take the glasses out of its text.',
+          'The `counters` list keeps the number. If you already have it for [the death counter](/docs/recipes/death-counter), add the item `glasses` to it.',
+          'The number stays from one stream to the next: use `!resetglasses` when you start.',
+          'To let your chat ask you to drink, use a [channel point reward](/docs/recipes/rewards) called "Hydrate".',
+        ],
+      },
+    },
+  },
+  {
     id: 'countdown',
     group: 'basics',
     topics: ['functions'],
@@ -1045,7 +1140,7 @@ export const RECIPES: Recipe[] = [
           { kind: 'chat', user: 'viewer', message: '!frase', replies: ['💬 "The best way out is always through." — Robert Frost'] },
         ],
         notes: [
-          'La clave se guarda en **Variables** del panel (solo el broadcaster), cifrada; después no se vuelve a mostrar.',
+          'La clave se guarda en **Configuración → Variables privadas** del panel (solo el broadcaster), cifrada; después no se vuelve a mostrar.',
           'Cualquier `{NOMBRE}` en mayúsculas que no sea del bot es una variable tuya. Por seguridad solo puede ir en los **headers**, nunca en la URL, el body ni la respuesta.',
           'La API responde una lista: `{ENDPOINT_RESPONSE.0.quote}` es el campo `quote` del primer elemento.',
         ],
@@ -1067,7 +1162,7 @@ export const RECIPES: Recipe[] = [
           { kind: 'chat', user: 'viewer', message: '!quote', replies: ['💬 "The best way out is always through." — Robert Frost'] },
         ],
         notes: [
-          'The key goes in the panel\'s **Variables** (broadcaster only), encrypted; it is never shown again.',
+          'The key goes in the panel\'s **Settings → Private variables** (broadcaster only), encrypted; it is never shown again.',
           'Any uppercase `{NAME}` that is not the bot\'s is a variable of yours. For safety it can only go in the **headers**, never in the URL, the body, or the response.',
           'The API answers a list: `{ENDPOINT_RESPONSE.0.quote}` is the `quote` field of the first item.',
         ],
@@ -1213,9 +1308,66 @@ export const RECIPES: Recipe[] = [
     },
   },
   {
+    id: 'mod-commands',
+    group: 'apis',
+    topics: ['commands', 'requests'],
+    presets: ['timeout', 'ban', 'unban', 'slow', 'slow-off', 'clear-chat'],
+    api: [
+      { method: 'GET', url: 'https://api.twitch.tv/helix/users', status: 200, json: { data: [{ id: '9001', login: 'beto', display_name: 'Beto' }] } },
+      { method: 'POST', url: 'https://api.twitch.tv/helix/moderation/bans', status: 200, json: { data: [{ user_id: '9001' }] } },
+      { method: 'DELETE', url: 'https://api.twitch.tv/helix/moderation/bans', status: 204, json: null },
+      { method: 'PATCH', url: 'https://api.twitch.tv/helix/chat/settings', status: 200, json: { data: [{ slow_mode: true, slow_mode_wait_time: 10 }] } },
+      { method: 'DELETE', url: 'https://api.twitch.tv/helix/moderation/chat', status: 204, json: null },
+    ],
+    content: {
+      es: {
+        title: 'Comandos para moderadores: timeout, ban y modo lento',
+        summary: 'Tus moderadores dan timeouts y bans, activan el modo lento y limpian el chat con comandos del bot.',
+        steps: presetSteps('es', ['timeout', 'ban', 'unban', 'slow', 'slow-off', 'clear-chat']),
+        conversation: [
+          { kind: 'chat', user: 'mod', message: '!timeout beto / 60', replies: ['⏳ beto tiene un timeout de 60 segundos'] },
+          { kind: 'chat', user: 'mod', message: '!ban beto', replies: ['🔨 beto tiene un ban'] },
+          { kind: 'chat', user: 'mod', message: '!unban beto', replies: ['✅ beto puede volver a escribir'] },
+          { kind: 'chat', user: 'mod', message: '!lento 10', replies: ['🐢 Modo lento: un mensaje cada 10 segundos'] },
+          { kind: 'chat', user: 'mod', message: '!lentooff', replies: ['Modo lento desactivado'] },
+          { kind: 'chat', user: 'mod', message: '!limpiar', replies: ['🧹 Chat limpio'] },
+          { kind: 'chat', user: 'viewer', message: '!ban beto', replies: ['You are not allowed to do that'] },
+        ],
+        notes: [
+          'Para `!timeout`, `!ban` y `!unban`, la cuenta de tu bot tiene que ser moderadora: escribe `/mod` y su nombre en tu chat. Si el bot es tu propia cuenta, no hace falta.',
+          'Twitch ya trae los suyos, que se escriben con una barra: `/timeout`, `/ban`, `/unban`, `/slow` y `/clear`. Los del bot sirven para que quede dicho en el chat y para usarlos desde otros comandos.',
+          'Crea solo los que vayas a usar: cada uno funciona por su cuenta.',
+          'En los presets también están el chat solo para seguidores, para suscriptores o con emotes, el modo escudo, las advertencias y las palabras bloqueadas.',
+          'Tus moderadores también pueden [cambiar el título y la categoría](/docs/recipes/stream-info), hacer un [shoutout](/docs/recipes/shoutout) y, si los dejas, [crear comandos desde el chat](/docs/builtins#admin).',
+        ],
+      },
+      en: {
+        title: 'Mod commands: timeout, ban, and slow mode',
+        summary: 'Your moderators time out and ban people, turn on slow mode, and clear the chat with commands of the bot.',
+        steps: presetSteps('en', ['timeout', 'ban', 'unban', 'slow', 'slow-off', 'clear-chat']),
+        conversation: [
+          { kind: 'chat', user: 'mod', message: '!timeout beto / 60', replies: ['⏳ beto is timed out for 60 seconds'] },
+          { kind: 'chat', user: 'mod', message: '!ban beto', replies: ['🔨 beto is banned'] },
+          { kind: 'chat', user: 'mod', message: '!unban beto', replies: ['✅ beto can chat again'] },
+          { kind: 'chat', user: 'mod', message: '!slow 10', replies: ['🐢 Slow mode: one message every 10 seconds'] },
+          { kind: 'chat', user: 'mod', message: '!slowoff', replies: ['Slow mode off'] },
+          { kind: 'chat', user: 'mod', message: '!clearchat', replies: ['🧹 Chat cleared'] },
+          { kind: 'chat', user: 'viewer', message: '!ban beto', replies: ['You are not allowed to do that'] },
+        ],
+        notes: [
+          'For `!timeout`, `!ban`, and `!unban`, your bot\'s account must be a moderator: type `/mod` and its name in your chat. If the bot is your own account, there is no need.',
+          'Twitch already has its own, typed with a slash: `/timeout`, `/ban`, `/unban`, `/slow`, and `/clear`. The bot\'s are useful to say it in chat and to use them from other commands.',
+          'Create only the ones you will use: each one works by itself.',
+          'The presets also have followers-only, subscribers-only, and emote-only chat, shield mode, warnings, and blocked words.',
+          'Your moderators can also [change the title and the category](/docs/recipes/stream-info), give a [shoutout](/docs/recipes/shoutout), and, if you let them, [create commands from the chat](/docs/builtins#admin).',
+        ],
+      },
+    },
+  },
+  {
     id: 'clip',
     group: 'apis',
-    topics: ['requests', 'subcommands', 'functions'],
+    topics: ['requests', 'functions'],
     online: true,
     api: [
       { method: 'POST', url: 'https://api.twitch.tv/helix/clips', status: 202, json: { data: [{ id: 'AwkwardHelplessSalamanderSwiftRage', edit_url: 'https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage/edit' }] } },
@@ -1223,22 +1375,9 @@ export const RECIPES: Recipe[] = [
     content: {
       es: {
         title: 'Clip desde el chat',
-        summary: 'Crea un clip con la cuenta del bot, solo si el stream está en vivo.',
+        summary: 'Crea un clip con la cuenta del bot, con el stream en vivo.',
         steps: [
-          {
-            kind: 'command',
-            aliases: ['crearclip'],
-            subcommand: true,
-            response: '🎬⏳ Creando el clip: en 20 segundos les paso el link{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
-            description: 'Crea el clip',
-            request: {
-              method: 'POST',
-              url: 'https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}',
-              headers: TWITCH_HEADERS_BOT,
-              error: 'No pude crear el clip (error {ENDPOINT_ERROR.status})',
-            },
-          },
-          { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!crearclip)} / El stream está offline: no hay nada para clipear)}', description: 'Crea un clip del momento' },
+          ...presetSteps('es', ['clip']),
         ],
         conversation: [
           { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬⏳ Creando el clip: en 20 segundos les paso el link'] },
@@ -1246,7 +1385,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           'El bot tiene el permiso `clips:edit`, así que el request usa su token: `{TWITCH_BOT_ACCESS_TOKEN}`.',
-          '`!clip` revisa `{STREAM_IS_ONLINE}` antes de llamar al subcomando que hace el request.',
+          'Twitch solo crea clips con el stream en vivo: si no, contesta con el error 404, y el texto de error del request lo explica con `{ENDPOINT_ERROR.status}`.',
           'Twitch contesta enseguida con el ID, pero tarda unos segundos en procesar el clip: si abren el link antes, Twitch dice que no se puede ver. Por eso el link sale 20 segundos después, con `{delay=(...)}`.',
           'Twitch contesta aunque después no pueda crear el clip. Si el link nunca abre, revisa en Twitch que la cuenta del bot pueda hacer clips en tu canal: los clips se pueden desactivar o limitar en la configuración del canal.',
           'Lo pueden usar suscriptores, VIPs y moderadores (cada casilla por separado), para que no se llene de clips.',
@@ -1256,20 +1395,7 @@ export const RECIPES: Recipe[] = [
         title: 'Clip from the chat',
         summary: 'Creates a clip with the bot\'s account, only while the stream is live.',
         steps: [
-          {
-            kind: 'command',
-            aliases: ['makeclip'],
-            subcommand: true,
-            response: '🎬⏳ Making the clip: the link is coming in 20 seconds{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
-            description: 'Creates the clip',
-            request: {
-              method: 'POST',
-              url: 'https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}',
-              headers: TWITCH_HEADERS_BOT,
-              error: 'Could not create the clip (error {ENDPOINT_ERROR.status})',
-            },
-          },
-          { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!makeclip)} / The stream is offline: there is nothing to clip)}', description: 'Clips the moment' },
+          ...presetSteps('en', ['clip']),
         ],
         conversation: [
           { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬⏳ Making the clip: the link is coming in 20 seconds'] },
@@ -1277,7 +1403,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           'The bot has the `clips:edit` permission, so the request uses its token: `{TWITCH_BOT_ACCESS_TOKEN}`.',
-          '`!clip` checks `{STREAM_IS_ONLINE}` before calling the subcommand that makes the request.',
+          'Twitch only makes clips while the stream is live: otherwise it answers with the error 404, and the error text of the request explains it with `{ENDPOINT_ERROR.status}`.',
           'Twitch answers right away with the ID, but takes a few seconds to process the clip: opened before that, Twitch says it cannot be viewed. That is why the link goes out 20 seconds later, with `{delay=(...)}`.',
           'Twitch answers even when it cannot make the clip later. If the link never opens, check on Twitch that the bot\'s account can make clips on your channel: clips can be turned off or limited in the channel\'s settings.',
           'Subscribers, VIPs, and moderators can use it (each box on its own), so it does not fill up with clips.',
@@ -1741,20 +1867,7 @@ export const RECIPES: Recipe[] = [
         title: 'El clip recién creado, en pantalla',
         summary: '!clip crea un clip y el overlay lo reproduce cuando Twitch termina de procesarlo.',
         steps: [
-          {
-            kind: 'command',
-            aliases: ['crearclip'],
-            subcommand: true,
-            response: '🎬⏳ Creando el clip: en 20 segundos les paso el link{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
-            description: 'Crea el clip',
-            request: {
-              method: 'POST',
-              url: 'https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}',
-              headers: TWITCH_HEADERS_BOT,
-              error: 'No pude crear el clip (error {ENDPOINT_ERROR.status})',
-            },
-          },
-          { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!crearclip)} / El stream está offline: no hay nada para clipear)}', description: 'Crea un clip del momento' },
+          ...presetSteps('es', ['clip']),
           {
             kind: 'overlay',
             trigger: { command: 'clip' },
@@ -1769,7 +1882,7 @@ export const RECIPES: Recipe[] = [
           { kind: 'wait', seconds: 20, replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
         ],
         notes: [
-          'Los dos comandos son los de la receta [Clip desde el chat](/docs/recipes/clip): el overlay usa la respuesta del request que hace `!crearclip`.',
+          'El comando es el de la receta [Clip desde el chat](/docs/recipes/clip): el overlay usa la respuesta de su request.',
           'Twitch tarda unos segundos en procesar un clip nuevo: por eso la espera de 30 segundos. Si todavía no está, el [visor de clips](/docs/tools#clips) lo sigue esperando.',
           '`vol=0.0` lo silencia, porque es un clip de tu propio stream; `fullwidth` estira el marco a todo el ancho del elemento, y `dur=35` hace que se despida antes de que termine el elemento.',
           'La espera de 60 segundos evita que varios clips seguidos se pisen en pantalla.',
@@ -1779,20 +1892,7 @@ export const RECIPES: Recipe[] = [
         title: 'The new clip, on screen',
         summary: '!clip creates a clip and the overlay plays it once Twitch has processed it.',
         steps: [
-          {
-            kind: 'command',
-            aliases: ['makeclip'],
-            subcommand: true,
-            response: '🎬⏳ Making the clip: the link is coming in 20 seconds{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
-            description: 'Creates the clip',
-            request: {
-              method: 'POST',
-              url: 'https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}',
-              headers: TWITCH_HEADERS_BOT,
-              error: 'Could not create the clip (error {ENDPOINT_ERROR.status})',
-            },
-          },
-          { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!makeclip)} / The stream is offline: there is nothing to clip)}', description: 'Clips the moment' },
+          ...presetSteps('en', ['clip']),
           {
             kind: 'overlay',
             trigger: { command: 'clip' },
@@ -1807,7 +1907,7 @@ export const RECIPES: Recipe[] = [
           { kind: 'wait', seconds: 20, replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
         ],
         notes: [
-          'Both commands come from the recipe [Clip from the chat](/docs/recipes/clip): the overlay uses the answer of the request `!makeclip` makes.',
+          'The command is the one of the recipe [Clip from the chat](/docs/recipes/clip): the overlay uses the answer of its request.',
           'Twitch takes a few seconds to process a new clip: hence the 30-second delay. If it is not ready yet, the [clip viewer](/docs/tools#clips) keeps waiting for it.',
           '`vol=0.0` mutes it, because it is a clip of your own stream; `fullwidth` stretches the frame to the full width of the element, and `dur=35` makes it leave before the element ends.',
           'The 60-second wait keeps several clips in a row from overlapping on screen.',

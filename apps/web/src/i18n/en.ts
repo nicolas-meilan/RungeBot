@@ -245,7 +245,7 @@ export const en = {
     events: 'Events',
     timers: 'Timers',
     lists: 'Lists',
-    variables: 'Variables',
+    variables: 'Private variables',
     settings: 'Settings',
     ai: 'Artificial Intelligence',
     overlay: 'Alerts',
@@ -428,6 +428,7 @@ export const en = {
       ongift: { title: 'Gifted subs alert', description: 'Shows who gifted subs and how many.' },
       onbits: { title: 'Bits alert', description: 'Shows the bits and who cheered them.' },
       onraid: { title: 'Raid alert', description: 'Shows the raiding channel and plays one of its clips.' },
+      clip: { title: 'Clip on screen', description: 'Shows the clip someone makes with !clip, without sound.' },
     },
   },
   eventPresets: {
@@ -458,7 +459,7 @@ export const en = {
     thanks: '{{count}} thank-yous',
     thanksText: 'Follows, subs, gifts, bits, and raids, in the chat',
     alerts: '{{count}} alerts',
-    alertsText: 'The same ones, on screen with OBS',
+    alertsText: 'The same ones and the clip, on screen with OBS',
     language: 'Language of the bot\'s messages',
     later: 'Not now',
     add: 'Turn it all on',
@@ -498,19 +499,19 @@ export const en = {
     commands: { steps: {
       name: { title: 'Give it a name', text: 'This is what people type in chat. For example, !hello. You can change it before saving.' },
       reply: { title: 'Choose what it says', text: 'The response greets whoever used the command. {USER.displayName} inserts their chat name.' },
-      variables: { title: 'Personalize with variables and functions', text: 'To insert a variable, such as a viewer’s name, or a function, use the “Variables and functions” button beside Response. Search the available options and insert one at the cursor.' },
+      variables: { title: 'Personalize with variables and functions', text: 'To insert a variable, such as a viewer’s name, or a function, use the buttons under Response, or “Variables and functions” to see everything.' },
       save: { title: 'Save and try it in chat', text: 'Review both fields and save. Then type it in your channel, for example !hello, to see the bot answer.' },
     } },
     reactions: { steps: {
       phrases: { title: 'Choose what it reacts to', text: 'When a message starts with one of these phrases, the bot reacts on its own, without a !. For example, some greetings; separate each phrase with /.' },
       reply: { title: 'Choose what the bot does', text: 'For example, a welcome with the name of whoever says hi. Write it as you like, or use {command=(!alias)} to run one of your commands.' },
-      variables: { title: 'Personalize with variables and functions', text: 'The “Variables and functions” button inserts, at the cursor, the name of whoever wrote, a random answer, and much more.' },
+      variables: { title: 'Personalize with variables and functions', text: 'The buttons under the action insert, at the cursor, the name of whoever wrote or a random answer. “Variables and functions” has everything else.' },
       save: { title: 'Save and try it in chat', text: 'Save, then type hi in your channel, without a !. After answering, the bot waits the seconds in Wait before it reacts again.' },
     } },
     events: { steps: {
       name: { title: 'Choose an event', text: 'This event action runs when the selected Twitch event happens. The event name is shown in the page heading.' },
       reply: { title: 'Write the chat response', text: 'For example, a greeting with the event user’s name. Write it as you like.' },
-      variables: { title: 'Personalize with variables and functions', text: 'To insert a variable, such as a viewer’s name, or a function, use the “Variables and functions” button beside Action. It shows what you can use for this event and inserts it at the cursor.' },
+      variables: { title: 'Personalize with variables and functions', text: 'To insert a variable, such as a viewer’s name, or a function, use the buttons under Action, or “Variables and functions” to see everything this event brings.' },
       save: { title: 'Save the event action', text: 'Save it, then try the event from the Events page when you are ready.' },
     } },
     timers: { steps: {
@@ -822,7 +823,8 @@ export const en = {
       noRoom_other: '{{count}} did not fit: your playlist is full.',
       failed_one: '{{count}} was left out because the search stopped answering: import it again in a moment.',
       failed_other: '{{count}} were left out because the search stopped answering: import it again in a moment.',
-      limit: '{{site}} only gives the first {{max}} of each playlist.',
+      limit: 'Only the first {{max}} of each YouTube playlist are imported.',
+      limitSpotify: 'Only the first {{max}} are imported: if it has more, split it on Spotify and import each part.',
       unreachable: 'YouTube could not be reached. Check your connection, or whether something blocks it in your browser.',
     },
     video: {
@@ -916,7 +918,8 @@ export const en = {
     advanced: { title: 'Advanced', summary: 'Call an API, subcommand' },
     arguments: {
       label: 'How it is typed in the chat',
-      none: 'Write {name} in the response to ask whoever uses the command for something.',
+      none: 'Want viewers to type something? Put {name} in the response. With two, like {option1} or {option2}, they type: {{typed}}',
+      example: 'pizza{{separator}}burger',
       anyCommand: 'command',
       typedAs: 'Typed like this:',
       optional: '{{name}} is optional',
@@ -1047,7 +1050,6 @@ export const en = {
     veryShort: '“{{phrase}}” is very short: it may react to messages about something else.',
     preview: { fires: 'Reacts to', ignored: 'Does not react to', after: 'everyone', before: 'chat,' },
     action: 'The bot does this',
-    actionHint: 'A text with variables, or one of your commands with {command=(!alias)}. {VALUE} is what comes after the phrase.',
     wait: 'Wait (seconds)',
     waitHint: 'After reacting, it does not do it again for this long, whoever writes. At least 5.',
     descriptionHint: 'A note for you; the chat does not see it.',
@@ -1097,7 +1099,6 @@ export const en = {
     rewardWhen: 'When someone redeems this reward.',
     reward: 'Reward title',
     rewardHint: 'The exact title of the channel point reward (case does not matter).',
-    actionHint: 'A template, an endpoint, or a command call. The event payload is in {DATA...}.',
   },
   timers: {
     title: 'Timers',
@@ -1195,10 +1196,9 @@ export const en = {
     },
   },
   variables: {
-    title: 'Variables',
     description: 'Secrets for command requests, such as API keys. Use them in request headers as {NAME}. Their values are encrypted and never shown here.',
     stored: 'Stored variables',
-    listLabel: 'Variables',
+    listLabel: 'Private variables',
     empty: 'No variables yet.',
     column: 'Variable',
     deleteLabel: 'Delete {{name}}',
@@ -1214,6 +1214,7 @@ export const en = {
   },
   settings: {
     title: 'Settings',
+    general: 'General',
     description: 'What your moderators can do.',
     moderatorsTitle: 'Moderators',
     aiTitle: 'AI',
@@ -1225,7 +1226,7 @@ export const en = {
     resetButton: 'Reset to default',
     allowModPanel: {
       label: 'Moderators can use this panel',
-      hint: 'Your Twitch moderators manage commands, reactions, events, timers, lists, music, and giveaways, and send chat messages. Settings, variables, alerts, and export and import stay yours.',
+      hint: 'Your Twitch moderators manage commands, reactions, events, timers, lists, music, and giveaways, and send chat messages. Alerts and Settings (with private variables and export and import) stay yours.',
     },
     allowModAdminCommands: {
       label: 'Moderators can use the admin chat commands',
@@ -1576,11 +1577,10 @@ export const en = {
     assetDeleted: 'File deleted.',
   },
   data: {
-    title: 'Export & import',
     description: "Back up the channel's data as a file, or load one.",
     export: {
       title: 'Export',
-      description: 'A ZIP file with the settings, commands, reactions, events, timers, lists, alerts with their files, and music of the channel, with your playlist. Variables stay out: their values are secret.',
+      description: 'A ZIP file with the settings, commands, reactions, events, timers, lists, alerts with their files, and music of the channel, with your playlist. Private variables stay out: their values are secret.',
       download: 'Download export',
     },
     import: {
@@ -1634,8 +1634,9 @@ export const en = {
     noReply: 'The bot does not answer.',
     sectionLink: 'Link to this section',
     readyInPresets: '**They come ready.** In **Commands → New command → See presets**, look for {{names}} and create the one you want. Below is what they fill in, in case you want to change it.',
-    recipeIntro: 'This recipe is for RungeBot, a free bot for your Twitch chat that you install on your PC.',
-    recipeIntroLink: 'See what it does and download it.',
+    recipeIntro: 'This recipe is for RungeBot, a',
+    recipeIntroLink: 'free Twitch bot',
+    recipeIntroEnd: 'that you install on your PC.',
     recipeDownload: {
       title: 'Try it on your channel',
       text: 'Install RungeBot, log in with your Twitch account, and copy this recipe. It is free, for Windows and Linux.',
@@ -1659,7 +1660,7 @@ export const en = {
       list: 'List {{name}}',
       listWhere: 'Lists → New list',
       variable: 'Variable {{name}}',
-      variableWhere: 'Variables (broadcaster only)',
+      variableWhere: 'Settings → Private variables (broadcaster only)',
       defaults: 'Default value of !{{name}}',
       defaultsWhere: 'The command → Default values',
       overlayEvent: 'Alert: {{name}}',
@@ -1765,6 +1766,32 @@ export const en = {
     contextsEverywhere: 'everywhere',
     secret: 'headers only',
   },
+  templateAssist: {
+    pieces: {
+      user: 'User', mentioned: 'Mentioned user', random: 'Random', counter: 'Counter', rest: 'Rest of the message',
+      raidChannel: 'Channel name', raidViewers: 'Number of viewers', raidLink: 'Channel link', bits: 'Number of bits', gifts: 'Number of subs',
+      message: 'Message', tier: 'Sub tier', title: 'Title', category: 'Category', reward: 'Reward', rewardText: 'Redemption text',
+    },
+    inChat: 'In the chat',
+    empty: 'Write something to see how the bot says it.',
+    fromRequest: 'It depends on what the API answers.',
+    noPreview: 'This one can only be seen in the chat.',
+    fix: 'Fix it',
+    counter: 'The counter is at',
+    problems: {
+      unknownVariable: '{{name}} does not exist, so the bot would write nothing there.',
+      unknownFunction: 'There is no function {{name}}.',
+      onlyInCommands: '{{name}} only works in commands.',
+      noCounter: 'Here there is no counter of its own: write {COUNTER.command} with the name of one.',
+      noEventField: 'This event does not bring {{name}}.',
+      noList: 'There is no list called {{name}}.',
+      noCommand: 'There is no command !{{name}}.',
+      random: 'A random number goes with a comma: {random=(1, 100)}. Options too: {random=(yes, no)}.',
+      if: 'An if is {if=(A == B / text if true / text if false)}.',
+      brackets: 'A { or a ( is not closed.',
+      other: 'The bot could not run this text.',
+    },
+  },
   editorGuide: {
     label: 'Help',
     needHelp: 'Not sure what to write?',
@@ -1772,21 +1799,6 @@ export const en = {
     guide: 'Read the guide',
     recipes: 'See recipes',
     example: 'For example',
-    command: {
-      title: 'How do I write the response?',
-      text: 'The response is what the bot says. Besides text it can have arguments (what people type after the command, like {person}), variables the bot fills in (like {USER.displayName}), and functions (like {random=(...)}).',
-      example: '👋 Hello, {person}! {USER.displayName} says hi',
-    },
-    event: {
-      title: 'How do I write the action?',
-      text: 'The action runs every time the event happens: a message for the chat, with variables like {USER.displayName} (who did it) and {DATA...} (what Twitch sends), or a call to a command.',
-      example: 'Thanks for the follow, {USER.displayName}! 💜',
-    },
-    reaction: {
-      title: 'How do I write what it does?',
-      text: 'It is usually a message for the chat, with variables like {USER.displayName} (who wrote) and {VALUE} (what comes after the phrase). It can also run one of your commands with {command=(!alias)}, if that person can use it. The overlay only shows something if you call it with {withevent=(!alias)}.',
-      example: 'Hi, {USER.displayName}! Welcome to the stream 💜',
-    },
     timer: {
       title: 'How do I write the action?',
       text: 'The action runs every so many minutes while you are live: usually a message for the chat. It can use variables and functions, and call commands.',

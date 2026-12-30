@@ -12,7 +12,7 @@ const OWN = '00000000-0000-4000-8000-000000000001';
 const BASE = `/api/channels/${OWN}`;
 
 const command = (id: number, alias: string, response: string): Command => ({
-  id, aliases: [alias], definition: { response }, description: '', allowedRoles: ['BASIC'], isSubcommand: false,
+  id, aliases: [alias], definition: { response }, description: '', allowedRoles: ['BASIC'], isSubcommand: false, counter: 0,
 });
 
 /** The channel's content, changed by the tests as the AI helper would, and the writes it received. */
@@ -185,7 +185,7 @@ describe('an open editor whose item changes elsewhere', () => {
     await waitFor(async () => expect(await templateValue(label)).toBe('From the AI'));
 
     await act(async () => { history.push(`/channels/${OWN}/variables`); });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Variables' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
@@ -234,7 +234,7 @@ describe('the changes of a command', () => {
     const { history } = renderApp(`/channels/${OWN}/commands/one`);
     expect(await templateValue('Response')).toBe('One\nTwo');
     await act(async () => { history.push(`/channels/${OWN}/variables`); });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Variables' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
   });
 
   it('come back as a draft on desktop only while the command is the same', async () => {

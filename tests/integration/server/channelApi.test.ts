@@ -68,6 +68,8 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['POST', '/commands', newCommand],
   ['PUT', '/commands/saludo', { aliases: ['saludo'], definition: { response: 'Hola' } }],
   ['GET', '/commands/saludo/defaults'],
+  ['PUT', '/commands/saludo/counter', { counter: 3 }],
+  ['POST', '/templates/preview', { kind: 'command', text: 'Hola' }],
   ['GET', '/reactions'],
   ['POST', '/reactions', () => ({ phrases: [`hola ${++created}`], action: 'Hola' })],
   ['GET', '/events'],
@@ -193,6 +195,15 @@ describe('channel API', () => {
     await expect(as('streamer', channel('/commands/hola'), { method: 'DELETE' })).resolves.toMatchObject({ body: { valueDeleted: true } });
     await expect(as('streamer', channel('/commands/hola'), { method: 'DELETE' })).resolves.toMatchObject({ status: 404 });
     await expect(as('streamer', channel('/commands/hola'))).resolves.toMatchObject({ status: 404 });
+  });
+
+  it('sets the counter of a command and previews a text', async () => {
+    await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['muerte'], definition: { response: '{COUNTER}' } } });
+    await expect(as('streamer', channel('/commands/muerte/counter'), { method: 'PUT', body: { counter: 7 } })).resolves.toMatchObject({ status: 200, body: { counter: 7 } });
+    await expect(as('streamer', channel('/commands/muerte/counter'), { method: 'PUT', body: { counter: 1.5 } })).resolves.toMatchObject({ status: 400 });
+    await expect(as('streamer', channel('/commands/nada/counter'), { method: 'PUT', body: { counter: 1 } })).resolves.toMatchObject({ status: 400 });
+    await expect(as('streamer', channel('/templates/preview'), { method: 'POST', body: { kind: 'command', text: 'Van {COUNTER}', alias: 'muerte' } }))
+      .resolves.toMatchObject({ body: { preview: 'Van 8', problem: null } });
   });
 
   it('replaces a whole command, aliases included, keeping its defaults', async () => {

@@ -135,7 +135,12 @@ export const exportDataTree = (data: ExportedData, root: ExportRoot): ExportedDa
   }
 
   const exported: ExportedData = {
-    commands: data.commands.filter((command) => includedCommands.has(command)),
+    // A shared command starts its count from where the other channel has it.
+    commands: data.commands.filter((command) => includedCommands.has(command)).map((command) => {
+      const shared = { ...command };
+      delete shared.counter;
+      return shared;
+    }),
     reactions: data.reactions.filter((reaction) => includedReactions.has(reaction)),
     events: data.events.filter((event) => includedEvents.has(event)),
     timers: data.timers.filter((timer) => includedTimers.has(timer)),

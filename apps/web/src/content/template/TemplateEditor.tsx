@@ -100,6 +100,8 @@ export interface TemplateEditorProps {
 /** The code field of templates: colors, the pair of the brace at the cursor, what never closes, and completions. */
 const TemplateEditor = ({ id, label, value, onChange, completions, json = false, singleLine = false, functions, required = false, placeholder, onFocus, ref }: TemplateEditorProps) => {
   const host = useRef<HTMLDivElement>(null);
+  /** Whether the person has been in the field, and so chose where the cursor is. */
+  const touched = useRef(false);
   const view = useRef<EditorView | null>(null);
   const attributes = useRef(new Compartment());
   const latest = useRef({ onChange, onFocus, completions });
@@ -162,7 +164,11 @@ const TemplateEditor = ({ id, label, value, onChange, completions, json = false,
           attributes.current.of(contentAttributes()),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) latest.current.onChange(update.state.doc.toString());
-            if (update.focusChanged && update.view.hasFocus) latest.current.onFocus?.();
+            if (update.selectionSet) touched.current = true;
+            if (update.focusChanged && update.view.hasFocus) {
+              touched.current = true;
+              latest.current.onFocus?.();
+            }
           }),
         ],
       }),
@@ -177,8 +183,15 @@ const TemplateEditor = ({ id, label, value, onChange, completions, json = false,
     insert: (text) => {
       const current = view.current;
       if (!current) return;
-      const { from, to } = current.state.selection.main;
-      current.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + caretOffset(text) }, scrollIntoView: true });
+      let { from, to } = current.state.selection.main;
+      let written = text;
+      // Nobody put the cursor anywhere yet: it goes after what is there, apart from it.
+      if (!touched.current) {
+        from = to = current.state.doc.length;
+        if (from && !/\s$/.test(current.state.doc.toString())) written = ` ${text}`;
+        touched.current = true;
+      }
+      current.dispatch({ changes: { from, to, insert: written }, selection: { anchor: from + written.length - text.length + caretOffset(text) }, scrollIntoView: true });
     },
     focus: () => view.current?.focus(),
   }), []);

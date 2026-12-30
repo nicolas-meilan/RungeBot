@@ -26,6 +26,7 @@ type AliasRow = {
   value: string;
   description: string;
   is_subcommand: number;
+  counter: number;
 };
 
 const cacheKey = (channelId: number, alias: string): string => `${channelId}:${alias}`;
@@ -81,7 +82,7 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
         'aliases.user_id', 'aliases.alias',
         'aliases.chat_command_value_id as command_value_id',
         'values_table.value', 'values_table.description',
-        'values_table.is_subcommand',
+        'values_table.is_subcommand', 'values_table.counter',
       ])
       .orderBy('aliases.alias')
       .execute();
@@ -111,6 +112,7 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
         description: row.description,
         allowedRoles: normalizeAllowedRoles(rolesByCommand.get(row.command_value_id) || []),
         isSubcommand: row.is_subcommand === 1,
+        counter: row.counter,
       };
       command.aliases.push(row.alias);
       commandsById.set(key, command);
@@ -298,7 +300,7 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
       await trx.insertInto('chat_command_alias')
         .values(aliases.map((alias) => ({ user_id: channelId, alias, chat_command_value_id: id })))
         .execute();
-      return { id, channelId, aliases: [...aliases], definition, description, allowedRoles: [...allowedRoles], isSubcommand };
+      return { id, channelId, aliases: [...aliases], definition, description, allowedRoles: [...allowedRoles], isSubcommand, counter: 0 };
     });
 
     aliases.forEach((alias) => commandByUserAndAlias.set(cacheKey(channelId, alias), command));
@@ -367,6 +369,28 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
     return command;
   });
 
+  /** The number is the database's, so two runs at once never share one. */
+  const incrementChatCommandCounter = async (commandId: number): Promise<number> => {
+    await requireInitialization();
+    const { counter } = await kysely.updateTable('chat_command_value')
+      .set((eb) => ({ counter: eb('counter', '+', 1) }))
+      .where('id', '=', commandId)
+      .returning('counter')
+      .executeTakeFirstOrThrow();
+    const command = [...commandByUserAndAlias.values()].find(({ id }) => id === commandId);
+    if (command) command.counter = counter;
+    return counter;
+  };
+
+  const setChatCommandCounter = (commandId: number, counter: number): Promise<ChatCommand> => withMutationLock(async () => {
+    await requireInitialization();
+    const command = [...commandByUserAndAlias.values()].find(({ id }) => id === commandId);
+    if (!command) throw new ChatCommandError(`Command ${commandId} not found.`);
+    await kysely.updateTable('chat_command_value').set({ counter }).where('id', '=', commandId).execute();
+    command.counter = counter;
+    return command;
+  });
+
   const removeChatCommand = (
     channelId: number,
     alias: string,
@@ -412,6 +436,8 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
     getChatCommands,
     addChatCommand,
     updateChatCommand,
+    incrementChatCommandCounter,
+    setChatCommandCounter,
     updateChatCommandDescription,
     removeChatCommand,
     saveChatCommandDefaultValue,

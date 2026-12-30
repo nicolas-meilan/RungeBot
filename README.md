@@ -341,7 +341,7 @@ To try it before submitting it:
 3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
 
    ```powershell
-   $version = '0.8.10'   # the package's version
+   $version = '0.8.11'   # the package's version
    Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
    $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -583,6 +583,9 @@ Runtime values:
 | `{USER.username}`, `{USER.displayName}`, `{USER.id}` | Commands, reactions, events, timers | The user who triggered the action (in timers, the broadcaster). |
 | `{USER.isMod}`, `{USER.isVip}`, `{USER.isSub}`, `{USER.isBroadcaster}` | Commands, reactions, events, timers | The user's roles, as `true`/`false`. |
 | `{VALUE}` | Commands, reactions, events | The full text sent after the command, or after the phrase of the reaction. |
+| `{MENTIONED_USER}` | Commands | Whom the command names, without the `@`: the first `@user` or, without one, the first word; when it names nobody, whoever used it. |
+| `{COUNTER}` | Commands | Uses of the command: it adds one each time and shows the number, which the panel can change. |
+| `{COUNTER.name}` | Everywhere | The counter of the command `!name`, without adding. |
 | `{DATA...}` | Commands, events | JSON received by the command, or the Twitch event payload, e.g. `{DATA.user_name}`. |
 | `{BROADCASTER}` | Everywhere | The broadcaster's username. |
 | `{TIMESTAMP}` | Everywhere | Current time in milliseconds. |
@@ -636,7 +639,7 @@ User variables are never exported, because their values are secrets. Set them ag
 
 | Expression | Description | Example |
 | --- | --- | --- |
-| `if=(condition / then / else)` | Conditional. Text comparisons ignore case and surrounding spaces; numbers are compared numerically. The then and else values are text: a single word such as `yes` is shown as written, and variables need braces, as in `{VALUE}`. | `{if=({USER.isSub} == true / Thanks for subbing! / Consider subbing!)}` |
+| `if=(condition / then / else)` | Conditional. Text comparisons ignore case and surrounding spaces; numbers are compared numerically. The then and else values are text: a single word such as `yes` is shown as written, and variables need braces, as in `{VALUE}`. A text may have a `/` of its own, such as a link or `24/7`, when the slashes that separate the three parts have a space on each side. | `{if=({USER.isSub} == true / Thanks for subbing! / Consider subbing!)}` |
 | `math=(...)` | Arithmetic. Variables and arguments holding numeric text, such as `{VALUE}`, count as numbers. | `{math=(2 + 3 * 4)}` |
 | `random=(min,max)` | Random integer. | `{random=(1,6)}` |
 | `random=(a,b,c)` | One of the texts (2 to 20), all with the same chance. Two numbers are a range; a number and a text are an error. Quote a text that has a `:`. | `{random=(✅ Yes,❌ No)}` |
@@ -996,7 +999,7 @@ https://rungebot.app/clipviewer/?vol=0.2&dur=70&channel={DATA.from_broadcaster_u
 |---|---|---|
 | `channel` | The channel's login: plays a random clip among its 100 most viewed. The old name `canal` still works | none |
 | `lastclip` | With `channel`, plays the newest clip that Twitch lists instead. A new clip takes minutes to be listed, and a channel with many clips a day may miss some | off |
-| `clip` | Plays this exact clip (its ID or link), without `channel`. It waits up to 40 seconds for a clip that was just made | none |
+| `clip` | Plays this exact clip (its ID or link), without `channel`. It waits up to 40 seconds for a clip that was just made. Empty, without `channel` or `text`, it shows nothing | none |
 | `text` | The message, up to 140 characters. The old name `texto` still works | none |
 | `vol` | The volume, from 0 to 1; `0` mutes it | `0.2` |
 | `dur` | Seconds the element lasts: the page leaves just before | `40` |
@@ -1042,7 +1045,7 @@ The chat asks for songs and they play in the channel's [overlay](#obs-integratio
 - **Spotify links** (`open.spotify.com/track/...`, `spotify:track:...`, or the short ones of the phone) work like the ones of YouTube, in the chat and in the panel. How they are read is in [ROADMAP-K.md](docs/ROADMAP-K.md); `yarn check:spotify <link>...` tries them with the real sites.
 - **Wait**: each person waits 1 second between two music commands, whichever they are (`cooldownSeconds`, 0 for none); moderators and the broadcaster do not. During it the bot answers nothing.
 - **Limits**: songs waiting in total and per person (the broadcaster has no limit per person, and neither do the roles chosen for it, moderators at first), and the longest song. The length is only known once a song plays, so longer ones, and live streams, are skipped then, and the bot says so.
-- **Playlist**: up to 500 songs, which play at random while nobody is waiting. It can also be the only thing the chat may ask for. The panel plays any of them at once, instead of the song that plays; the requests that wait go on after it. The link of a YouTube playlist (`youtube.com/playlist?list=...`), pasted in the panel, imports its songs without any key: YouTube's own player says which videos it has, up to 200, and the server reads the title of each one. The ones already there, and the ones that cannot be played outside YouTube, are skipped and counted. With the link of a video inside a playlist, the panel lets you choose between that video and the whole playlist (the chat always asks for the video). The link of a public Spotify playlist imports its first 100 songs; the ones that are not found are left out, and the panel says how many of them were added.
+- **Playlist**: up to 1,000 songs, which play at random while nobody is waiting. It can also be the only thing the chat may ask for. The panel plays any of them at once, instead of the song that plays; the requests that wait go on after it. The link of a YouTube playlist (`youtube.com/playlist?list=...`), pasted in the panel, imports its songs without any key: YouTube's own player says which videos it has, or the server when they are 200 or more (up to 1,000), and the server reads the title of each one. The ones already there, and the ones that cannot be played outside YouTube, are skipped and counted. With the link of a video inside a playlist, the panel lets you choose between that video and the whole playlist (the chat always asks for the video). The link of a public Spotify playlist imports its first 100 songs; the ones that are not found are left out, and the panel says how many of them were added.
 - **Listen in RungeBot**: a switch of the broadcaster makes the music sound in the panel instead of the overlay, from the second it goes by. The video takes the place of the canvas, goes on in a small player in the other sections, and, in the desktop app, in a floating window when the panel closes. Starting a stream turns it off and the music goes back to the overlay, though it can be turned on again while live; closing its window pauses the music, and Music goes on from there.
 - **Previous song**: the panel goes back to the last songs that played (up to 50, while the server runs), and the one it interrupts waits first. Songs that could not be played do not count.
 - **Copyright** is up to the streamer: a song can mute a VOD or bring a claim.
@@ -1180,14 +1183,16 @@ The panel is a web page to manage the bot, served by the server at `http://local
 - **Events**: the action of each [Twitch event](#twitch-events), and of each channel point reward by its title.
 - **Timers**: create, edit (not the name), and delete [timers](#timers).
 - **Lists**: create and delete [lists](#lists), open or close them, change their expiration and its action, and add, edit, and remove their items (key, value, and any other fields as JSON).
-- **Variables** (only the broadcaster): the names of the [user variables](#user-variables); set a value (never shown) or delete one.
+- **Settings → Private variables** (only the broadcaster): the names of the [user variables](#user-variables); set a value (never shown) or delete one.
 - **Settings** (only the broadcaster): the [channel settings](#channel-settings). The moderator options save as soon as they change; each AI option (server URL, model, messages it remembers, trigger) saves with its button and, once changed, can go back to its default.
 - **Alerts** (only the broadcaster): the [overlay URL](#obs-integration), hidden until **Show**, with **Copy**, and **Regenerate** (after confirming), which gives it a new token and disconnects the overlays that use the old one: update it in OBS. Below it, the canvas size, the file library, and the triggers: pick one, add its elements, place them on the canvas, save, and **Test alert**. Each text, HTML, or URL field has **Variables**: the variables of that trigger written out (`{DATA.user_name}`, `{EVENT.key}`, the command's arguments), with a search, **Insert** (at the cursor), and links to the overlay page of the guide (`/docs/overlay`).
 - **Music**: [song requests](#song-requests), with a step-by-step guide. Moderators see the player, the queue, and the playlist; the rest (turning it on, commands, limits, the YouTube key, and the place of the video, on the same canvas as the overlay) is only the broadcaster's.
 - **Giveaways**: [giveaways](#giveaways) with a boss fight, with a step-by-step guide: a preview of each battle, the sign-up, the battle live, the battle cry, the rematch, and the winners before.
-- **Export & import** (only the broadcaster): **Download export** saves the channel's [export file](#export-and-import) as `<broadcaster>.zip`, the same one `yarn export` writes. The **Commands** page also downloads one command at a time. **Import** (a `.zip` or `.json`) adds missing data; **Replace existing commands** updates commands with matching aliases. The panel import keeps channel data missing from the file and reports added, replaced, and skipped items.
+- **Settings → Export & import** (only the broadcaster): **Download export** saves the channel's [export file](#export-and-import) as `<broadcaster>.zip`, the same one `yarn export` writes. The **Commands** page also downloads one command at a time. **Import** (a `.zip` or `.json`) adds missing data; **Replace existing commands** updates commands with matching aliases. The panel import keeps channel data missing from the file and reports added, replaced, and skipped items.
 
-Moderators do not see variables, settings, the overlay, or export/import.
+Moderators do not see the settings (with private variables and export/import) or the overlay.
+
+The menu groups the sections with lines: the chat, what shows on stream, and the bot. The documentation opens from the account menu, and each screen has its **Guide** button.
 
 **Documentation.** `/docs` is a usage guide that needs no session (in English and Spanish): getting started, connecting the channel and the bot (logins, moderators, settings, overlay, export), commands, variables, functions, subcommands, requests, default values, lists, reactions, events, timers, the overlay, built-in commands, and recipes, each with what to create in the panel and how it answers in chat. Every example is checked against the bot by the tests. The menu links to it from every section, and every page has a **Guide** button to its part of it. New commands, events, timers, and list expirations open with a short explanation, an example, and **See variables and functions**; each template field of the editors also has **Variables and functions**: what that field can use, with a search, **Insert** (at the cursor), and a link to its section of the guide; each editor links to its page of the guide too.
 
@@ -1380,6 +1385,7 @@ erDiagram
         string value "definition JSON"
         string description
         boolean is_subcommand "default false"
+        integer counter
     }
     chat_event {
         int user_id PK, FK

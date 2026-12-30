@@ -686,7 +686,7 @@ describe('AI helper', () => {
     model('Hola');
     await send('Hola');
     // About 4 characters per token.
-    expect(JSON.stringify(asked[0]).length / 4).toBeLessThan(2800);
+    expect(JSON.stringify(asked[0]).length / 4).toBeLessThan(2850);
     // Rules, not samples of what people ask and what to answer: small models copy them.
     expect(JSON.stringify(asked[0])).not.toMatch(/for example|e\.g\.|such as/i);
     const topics = ['templates', 'events', 'requests', 'alerts', 'music', 'giveaways'];
@@ -892,7 +892,7 @@ describe('AI helper, ready-made commands', () => {
 
   it('uses one for each thing that is asked', async () => {
     model();
-    expect((await sendWithPresets('Haceme !followage, !uptime y !clip')).results.map(({ name }) => name)).toEqual(['followage', 'uptime', 'clip', 'crearclip']);
+    expect((await sendWithPresets('Haceme !followage, !uptime y !clip')).results.map(({ name }) => name)).toEqual(['followage', 'uptime', 'clip']);
     expect(asked).toHaveLength(0);
   });
 

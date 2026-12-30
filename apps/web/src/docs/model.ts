@@ -89,7 +89,7 @@ export interface ListStep {
   items?: Array<Record<string, unknown>>;
 }
 
-/** A secret of the channel (Variables section), such as an API key. */
+/** A secret of the channel (Settings → Private variables), such as an API key. */
 export interface VariableStep {
   kind: 'variable';
   name: string;
@@ -249,11 +249,11 @@ export const GUIDE_PAGE_IDS = [
 
 /** The comparisons with other bots: only the public site's index lists them, for whoever is still choosing one. */
 export const COMPARISON_PAGE_IDS = [
-  'best-twitch-bots', 'nightbot-alternative', 'streamelements-streamlabs-alternative', 'streamerbot-alternative',
+  'best-twitch-bots', 'nightbot-alternative', 'nightbot-commands', 'streamelements-streamlabs-alternative', 'streamerbot-alternative',
 ] as const;
 
 /** The day every fact of the comparisons was read at its source (YYYY-MM-DD). The pages show it. */
-export const COMPARISONS_CHECKED = '2026-12-21';
+export const COMPARISONS_CHECKED = '2026-12-28';
 
 export const DOCS_PAGE_IDS = [...GUIDE_PAGE_IDS, ...COMPARISON_PAGE_IDS] as const;
 

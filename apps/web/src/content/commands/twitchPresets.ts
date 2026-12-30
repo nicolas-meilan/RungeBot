@@ -4,7 +4,7 @@ import type { DocsLanguage as Language } from '../../docs/model';
 export const TWITCH_PRESET_GROUPS = ['stream', 'info', 'community', 'moderation', 'broadcast'] as const;
 export type TwitchPresetGroup = typeof TWITCH_PRESET_GROUPS[number];
 
-/** A ready-made command that uses the Twitch API, with the subcommands it calls. */
+/** A ready-made command, nearly always one that uses the Twitch API, with the subcommands it calls. */
 export interface TwitchPreset {
   id: string;
   group: TwitchPresetGroup;
@@ -24,6 +24,8 @@ const AS_BROADCASTER = `${BROADCASTER}&moderator_id={TWITCH_BROADCASTER_ID}`;
 const AS_BOT = `${BROADCASTER}&moderator_id={TWITCH_BOT_USER_ID}`;
 /** Everything typed after the command: unlike an argument, it may contain the separator (/). */
 const TYPED_TEXT = '{VALUE}';
+/** The sides of a die: what was typed, or 6. */
+const SIDES = `{if=(${TYPED_TEXT} == "" / 6 / ${TYPED_TEXT})}`;
 /**
  * The ID a lookup found. "unknown" is not an ID: Twitch refuses it, and the command that asked answers
  * with its own error.
@@ -73,16 +75,6 @@ export const twitchPresets = (language: Language): TwitchPreset[] => {
       request: request('BOT', 'GET', `users?login={if=({username=({${user}})} == "" / - / {username=({${user}})})}`, 'unknown'),
     },
   };
-  const makeClip: CreateCommand = {
-    aliases: [say('crearclip', 'makeclip')],
-    description: say('Crea el clip.', 'Creates the clip.'),
-    isSubcommand: true,
-    definition: {
-      response: '🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id}',
-      request: request('BOT', 'POST', `clips?${BROADCASTER}`, failed('No pude crear el clip', 'Could not create the clip')),
-    },
-  };
-
   const call = (subcommand: CreateCommand, argument: string) => `{command=(!${subcommand.aliases[0]} {${argument}})}`;
   const theUser = call(userId, user);
 
@@ -516,13 +508,21 @@ export const twitchPresets = (language: Language): TwitchPreset[] => {
     {
       id: 'clip',
       group: 'stream',
-      subcommands: [makeClip],
+      subcommands: [],
       command: {
         aliases: ['clip'],
-        description: say('Crea un clip del momento, si el stream está en vivo.', 'Clips the moment, while the stream is live.'),
+        description: say('Crea un clip del momento, con el stream en vivo.', 'Clips the moment, while the stream is live.'),
         allowedRoles: ['SUBSCRIPTOR', 'VIP', 'MOD'],
         definition: {
-          response: `{if=({STREAM_IS_ONLINE} == true / {command=(!${makeClip.aliases[0]})} / ${say('El stream está offline: no hay nada para clipear', 'The stream is offline: there is nothing to clip')})}`,
+          // Twitch answers before the clip can be watched: a link opened too soon does not work.
+          response: say(
+            '🎬⏳ Creando el clip: en 20 segundos les paso el link{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
+            '🎬⏳ Making the clip: the link is coming in 20 seconds{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
+          ),
+          // 404: the channel is not live.
+          request: request('BOT', 'POST', `clips?${BROADCASTER}`, `{if=({ENDPOINT_ERROR.status} == 404 / ${say(
+            'Twitch solo deja crear clips con el stream en vivo', 'Twitch only makes clips while the stream is live',
+          )} / ${failed('No pude crear el clip', 'Could not create the clip')})}`),
         },
       },
     },
@@ -531,7 +531,7 @@ export const twitchPresets = (language: Language): TwitchPreset[] => {
       group: 'info',
       subcommands: [],
       command: {
-        aliases: [say('jugando', 'playing')],
+        aliases: language === 'es' ? ['jugando', 'categoriaactual'] : ['playing', 'currentcategory'],
         description: say('Muestra la categoría y el título del stream.', 'Shows the stream category and title.'),
         allowedRoles: EVERYONE,
         definition: {
@@ -732,6 +732,35 @@ export const twitchPresets = (language: Language): TwitchPreset[] => {
           response: say(
             '{if=({CHATTERS.count} < 3 / Hacen falta al menos 3 personas más en el chat / {USER.displayName} se casa con {randomunique=({CHATTERS.displayName})} 💍, mata a {randomunique=({CHATTERS.displayName})} 🔪 y tiene una aventura con {randomunique=({CHATTERS.displayName})} 🔥)}',
             '{if=({CHATTERS.count} < 3 / It takes at least 3 more people in the chat / {USER.displayName} marries {randomunique=({CHATTERS.displayName})} 💍, kills {randomunique=({CHATTERS.displayName})} 🔪, and has a fling with {randomunique=({CHATTERS.displayName})} 🔥)}',
+          ),
+        },
+      },
+    },
+    {
+      id: 'dice',
+      group: 'community',
+      subcommands: [],
+      command: {
+        aliases: [say('dado', 'dice')],
+        description: say('Tira un dado de 6 caras, o de las que le pidan (!dado 20).', 'Rolls a die with 6 sides, or as many as asked for (!dice 20).'),
+        allowedRoles: EVERYONE,
+        definition: {
+          response: `🎲 {USER.displayName} ${say(`tiró un dado de ${SIDES} caras y sacó`, `rolled a ${SIDES}-sided die and got`)} {random=(1,${SIDES})}`,
+        },
+      },
+    },
+    {
+      id: 'lurk',
+      group: 'community',
+      subcommands: [],
+      command: {
+        aliases: ['lurk'],
+        description: say('Avisa que te quedas mirando en silencio.', 'Says you are lurking.'),
+        allowedRoles: EVERYONE,
+        definition: {
+          response: say(
+            '{random=(👻 {USER.displayName} se queda mirando en silencio. ¡Gracias por estar!, 🍿 {USER.displayName} deja el stream de fondo y se va por palomitas, 🥷 {USER.displayName} desaparece entre las sombras del chat)}',
+            '{random=(👻 {USER.displayName} is lurking. Thanks for being here!, 🍿 {USER.displayName} keeps the stream on and goes for popcorn, 🥷 {USER.displayName} vanishes into the shadows of the chat)}',
           ),
         },
       },

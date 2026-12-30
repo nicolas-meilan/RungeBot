@@ -897,7 +897,7 @@ const withPending = (channel: AiHelperToolChannel): AiHelperToolChannel => {
   const { id: channelId, repos, pending } = channel;
   if (!pending.size) return channel;
   const { chatCommands } = repos;
-  const asStored = (command: NewChatCommand): ChatCommand => ({ ...command, id: 0, channelId });
+  const asStored = (command: NewChatCommand): ChatCommand => ({ ...command, id: 0, channelId, counter: 0 });
   return {
     ...channel,
     repos: {

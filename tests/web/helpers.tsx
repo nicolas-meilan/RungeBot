@@ -69,6 +69,8 @@ export const mockSession = (session: Session | null = SESSION, telemetry: PanelT
     : HttpResponse.json({ statusCode: 401, message: 'Log in to the panel.' }, { status: 401 }))),
   // The panel's statistics: off unless a test turns them on.
   http.get('/api/session/telemetry', () => HttpResponse.json(telemetry)),
+  // What the editors show under a text; a test that looks at it answers its own.
+  http.post('/api/channels/:channelId/templates/preview', () => HttpResponse.json({ preview: null, problem: null, fix: null })),
 );
 
 /** The editor of a field with variables and functions (it loads lazily), by its label. */

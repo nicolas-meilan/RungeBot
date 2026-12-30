@@ -12,7 +12,7 @@ interface YouTubeApi {
 /** What the API's script leaves in the window. */
 type ApiWindow = Omit<Window, 'YT' | 'onYouTubeIframeAPIReady'> & { YT?: Partial<YouTubeApi>; onYouTubeIframeAPIReady?: () => void };
 
-/** The player gives this many videos of a playlist at most. */
+/** The player gives this many videos of a playlist at most, without saying whether there are more. */
 export const YOUTUBE_PLAYLIST_LIMIT = 200;
 const API_URL = 'https://www.youtube.com/iframe_api';
 /** A playlist that is private, does not exist, or cannot be embedded gets no answer at all, not an error. */

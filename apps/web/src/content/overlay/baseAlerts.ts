@@ -69,6 +69,29 @@ export const isBaseAlertReady = (event: BaseAlertEvent, message: string, withCli
   message.trim().length > 0 && baseAlertUrl(event, message, withClip).length <= MAX_URL_LENGTH
 );
 
+/** The recipe clip-overlay has the same one. Twitch takes some seconds to process a new clip, and the page goes on waiting for it. */
+const NEW_CLIP_DELAY_SECONDS = 30;
+const NEW_CLIP_SECONDS = 35;
+
+/** The clip that a command has just made, on screen. Silent, because it is of this same stream. */
+export const newClipTrigger = ({ commandId, width, height }: { commandId: number; width: number; height: number }): OverlayTriggerInput => ({
+  trigger: { sourceType: 'command', commandId },
+  enabled: true,
+  // So that several clips in a row do not overlap.
+  cooldownSeconds: 60,
+  // In the queue, the other alerts would wait for the delay too.
+  queued: false,
+  elements: [{
+    type: 'iframe',
+    durationSeconds: NEW_CLIP_SECONDS,
+    delaySeconds: NEW_CLIP_DELAY_SECONDS,
+    config: {
+      url: `${ABOUT.homeUrl}clipviewer/?vol=0.0&clip={ENDPOINT_RESPONSE.data.0.id}&fullwidth&dur=${NEW_CLIP_SECONDS}`,
+      layout: baseAlertLayout(width, height, true),
+    },
+  }],
+});
+
 /** The trigger to save: it waits for its turn, because every base alert shows in the same place and with sound. */
 export const baseAlertTrigger = (
   { event, message, withClip, width, height }: { event: BaseAlertEvent; message: string; withClip: boolean; width: number; height: number },

@@ -54,6 +54,8 @@ import {
   isListCommand,
 } from './configuration/builtinCommands';
 import { commandOverlayTriggers } from './services/overlayTriggers';
+import { showsOwnCounter, type TemplateCounters } from './services/commandCounters';
+import { findMentionedUser } from './utils/mentionedUser';
 import { isCommandCoolingDown, startCommandCooldown } from './services/commandCooldowns';
 import { COMMAND_PREFIX } from './configuration/commandPrefix';
 import { isMusicCommand } from './configuration/musicCommands';
@@ -191,6 +193,15 @@ const executeDefinition = async ({
     metadata.parameters = { ...defaultArgumentValues, ...argumentsByName };
   }
 
+  const context = typeof argumentInput === 'string'
+    ? { ...runtimeContext, VALUE: sanitizeChatMessageText(argumentInput) }
+    : runtimeContext;
+  // An event that hands its data over has the message of the viewer there: only an @ names somebody.
+  const isCommandText = typeof argumentInput === 'string' || !(RUNTIME_VARIABLES.EVENT_NAME in runtimeContext);
+  const mentionedUser = commandId === undefined
+    ? undefined
+    : findMentionedUser(String(context.VALUE ?? ''), { firstWord: isCommandText }) ?? user.displayName ?? user.username;
+
   try {
     return await executeChatCommandDefinition(definition, argumentsByName, {
       resolveCommandReference: async (alias, referencedArguments, forwardAllArguments) => {
@@ -227,9 +238,7 @@ const executeDefinition = async ({
         if (result.response !== undefined) metadata.endpointResponse = result.response;
         if (result.error !== undefined) metadata.endpointError = result.error;
       },
-      runtimeContext: typeof argumentInput === 'string'
-        ? { ...runtimeContext, VALUE: sanitizeChatMessageText(argumentInput) }
-        : runtimeContext,
+      runtimeContext: mentionedUser === undefined ? context : { ...context, MENTIONED_USER: mentionedUser },
       resolveDefaultBodyValues: commandId === undefined
         ? undefined
         : async (resolvedValue) => (await channel.repos.chatCommands.getChatCommandDefaultValues(commandId, resolvedValue))?.body,
@@ -282,6 +291,23 @@ const withChatters = async (
   };
 };
 
+/** Adds {COUNTER} when the template names it. A command that shows its own adds one first, once per run. */
+const withCounters = async (
+  template: string,
+  runtimeContext: Record<string, unknown>,
+  channel: ChannelContext,
+  commandId?: number,
+): Promise<Record<string, unknown>> => {
+  if (!template.includes(RUNTIME_VARIABLES.COUNTER)) return runtimeContext;
+  const own = commandId !== undefined && showsOwnCounter(template)
+    ? await channel.repos.chatCommands.incrementChatCommandCounter(commandId)
+    : undefined;
+  return {
+    ...runtimeContext,
+    COUNTER: { own, of: (alias) => channel.repos.chatCommands.getChatCommand(channel.id, alias)?.counter } satisfies TemplateCounters,
+  };
+};
+
 const executeStoredChatCommand = async (
   chat: ChatPort,
   chatCommand: ChatCommand,
@@ -309,6 +335,7 @@ const executeStoredChatCommand = async (
   if (commandPath.length >= 5) {
     throw new Error('Stored chat command exceeded the subcommand depth limit.');
   }
+  runtimeContext = await withCounters(JSON.stringify(chatCommand.definition), runtimeContext, channel, chatCommand.id);
 
   return executeDefinition({
     definition: chatCommand.definition,
@@ -690,7 +717,7 @@ export const executeChatEventAction = async (params: {
   const action = params.action.trim();
   if (!action) return {};
   const { channel } = params;
-  const runtimeContext = await withChatters(action, params.runtimeContext, channel);
+  const runtimeContext = await withCounters(action, await withChatters(action, params.runtimeContext, channel), channel);
   const user = getEventCommandUser(runtimeContext);
   const executionMetadata: CommandExecutionMetadata = {};
   const output = createCommandSideOutput();
@@ -787,14 +814,14 @@ export const executeChatReactionAction = async ({ chat, channel, user, action, v
   /** What the message says after the phrase. */
   value: string;
 }): Promise<boolean> => {
-  const runtimeContext = await withChatters(action, {
+  const runtimeContext = await withCounters(action, await withChatters(action, {
     USER: getUserTemplateData(user, channel),
     VALUE: sanitizeChatMessageText(value),
     STREAM_IS_ONLINE: channel.stream.isOnline,
     BROADCASTER: channel.broadcaster.twitchUsername,
     TIMESTAMP: Date.now(),
     LIST: await channel.repos.chatLists.getChatListTemplateData(channel.id),
-  } satisfies TemplateRuntimeContext, channel);
+  } satisfies TemplateRuntimeContext, channel), channel);
   const output = createCommandSideOutput();
   try {
     const response = await executeDefinition({

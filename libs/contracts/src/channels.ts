@@ -31,6 +31,8 @@ export const commandSchema = z.object({
   /** Who can run it, each role on its own: [BASIC] is everyone, [] only the broadcaster (who always can). */
   allowedRoles: z.array(z.string()),
   isSubcommand: z.boolean(),
+  /** What {COUNTER} shows. */
+  counter: z.number().int(),
 });
 export type Command = z.infer<typeof commandSchema>;
 
@@ -51,6 +53,32 @@ export type CreateCommand = z.infer<typeof createCommandSchema>;
 /** PATCH /commands/:alias */
 export const updateCommandSchema = z.object({ description: z.string().max(500) });
 export type UpdateCommand = z.infer<typeof updateCommandSchema>;
+
+/** PUT /commands/:alias/counter */
+export const setCommandCounterSchema = z.object({ counter: z.number().int().min(0).max(999_999_999) });
+export type SetCommandCounter = z.infer<typeof setCommandCounterSchema>;
+
+/** POST /templates/preview: a text as it is being written. */
+export const previewTemplateSchema = z.object({
+  kind: z.enum(['command', 'reaction', 'event']),
+  text: z.string().max(4_000),
+  eventKey: z.string().max(200).optional(),
+  hasRequest: z.boolean().optional(),
+  alias: z.string().max(100).optional(),
+});
+export type PreviewTemplate = z.infer<typeof previewTemplateSchema>;
+
+export const templatePreviewSchema = z.object({
+  /** Null when what the bot would say cannot be shown. */
+  preview: z.string().nullable(),
+  problem: z.object({
+    code: z.enum(['unknownVariable', 'unknownFunction', 'onlyInCommands', 'noCounter', 'noEventField', 'noList', 'noCommand', 'random', 'if', 'brackets', 'other']),
+    name: z.string(),
+  }).nullable(),
+  /** The whole text corrected. */
+  fix: z.string().nullable(),
+});
+export type TemplatePreview = z.infer<typeof templatePreviewSchema>;
 
 /** PUT /commands/:alias/defaults: the values of one target field ($result, $arguments, or a body field) and lookup key. */
 export const setCommandDefaultsSchema = z.object({

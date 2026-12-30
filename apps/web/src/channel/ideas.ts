@@ -6,7 +6,7 @@ import { fitSubcommands, twitchPreset } from '../content/commands/twitchPresets'
 import { EVENT_PRESET_KEYS, eventPresetAction, type EventPresetKey } from '../content/events/eventPresets';
 import { eventListSchema } from '../content/events/events';
 import { listListSchema } from '../content/lists/lists';
-import { BASE_ALERT_EVENTS, baseAlertMessage, baseAlertTrigger, type BaseAlertEvent } from '../content/overlay/baseAlerts';
+import { BASE_ALERT_EVENTS, baseAlertMessage, baseAlertTrigger, newClipTrigger, type BaseAlertEvent } from '../content/overlay/baseAlerts';
 import { channelPath, useChannelQuery, useChannelWrite } from '../content/resources';
 
 /*
@@ -17,13 +17,13 @@ import { channelPath, useChannelQuery, useChannelWrite } from '../content/resour
 
 /** The Twitch presets the home and the first-run pack offer, by ID (twitchPresets.ts). */
 export const COMMAND_IDEAS = [
-  'followage', 'uptime', 'clip', 'shoutout', 'title', 'category', 'followers', 'account-age', 'top-clip', 'last-vod', 'viewers', 'playing',
+  'followage', 'uptime', 'clip', 'shoutout', 'title', 'category', 'followers', 'account-age', 'top-clip', 'last-vod', 'viewers', 'playing', 'dice', 'lurk',
 ] as const;
 
 export type Idea =
   | { kind: 'command'; id: typeof COMMAND_IDEAS[number] }
   | { kind: 'event'; id: EventPresetKey }
-  | { kind: 'alert'; id: BaseAlertEvent };
+  | { kind: 'alert'; id: BaseAlertEvent | 'clip' };
 
 export const ideaKey = ({ kind, id }: Idea): string => `${kind}:${id}`;
 
@@ -38,6 +38,7 @@ const ALL_IDEAS: Idea[] = [
   ...COMMAND_IDEAS.map((id) => ({ kind: 'command', id }) as const),
   ...EVENT_PRESET_KEYS.map((id) => ({ kind: 'event', id }) as const),
   ...BASE_ALERT_EVENTS.map((id) => ({ kind: 'alert', id }) as const),
+  { kind: 'alert', id: 'clip' },
 ];
 
 /** A small seeded generator (mulberry32): the same seed gives the same order. */
@@ -77,6 +78,11 @@ export const alertEvents = (catalog: OverlayCatalogItem[]): Set<string> => new S
   configured && 'eventKey' in trigger && trigger.sourceType === 'eventsub' ? [trigger.eventKey] : []
 )));
 
+/** The channel's !clip, if it makes the clip itself: its alert shows the one that Twitch answers with. */
+const clipCommand = (stored: Command[]): Command | undefined => stored.find(({ aliases, definition }) => (
+  aliases.some((alias) => alias.toLowerCase() === 'clip') && definition.request?.method === 'POST' && String(definition.request.url).includes('/helix/clips?')
+));
+
 /** The commands to create for a Twitch preset: its subcommands the channel lacks (fitted to its names), then itself. */
 export const presetCommands = (language: Language, id: string, stored: Command[]): CreateCommand[] => {
   const { command, subcommands } = fitSubcommands(twitchPreset(language, id), stored);
@@ -105,7 +111,10 @@ export const useChannelIdeas = (channelId: string, broadcaster: boolean) => {
   const has = (idea: Idea): boolean => {
     if (idea.kind === 'command') return hasCommand(commands.data ?? [], twitchPreset('en', idea.id).command) || hasCommand(commands.data ?? [], twitchPreset('es', idea.id).command);
     if (idea.kind === 'event') return hasEvent(events.data ?? [], idea.id);
-    return alerts.has(idea.id);
+    if (idea.id !== 'clip') return alerts.has(idea.id);
+    // Without the command there is nothing to show yet, so its alert is not offered.
+    const command = clipCommand(commands.data ?? []);
+    return !command || !!catalog.data?.some(({ trigger, configured }) => configured && 'commandId' in trigger && trigger.commandId === command.id);
   };
 
   /**
@@ -121,7 +130,12 @@ export const useChannelIdeas = (channelId: string, broadcaster: boolean) => {
     } else if (idea.kind === 'event') {
       await saveEvent.mutateAsync({ path: channelPath(channelId, 'events', 'eventsub', idea.id), method: 'PUT', body: { action: eventPresetAction(language, idea.id) } });
     } else {
-      const trigger = baseAlertTrigger({ event: idea.id, message: baseAlertMessage(language, idea.id), withClip: true, ...canvas.data! });
+      let trigger;
+      if (idea.id === 'clip') {
+        const command = clipCommand(stored);
+        if (!command) throw new Error('The channel has no !clip for its alert.');
+        trigger = newClipTrigger({ commandId: command.id, ...canvas.data! });
+      } else trigger = baseAlertTrigger({ event: idea.id, message: baseAlertMessage(language, idea.id), withClip: true, ...canvas.data! });
       await saveAlert.mutateAsync({ path: `${overlayPath}/triggers`, method: 'PUT', body: trigger });
     }
     return created;

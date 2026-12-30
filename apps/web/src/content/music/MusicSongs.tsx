@@ -2,7 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { ArrowUpToLine, AudioLines, ListMusic, Play } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { musicImportResultSchema, musicPlaylistSchema, type MusicImport, type MusicPlaylist, type MusicState } from '@runge-bot/contracts/music';
+import { MAX_MUSIC_IMPORT, musicImportResultSchema, musicPlaylistSchema, type MusicImport, type MusicPlaylist, type MusicState } from '@runge-bot/contracts/music';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -31,7 +31,7 @@ const playlistOf = (text: string) => {
 
 /**
  * Brings a whole playlist to the channel's. YouTube's player says the videos of its own here, and the server reads each one, and
- * the playlists that player refuses. The ones of Spotify are read by the server, which looks for each song on YouTube.
+ * the playlists that player refuses or does not give whole. The ones of Spotify are read by the server, which looks for each song on YouTube.
  */
 const useImportPlaylist = () => {
   const { t } = useTranslation();
@@ -42,24 +42,34 @@ const useImportPlaylist = () => {
   /** Whether it went well, so the link can go. */
   return async ({ from, id }: { from: 'youtube' | 'spotify'; id: string }): Promise<boolean> => {
     let body: MusicImport = { spotifyPlaylistId: id };
+    let max = from === 'spotify' ? SPOTIFY_PLAYLIST_LIMIT : MAX_MUSIC_IMPORT;
+    /** The first songs of a long one, for when the server cannot read it whole. */
+    let first: MusicImport | undefined;
     if (from === 'youtube') {
       try {
         const trackIds = await readYoutubePlaylist(id);
-        body = { provider: 'youtube', ...(trackIds.length ? { trackIds } : { playlistId: id }) };
+        const read: MusicImport = { provider: 'youtube', trackIds };
+        const isWhole = trackIds.length > 0 && trackIds.length < YOUTUBE_PLAYLIST_LIMIT;
+        body = isWhole ? read : { provider: 'youtube', playlistId: id };
+        if (trackIds.length && !isWhole) first = read;
       } catch {
         showToast({ tone: 'error', title: t('music.import.unreachable') });
         return false;
       }
     }
     try {
-      const result = await write.mutateAsync({ path: channelPath(channel.id, 'music', 'playlist', 'import'), method: 'POST', body });
+      const send = (songs: MusicImport) => write.mutateAsync({ path: channelPath(channel.id, 'music', 'playlist', 'import'), method: 'POST', body: songs });
+      const result = await send(body).catch((error: unknown) => {
+        if (!first) throw error;
+        max = YOUTUBE_PLAYLIST_LIMIT;
+        return send(first);
+      });
       const total = result.added + result.repeated + result.unplayable + result.noRoom + result.failed;
-      const max = from === 'spotify' ? SPOTIFY_PLAYLIST_LIMIT : YOUTUBE_PLAYLIST_LIMIT;
       const parts = [
         from === 'spotify' ? t('music.import.found', { count: total, added: result.added }) : t('music.import.added', { count: result.added }),
         // How many were not found on YouTube is already in the "15 of 20".
         ...(['repeated', 'unplayable', 'noRoom', 'failed'] as const).flatMap((kind) => (result[kind] && !(from === 'spotify' && kind === 'unplayable') ? [t(`music.import.${kind}`, { count: result[kind] })] : [])),
-        ...(total >= max ? [t('music.import.limit', { max, site: from === 'spotify' ? 'Spotify' : 'YouTube' })] : []),
+        ...(total >= max ? [t(from === 'spotify' ? 'music.import.limitSpotify' : 'music.import.limit', { max })] : []),
       ];
       showToast({ tone: result.added || !(result.noRoom || result.failed) ? 'success' : 'error', title: parts.join(' ') });
       return true;

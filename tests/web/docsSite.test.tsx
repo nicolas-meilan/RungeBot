@@ -98,14 +98,14 @@ describe('documentation on the public site', () => {
   it('says in a recipe what RungeBot is, that the commands come ready, and where to download it', async () => {
     const { html } = await renderDocsPage('es', SITE_BASE, docsSitePage('es', '/docs/recipes/followage/')!);
     const article = loadPrerendered('/RungeBot/es/docs/recipes/followage/', html).querySelector('article')!;
-    expect(article.textContent).toContain('RungeBot, un bot gratis para tu chat de Twitch');
+    expect(article.textContent).toContain('RungeBot, un bot de Twitch gratis que se instala en tu PC');
     expect(article.textContent).toContain('busca !followage, !followagede y crea el que quieras');
     expect(within(article).getByRole('link', { name: 'Descargar RungeBot' }).getAttribute('href')).toBe('/RungeBot/es/');
     expect(within(article).getByRole('link', { name: 'Primeros pasos' }).getAttribute('href')).toBe('/RungeBot/es/docs/start/');
   });
 
   it('lists the comparisons with other bots in the index, each with the day its facts were checked', async () => {
-    for (const [language, shown] of [['en', 'December 21, 2026'], ['es', '21 de diciembre de 2026']] as const) {
+    for (const [language, shown] of [['en', 'December 28, 2026'], ['es', '28 de diciembre de 2026']] as const) {
       const base = language === 'en' ? SITE_BASE : `${SITE_BASE}es/`;
       for (const id of COMPARISON_PAGE_IDS) {
         const page = docsSitePage(language, `/docs/${id}/`)!;
