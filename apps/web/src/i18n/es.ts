@@ -1637,8 +1637,9 @@ export const es: Translation = {
     noReply: 'El bot no responde.',
     sectionLink: 'Enlace a esta sección',
     readyInPresets: '**Ya vienen listos.** En **Comandos → Nuevo comando → Ver presets**, busca {{names}} y crea el que quieras. Abajo está lo que completan, por si quieres cambiarlo.',
-    recipeIntro: 'Esta receta es para RungeBot, un bot gratis para tu chat de Twitch que se instala en tu PC y se configura en español.',
-    recipeIntroLink: 'Mira qué hace y descárgalo.',
+    recipeIntro: 'Esta receta es para RungeBot, un',
+    recipeIntroLink: 'bot de Twitch gratis',
+    recipeIntroEnd: 'que se instala en tu PC y se configura en español.',
     recipeDownload: {
       title: 'Pruébalo en tu canal',
       text: 'Instala RungeBot, entra con tu cuenta de Twitch y copia esta receta. Es gratis, para Windows y Linux.',
