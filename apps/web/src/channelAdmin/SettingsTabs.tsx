@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useCurrentChannel } from '../channel/currentChannel';
-import { cn } from '../ui/cn';
 
 const TABS = [
   { to: '/channels/$channelId/settings', labelKey: 'settings.general' },
@@ -9,7 +8,7 @@ const TABS = [
   { to: '/channels/$channelId/data', labelKey: 'sections.data' },
 ] as const;
 
-const tabClass = 'shrink-0 border-b-2 border-transparent pb-2.5 text-sm font-semibold text-fg-muted no-underline transition-colors hover:text-fg';
+const tabClass = 'shrink-0 border-b-2 pb-2.5 text-sm font-semibold no-underline transition-colors';
 
 /** The pages of Settings: each keeps its own address. */
 export const SettingsTabs = () => {
@@ -23,7 +22,8 @@ export const SettingsTabs = () => {
           to={tab.to}
           params={{ channelId: String(channel.id) }}
           className={tabClass}
-          activeProps={{ className: cn(tabClass, 'border-accent text-accent hover:text-accent'), 'aria-current': 'page' }}
+          activeProps={{ className: 'border-accent text-accent', 'aria-current': 'page' }}
+          inactiveProps={{ className: 'border-transparent text-fg-muted hover:text-fg' }}
         >
           {t(tab.labelKey)}
         </Link>
