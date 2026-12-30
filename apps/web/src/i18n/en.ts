@@ -916,8 +916,8 @@ export const en = {
     advanced: { title: 'Advanced', summary: 'Call an API, subcommand' },
     arguments: {
       label: 'How it is typed in the chat',
-      none: 'Want viewers to type something? Put {name} in the response. With two, like {team1} vs {team2}, they type: {{typed}}',
-      example: 'Reds{{separator}}Blues',
+      none: 'Want viewers to type something? Put {name} in the response. With two, like {option1} or {option2}, they type: {{typed}}',
+      example: 'pizza{{separator}}burger',
       anyCommand: 'command',
       typedAs: 'Typed like this:',
       optional: '{{name}} is optional',

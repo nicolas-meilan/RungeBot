@@ -918,8 +918,8 @@ export const es: Translation = {
     advanced: { title: 'Avanzado', summary: 'Llamar a una API, subcomando' },
     arguments: {
       label: 'Cómo se escribe en el chat',
-      none: '¿Quieres que la gente escriba algo? Pon {nombre} en la respuesta. Con dos, como {equipo1} vs {equipo2}, se escribe: {{typed}}',
-      example: 'Boca{{separator}}River',
+      none: '¿Quieres que la gente escriba algo? Pon {nombre} en la respuesta. Con dos, como {opcion1} o {opcion2}, se escribe: {{typed}}',
+      example: 'pizza{{separator}}hamburguesa',
       anyCommand: 'comando',
       typedAs: 'Se escribe así:',
       optional: '{{name}} es opcional',
