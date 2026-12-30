@@ -39,7 +39,7 @@ onstreamonline: started_at; onstreamoffline
 A command with a request asks an API and then answers: request {"method","url","headers","body","error"}. url: https, no variables in the host. error: what the bot says when it fails. What viewers must type goes in the url or body as {name}.
 response shows the JSON answer by its path, {ENDPOINT_RESPONSE.field.0.other}, or {ENDPOINT_RESPONSE} when it is only text: if the API can answer a short text, ask for that. What is missing is void.
 Time since a date: {compareDate=({ENDPOINT_RESPONSE.date}, {TIMESTAMP}, en)}, in that language.
-The streamer's own keys are variables (in uppercase), only in headers; they add them in the panel, Variables. Never ask for their value.
+The streamer's own keys are variables (in uppercase), only in headers; they add them in the panel, Settings, Private variables. Never ask for their value.
 The rest of the Twitch API: https://api.twitch.tv/helix/ and these paths; its headers are added by themselves. IDs: {TWITCH_BROADCASTER_ID} the streamer, {USER.id} who uses the command, {TWITCH_BOT_USER_ID} as moderator_id. Each GET, and the fields of its ENDPOINT_RESPONSE.data.0:
 channels?broadcaster_id= game_name, title
 channels/followers?broadcaster_id=&user_id= followed_at, void when they do not follow. How many: ENDPOINT_RESPONSE.total

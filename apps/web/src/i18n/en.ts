@@ -245,7 +245,7 @@ export const en = {
     events: 'Events',
     timers: 'Timers',
     lists: 'Lists',
-    variables: 'Variables',
+    variables: 'Private variables',
     settings: 'Settings',
     ai: 'Artificial Intelligence',
     overlay: 'Alerts',
@@ -1194,10 +1194,9 @@ export const en = {
     },
   },
   variables: {
-    title: 'Variables',
     description: 'Secrets for command requests, such as API keys. Use them in request headers as {NAME}. Their values are encrypted and never shown here.',
     stored: 'Stored variables',
-    listLabel: 'Variables',
+    listLabel: 'Private variables',
     empty: 'No variables yet.',
     column: 'Variable',
     deleteLabel: 'Delete {{name}}',
@@ -1213,6 +1212,7 @@ export const en = {
   },
   settings: {
     title: 'Settings',
+    general: 'General',
     description: 'What your moderators can do.',
     moderatorsTitle: 'Moderators',
     aiTitle: 'AI',
@@ -1224,7 +1224,7 @@ export const en = {
     resetButton: 'Reset to default',
     allowModPanel: {
       label: 'Moderators can use this panel',
-      hint: 'Your Twitch moderators manage commands, reactions, events, timers, lists, music, and giveaways, and send chat messages. Settings, variables, alerts, and export and import stay yours.',
+      hint: 'Your Twitch moderators manage commands, reactions, events, timers, lists, music, and giveaways, and send chat messages. Alerts and Settings (with private variables and export and import) stay yours.',
     },
     allowModAdminCommands: {
       label: 'Moderators can use the admin chat commands',
@@ -1575,11 +1575,10 @@ export const en = {
     assetDeleted: 'File deleted.',
   },
   data: {
-    title: 'Export & import',
     description: "Back up the channel's data as a file, or load one.",
     export: {
       title: 'Export',
-      description: 'A ZIP file with the settings, commands, reactions, events, timers, lists, alerts with their files, and music of the channel, with your playlist. Variables stay out: their values are secret.',
+      description: 'A ZIP file with the settings, commands, reactions, events, timers, lists, alerts with their files, and music of the channel, with your playlist. Private variables stay out: their values are secret.',
       download: 'Download export',
     },
     import: {
@@ -1658,7 +1657,7 @@ export const en = {
       list: 'List {{name}}',
       listWhere: 'Lists → New list',
       variable: 'Variable {{name}}',
-      variableWhere: 'Variables (broadcaster only)',
+      variableWhere: 'Settings → Private variables (broadcaster only)',
       defaults: 'Default value of !{{name}}',
       defaultsWhere: 'The command → Default values',
       overlayEvent: 'Alert: {{name}}',

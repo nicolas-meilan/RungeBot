@@ -89,7 +89,7 @@ export interface ListStep {
   items?: Array<Record<string, unknown>>;
 }
 
-/** A secret of the channel (Variables section), such as an API key. */
+/** A secret of the channel (Settings → Private variables), such as an API key. */
 export interface VariableStep {
   kind: 'variable';
   name: string;

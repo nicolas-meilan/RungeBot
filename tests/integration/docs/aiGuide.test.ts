@@ -46,7 +46,7 @@ describe('AI guide', () => {
 
   it('knows what the panel does by itself, and the pages it gives for alerts', () => {
     const guide = aiGuide();
-    for (const page of ['Giveaways', 'Music', 'Commands', 'Alerts', 'Artificial Intelligence', 'Variables', 'Settings']) expect(guide).toContain(`**${page}`);
+    for (const page of ['Giveaways', 'Music', 'Commands', 'Alerts', 'Artificial Intelligence', 'Settings']) expect(guide).toContain(`**${page}`);
     for (const path of ['alert', 'clipviewer']) expect(guide).toContain(`https://rungebot.app/${path}/?`);
     // The music it describes, as a file.
     const music = JSON.parse(/`(\{"settings".+?\})`/.exec(guide)![1]!.replace('<video ID>', 'aaaaaaaaaaa')) as object;

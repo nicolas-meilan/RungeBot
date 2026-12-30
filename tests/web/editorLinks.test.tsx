@@ -185,7 +185,7 @@ describe('an open editor whose item changes elsewhere', () => {
     await waitFor(async () => expect(await templateValue(label)).toBe('From the AI'));
 
     await act(async () => { history.push(`/channels/${OWN}/variables`); });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Variables' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
@@ -234,7 +234,7 @@ describe('the changes of a command', () => {
     const { history } = renderApp(`/channels/${OWN}/commands/one`);
     expect(await templateValue('Response')).toBe('One\nTwo');
     await act(async () => { history.push(`/channels/${OWN}/variables`); });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Variables' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
   });
 
   it('come back as a draft on desktop only while the command is the same', async () => {

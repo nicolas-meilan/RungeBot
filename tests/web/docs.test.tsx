@@ -97,7 +97,9 @@ describe('documentation in the panel', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000001');
     await screen.findByRole('heading', { level: 1, name: 'streamer' });
     const menu = screen.getByRole('navigation', { name: 'Panel' });
-    expect(within(menu).getByRole('link', { name: 'Documentation' }).getAttribute('href')).toBe('/docs');
+    await userEvent.click(within(menu).getByRole('button', { name: 'Account menu of streamer' }));
+    expect((await screen.findByRole('menuitem', { name: 'Documentation' })).getAttribute('href')).toBe('/docs');
+    await userEvent.keyboard('{Escape}');
     expect(screen.getByRole('link', { name: /Guide/ }).getAttribute('href')).toBe('/docs/channel');
   });
 

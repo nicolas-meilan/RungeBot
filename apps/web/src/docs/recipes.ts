@@ -1011,7 +1011,7 @@ export const RECIPES: Recipe[] = [
           { kind: 'chat', user: 'viewer', message: '!frase', replies: ['💬 "The best way out is always through." — Robert Frost'] },
         ],
         notes: [
-          'La clave se guarda en **Variables** del panel (solo el broadcaster), cifrada; después no se vuelve a mostrar.',
+          'La clave se guarda en **Configuración → Variables privadas** del panel (solo el broadcaster), cifrada; después no se vuelve a mostrar.',
           'Cualquier `{NOMBRE}` en mayúsculas que no sea del bot es una variable tuya. Por seguridad solo puede ir en los **headers**, nunca en la URL, el body ni la respuesta.',
           'La API responde una lista: `{ENDPOINT_RESPONSE.0.quote}` es el campo `quote` del primer elemento.',
         ],
@@ -1033,7 +1033,7 @@ export const RECIPES: Recipe[] = [
           { kind: 'chat', user: 'viewer', message: '!quote', replies: ['💬 "The best way out is always through." — Robert Frost'] },
         ],
         notes: [
-          'The key goes in the panel\'s **Variables** (broadcaster only), encrypted; it is never shown again.',
+          'The key goes in the panel\'s **Settings → Private variables** (broadcaster only), encrypted; it is never shown again.',
           'Any uppercase `{NAME}` that is not the bot\'s is a variable of yours. For safety it can only go in the **headers**, never in the URL, the body, or the response.',
           'The API answers a list: `{ENDPOINT_RESPONSE.0.quote}` is the `quote` field of the first item.',
         ],

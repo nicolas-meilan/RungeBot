@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useCurrentChannel } from '../../channel/currentChannel';
+import { SettingsTabs } from '../../channelAdmin/SettingsTabs';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
@@ -101,10 +102,11 @@ export const VariablesPage = () => {
   return (
     <>
       <PageHeader
-        title={t('variables.title')}
+        title={t('settings.title')}
         description={t('variables.description')}
         actions={<GuideLink page="variables" />}
       />
+      <SettingsTabs />
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card aria-label={t('variables.listLabel')}>
           <CardHeader title={t('variables.stored')} icon={<KeyRound aria-hidden />} />

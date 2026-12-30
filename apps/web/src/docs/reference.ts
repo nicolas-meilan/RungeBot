@@ -427,8 +427,8 @@ export const REQUEST_VARIABLES: ReferenceEntry[] = [
     group: 'request',
     secret: true,
     description: {
-      es: 'Cualquier otro nombre en mayúsculas es una variable del canal (sección Variables), como la clave de una API.',
-      en: 'Any other uppercase name is a variable of the channel (Variables section), such as an API key.',
+      es: 'Cualquier otro nombre en mayúsculas es una variable del canal (Configuración → Variables privadas), como la clave de una API.',
+      en: 'Any other uppercase name is a variable of the channel (Settings → Private variables), such as an API key.',
     },
     page: 'variables',
     anchor: 'own',

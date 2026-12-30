@@ -14,6 +14,7 @@ import { Checkbox, controlClass, Field, FormActions, Hint } from '../ui/form';
 import { PageHeader } from '../ui/layout';
 import { Alert, ErrorMessage, Success } from '../ui/messages';
 import { GuideLink } from '../docs/GuideLink';
+import { SettingsTabs } from './SettingsTabs';
 
 /** Saves the channel's export archive, the same one `yarn export` writes. */
 const ExportCard = () => {
@@ -154,7 +155,8 @@ export const ExportImportPage = () => {
   const { t } = useTranslation();
   return (
   <>
-    <PageHeader title={t('data.title')} description={t('data.description')} actions={<GuideLink page="channel" section="data" />} />
+    <PageHeader title={t('settings.title')} description={t('data.description')} actions={<GuideLink page="channel" section="data" />} />
+    <SettingsTabs />
     <div className="grid items-start gap-5 xl:grid-cols-2">
       <ExportCard />
       <ImportCard />

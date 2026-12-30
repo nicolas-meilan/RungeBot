@@ -1,9 +1,10 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { ChevronUp, Info, LogOut, Unplug } from 'lucide-react';
+import { BookOpen, ChevronUp, ExternalLink, Info, LogOut, Unplug } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Session } from '@runge-bot/contracts/session';
 import { useOpenPanelDialog } from '../about/PanelDialogs';
+import { DocsLink } from '../docs/DocsLink';
 import { cn } from '../ui/cn';
 import { Avatar } from '../ui/layout';
 import { DisconnectDialog } from './DisconnectDialog';
@@ -19,7 +20,7 @@ const Item = ({ icon, onSelect, danger = false, children }: { icon: ReactNode; o
 );
 
 /**
- * The account at the bottom of the menu: it opens About, logging out, and disconnecting the account (each one asks
+ * The account at the bottom of the menu: it opens the documentation, About, logging out, and disconnecting the account (each one asks
  * first). Collapsed, only the avatar shows and the menu opens to its side.
  */
 export const AccountMenu = ({ user, collapsed, onAction }: {
@@ -72,6 +73,13 @@ export const AccountMenu = ({ user, collapsed, onAction }: {
             }}
             className="z-50 flex w-[var(--radix-dropdown-menu-trigger-width)] min-w-56 flex-col gap-0.5 rounded-xl border border-line-strong bg-raised p-1.5 shadow-pop"
           >
+            <DropdownMenu.Item asChild>
+              <DocsLink className={cn(itemClass, 'no-underline')} href="/docs" onClick={onAction}>
+                <BookOpen aria-hidden />
+                {t('docs.open')}
+                <ExternalLink className="ml-auto" aria-hidden />
+              </DocsLink>
+            </DropdownMenu.Item>
             <Item icon={<Info aria-hidden />} onSelect={() => choose('about')}>{t('shell.about')}</Item>
             <Item icon={<LogOut aria-hidden />} onSelect={() => choose('logout')}>{t('shell.logOut')}</Item>
             <DropdownMenu.Separator className="mx-1.5 my-1 h-px bg-line-strong" />

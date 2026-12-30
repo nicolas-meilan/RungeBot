@@ -247,7 +247,7 @@ export const es: Translation = {
     events: 'Eventos',
     timers: 'Timers',
     lists: 'Listas',
-    variables: 'Variables',
+    variables: 'Variables privadas',
     settings: 'Configuración',
     ai: 'Inteligencia Artificial',
     overlay: 'Alertas',
@@ -1196,10 +1196,9 @@ export const es: Translation = {
     },
   },
   variables: {
-    title: 'Variables',
     description: 'Secretos para los requests de los comandos, como API keys. Úsalos en los headers como {NOMBRE}. Sus valores se guardan cifrados y nunca se muestran aquí.',
     stored: 'Variables guardadas',
-    listLabel: 'Variables',
+    listLabel: 'Variables privadas',
     empty: 'Todavía no hay variables.',
     column: 'Variable',
     deleteLabel: 'Borrar {{name}}',
@@ -1215,6 +1214,7 @@ export const es: Translation = {
   },
   settings: {
     title: 'Configuración',
+    general: 'General',
     description: 'Qué pueden hacer tus moderadores.',
     moderatorsTitle: 'Moderadores',
     aiTitle: 'IA',
@@ -1226,7 +1226,7 @@ export const es: Translation = {
     resetButton: 'Volver al valor por defecto',
     allowModPanel: {
       label: 'Los moderadores pueden usar este panel',
-      hint: 'Tus moderadores de Twitch manejan comandos, reacciones, eventos, timers, listas, música y sorteos, y mandan mensajes al chat. La configuración, las variables, las alertas y exportar e importar quedan para ti.',
+      hint: 'Tus moderadores de Twitch manejan comandos, reacciones, eventos, timers, listas, música y sorteos, y mandan mensajes al chat. Las alertas y la configuración (con las variables privadas y exportar e importar) quedan para ti.',
     },
     allowModAdminCommands: {
       label: 'Los moderadores pueden usar los comandos de administración del chat',
@@ -1577,11 +1577,10 @@ export const es: Translation = {
     assetDeleted: 'Archivo borrado.',
   },
   data: {
-    title: 'Exportar e importar',
     description: 'Guarda una copia de los datos del canal en un archivo, o carga uno.',
     export: {
       title: 'Exportar',
-      description: 'Un archivo ZIP con la configuración, los comandos, reacciones, eventos, timers, listas, alertas con sus archivos y música del canal, con tu lista de reproducción. Las variables quedan afuera: sus valores son secretos.',
+      description: 'Un archivo ZIP con la configuración, los comandos, reacciones, eventos, timers, listas, alertas con sus archivos y música del canal, con tu lista de reproducción. Las variables privadas quedan afuera: sus valores son secretos.',
       download: 'Descargar exportación',
     },
     import: {
@@ -1660,7 +1659,7 @@ export const es: Translation = {
       list: 'Lista {{name}}',
       listWhere: 'Listas → Nueva lista',
       variable: 'Variable {{name}}',
-      variableWhere: 'Variables (solo el broadcaster)',
+      variableWhere: 'Configuración → Variables privadas (solo el broadcaster)',
       defaults: 'Valor por defecto de !{{name}}',
       defaultsWhere: 'El comando → Valores por defecto',
       overlayEvent: 'Alerta: {{name}}',

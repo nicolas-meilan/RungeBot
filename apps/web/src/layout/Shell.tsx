@@ -1,10 +1,10 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowDownUp, BookOpen, Bot, Brain, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MessageCircle, MonitorPlay, Music, PanelLeftClose, PanelLeftOpen, Plus, Settings,
+  BookOpen, Bot, Brain, Clock, House, ListChecks, Menu, MessageCircle, MonitorPlay, Music, PanelLeftClose, PanelLeftOpen, Plus, Settings,
   SquareTerminal, Swords, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PanelChannel, Session } from '@runge-bot/contracts/session';
 import { AiHelper } from '../aiHelper/AiHelper';
@@ -32,13 +32,11 @@ const SECTION_ICONS: Record<SectionPath, LucideIcon> = {
   '/events': Zap,
   '/timers': Clock,
   '/lists': ListChecks,
-  '/variables': KeyRound,
   '/settings': Settings,
   '/ai': Brain,
   '/overlay': MonitorPlay,
   '/music': Music,
   '/giveaways': Swords,
-  '/data': ArrowDownUp,
 };
 
 const CONNECTION_KEYS = {
@@ -220,43 +218,38 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
               )}
               {channel && (
                 <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                  {sectionsFor(channel.access).map((section) => {
+                  {sectionsFor(channel.access).map((section, index, sections) => {
                     const Icon = SECTION_ICONS[section.path];
+                    const inTab = section.tabs?.some((tab) => pathname.endsWith(tab));
                     return (
-                      <li key={section.path}>
-                        <Link
-                          to={`/channels/$channelId${section.path}`}
-                          params={{ channelId: String(channel.id) }}
-                          className={itemClass}
-                          activeProps={{ className: activeItemClass, 'aria-current': 'page' }}
-                          activeOptions={{ exact: section.path === '' }}
-                          title={collapsed ? t(section.labelKey) : undefined}
-                          onClick={closeMenu}
-                        >
-                          <Icon
-                            aria-hidden
-                            className={cn(section.path === '/ai' && 'text-[#d79bff]')}
-                          />
-                          <span className={cn(
-                            whenCollapsed('lg:sr-only'),
-                            section.path === '/ai' && 'bg-gradient-to-r from-[#c6a0ff] to-[#f08adb] bg-clip-text font-semibold text-transparent',
-                          )}>{t(section.labelKey)}</span>
-                        </Link>
-                      </li>
+                      <Fragment key={section.path}>
+                        {index > 0 && sections[index - 1]!.group !== section.group && <li aria-hidden className="mx-3 my-1 border-t border-line" />}
+                        <li>
+                          <Link
+                            to={`/channels/$channelId${section.path}`}
+                            params={{ channelId: String(channel.id) }}
+                            className={inTab ? activeItemClass : itemClass}
+                            aria-current={inTab ? 'page' : undefined}
+                            activeProps={{ className: activeItemClass, 'aria-current': 'page' }}
+                            activeOptions={{ exact: section.path === '' }}
+                            title={collapsed ? t(section.labelKey) : undefined}
+                            onClick={closeMenu}
+                          >
+                            <Icon
+                              aria-hidden
+                              className={cn(section.path === '/ai' && 'text-[#d79bff]')}
+                            />
+                            <span className={cn(
+                              whenCollapsed('lg:sr-only'),
+                              section.path === '/ai' && 'bg-gradient-to-r from-[#c6a0ff] to-[#f08adb] bg-clip-text font-semibold text-transparent',
+                            )}>{t(section.labelKey)}</span>
+                          </Link>
+                        </li>
+                      </Fragment>
                     );
                   })}
                 </ul>
               )}
-              <DocsLink
-                className={cn(itemClass, 'mt-3 border border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent')}
-                href="/docs"
-                title={collapsed ? t('docs.open') : undefined}
-                onClick={closeMenu}
-              >
-                <BookOpen aria-hidden />
-                <span className={cn(whenCollapsed('lg:sr-only'))}>{t('docs.open')}</span>
-                <ExternalLink className={cn('ml-auto size-3.5!', whenCollapsed('lg:hidden'))} aria-hidden />
-              </DocsLink>
             </div>
             <div className="mt-auto flex flex-col gap-3">
               {channel?.access === 'broadcaster' && <PermissionsNotice key={channel.id} channel={channel} collapsed={collapsed} onAction={closeMenu} />}
