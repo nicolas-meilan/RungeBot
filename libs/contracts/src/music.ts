@@ -112,11 +112,11 @@ export const musicRequestSchema = z.object({ song: z.string().trim().min(1).max(
 export type MusicRequest = z.infer<typeof musicRequestSchema>;
 
 /** Songs of a playlist imported at once; the same as the core's MAX_MUSIC_PLAYLIST. */
-export const MAX_MUSIC_IMPORT = 500;
+export const MAX_MUSIC_IMPORT = 1_000;
 
 /**
  * POST /music/playlist/import: the songs of a playlist, which the panel reads with the provider's own player, without any key,
- * or the playlist when that player does not give them, for the server to read it. One of Spotify is always read by the server,
+ * or the playlist when that player does not give them all, for the server to read it. One of Spotify is always read by the server,
  * which finds its songs on YouTube.
  */
 export const musicImportSchema = z.union([

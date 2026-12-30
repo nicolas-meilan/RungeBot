@@ -22,13 +22,16 @@ import { useChannelIdeas, useEmptyChannel, type Idea } from './ideas';
  * is not wanted is edited or removed later, and what is left out stays among the ideas of the home.
  */
 
-const COMMANDS = ['followage', 'uptime', 'clip', 'shoutout'] as const;
+const COMMANDS = ['followage', 'uptime', 'clip', 'shoutout', 'title', 'category', 'playing', 'dice', 'lurk'] as const;
 const EVENTS = ['onfollow', 'onsub', 'ongift', 'onbits', 'onraid'] as const;
+
+/** The clip's goes after its command, which it needs. */
+const ALERTS = [...EVENTS, 'clip'] as const;
 
 export const PACK: Idea[] = [
   ...COMMANDS.map((id) => ({ kind: 'command', id }) as const),
   ...EVENTS.map((id) => ({ kind: 'event', id }) as const),
-  ...EVENTS.map((id) => ({ kind: 'alert', id }) as const),
+  ...ALERTS.map((id) => ({ kind: 'alert', id }) as const),
 ];
 
 /** Kept from the starter pack this replaced, so whoever already answered it is not asked again. */
@@ -190,7 +193,7 @@ export const FirstRunPack = ({ channel }: { channel: PanelChannel }) => {
               <div className="grid gap-2 sm:grid-cols-3">
                 <Summary title={t('firstRunPack.commands', { count: COMMANDS.length })} text={commandNames} />
                 <Summary title={t('firstRunPack.thanks', { count: EVENTS.length })} text={t('firstRunPack.thanksText')} />
-                <Summary title={t('firstRunPack.alerts', { count: EVENTS.length })} text={t('firstRunPack.alertsText')} />
+                <Summary title={t('firstRunPack.alerts', { count: ALERTS.length })} text={t('firstRunPack.alertsText')} />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                 <LanguageSelect value={language} onValueChange={setLanguage} ariaLabel={t('firstRunPack.language')} className="w-40" />

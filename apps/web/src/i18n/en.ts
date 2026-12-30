@@ -428,6 +428,7 @@ export const en = {
       ongift: { title: 'Gifted subs alert', description: 'Shows who gifted subs and how many.' },
       onbits: { title: 'Bits alert', description: 'Shows the bits and who cheered them.' },
       onraid: { title: 'Raid alert', description: 'Shows the raiding channel and plays one of its clips.' },
+      clip: { title: 'Clip on screen', description: 'Shows the clip someone makes with !clip, without sound.' },
     },
   },
   eventPresets: {
@@ -458,7 +459,7 @@ export const en = {
     thanks: '{{count}} thank-yous',
     thanksText: 'Follows, subs, gifts, bits, and raids, in the chat',
     alerts: '{{count}} alerts',
-    alertsText: 'The same ones, on screen with OBS',
+    alertsText: 'The same ones and the clip, on screen with OBS',
     language: 'Language of the bot\'s messages',
     later: 'Not now',
     add: 'Turn it all on',
@@ -822,7 +823,8 @@ export const en = {
       noRoom_other: '{{count}} did not fit: your playlist is full.',
       failed_one: '{{count}} was left out because the search stopped answering: import it again in a moment.',
       failed_other: '{{count}} were left out because the search stopped answering: import it again in a moment.',
-      limit: '{{site}} only gives the first {{max}} of each playlist.',
+      limit: 'Only the first {{max}} of each YouTube playlist are imported.',
+      limitSpotify: 'Only the first {{max}} are imported: if it has more, split it on Spotify and import each part.',
       unreachable: 'YouTube could not be reached. Check your connection, or whether something blocks it in your browser.',
     },
     video: {
@@ -1632,8 +1634,9 @@ export const en = {
     noReply: 'The bot does not answer.',
     sectionLink: 'Link to this section',
     readyInPresets: '**They come ready.** In **Commands → New command → See presets**, look for {{names}} and create the one you want. Below is what they fill in, in case you want to change it.',
-    recipeIntro: 'This recipe is for RungeBot, a free bot for your Twitch chat that you install on your PC.',
-    recipeIntroLink: 'See what it does and download it.',
+    recipeIntro: 'This recipe is for RungeBot, a',
+    recipeIntroLink: 'free Twitch bot',
+    recipeIntroEnd: 'that you install on your PC.',
     recipeDownload: {
       title: 'Try it on your channel',
       text: 'Install RungeBot, log in with your Twitch account, and copy this recipe. It is free, for Windows and Linux.',

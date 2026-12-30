@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- The share image of a page of the guide (public/og/<page>-<language>.jpg, 1200x630): og-image.mjs fills in its texts and picture. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Inter; font-weight: 800; src: url('../../../node_modules/@fontsource/inter/files/inter-latin-800-normal.woff2'); }
+  @font-face { font-family: Inter; font-weight: 500; src: url('../../../node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2'); }
+  @font-face { font-family: Inter; font-weight: 700; src: url('../../../node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2'); }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    font-family: Inter, sans-serif; color: #ecebf3; box-sizing: border-box; padding: 60px 0 60px 64px;
+    background:
+      radial-gradient(ellipse 60% 75% at 50% 0, #9146ff47, transparent 70%),
+      linear-gradient(to right, #ffffff09 1px, transparent 1px) 0 0 / 48px 48px,
+      linear-gradient(to bottom, #ffffff09 1px, transparent 1px) 0 0 / 48px 48px,
+      #0b0b12;
+    display: grid; grid-template-rows: auto 1fr auto;
+  }
+  .brand { display: flex; align-items: center; gap: 16px; font-weight: 700; font-size: 32px; }
+  .brand img { width: 60px; height: 60px; }
+  h1 { margin: 0; align-self: center; font-weight: 800; font-size: 60px; line-height: 1.06; letter-spacing: -0.035em; width: 440px; }
+  .shine { background: linear-gradient(90deg, #a98bff 10%, #fff 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .pill { justify-self: start; padding: 8px 18px; border-radius: 999px; border: 2px solid #31313f; font-size: 26px; font-weight: 500; color: #c8c6d7; }
+  .picture { position: absolute; left: 540px; right: 48px; top: 60px; bottom: 60px; display: grid; place-items: center; }
+  .picture img { display: block; max-width: 612px; max-height: 510px; border-radius: 18px; border: 2px solid #a98bff; box-shadow: 0 20px 80px -10px #9146ffb0; }
+</style>
+</head>
+<body>
+  <div class="brand"><img src="../public/logo.png" alt="">RungeBot</div>
+  <h1>{{title}} <span class="shine">{{shine}}</span></h1>
+  <span class="pill">{{pill}}</span>
+  <div class="picture"><img src="../../web/public/docs/assets/{{picture}}" alt=""></div>
+</body>
+</html>

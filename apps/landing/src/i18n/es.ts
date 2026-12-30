@@ -4,9 +4,9 @@ import type { Messages } from './types';
 
 export const es: Messages = {
   meta: {
-    title: 'Bot de Twitch gratis: sorteos épicos, música, comandos e IA · RungeBot',
-    description: 'Bot de Twitch gratis con sorteos épicos donde tu chat pelea, pedidos de música con !sr y alertas con voz para OBS. Su IA te arma los comandos.',
-    imageAlt: 'RungeBot: tu chat de Twitch pelea contra un kraken en un sorteo épico',
+    title: 'Bot de Twitch gratis: sorteos con batalla, música, comandos e IA · RungeBot',
+    description: 'Bot de Twitch gratis: sorteos con batalla donde tu chat pelea, pedidos de música con !sr y alertas con voz para OBS. Su IA te arma los comandos.',
+    imageAlt: 'RungeBot: tu chat de Twitch pelea contra un kraken en un sorteo con batalla',
   },
   header: {
     home: 'Inicio de RungeBot',
@@ -57,13 +57,13 @@ export const es: Messages = {
     hero: {
       kicker: 'Tu chat pelea por el premio y elige qué suena',
       title: 'Bot de Twitch gratis:',
-      titleShine: 'sorteos épicos, música, comandos e IA.',
+      titleShine: 'sorteos con batalla, música, comandos e IA.',
       lead: 'Tus viewers pelean en tu stream contra una calamidad, y el último en pie gana el sorteo. También piden canciones con !sr, y suenan en OBS. Pídele un comando a la IA y te lo arma, sin código. Todo en una app gratis para tu computadora, con alertas con voz.',
       download: 'Descargar para Windows',
       requirements: 'Windows 10 / 11 · 64 bits',
       web: 'Panel web',
       guide: 'Lee la guía',
-      stageLabel: 'Un stream donde el chat pelea contra un kraken en un sorteo épico, la IA de RungeBot armando un comando y las canciones que pidió el chat',
+      stageLabel: 'Un stream donde el chat pelea contra un kraken en un sorteo con batalla, la IA de RungeBot armando un comando y las canciones que pidió el chat',
       ai: 'Inteligencia Artificial',
       stream: 'Tu stream',
       live: 'EN VIVO',
@@ -103,10 +103,10 @@ export const es: Messages = {
         playing: 'jugando',
       },
       giveaways: {
-        title: 'Sorteos épicos en Twitch: tu chat pelea y el último en pie gana',
+        title: 'Sorteos en Twitch con batalla: tu chat pelea y el último en pie gana',
         text: 'Tus espectadores se anotan con un comando y aparecen en tu stream con su avatar de Twitch, todos contra una calamidad. Van cayendo hasta que queda uno: el ganador. Se sortea al azar, con la misma probabilidad para todos.',
         ticks: ['Un dragón, un kraken, una nave: elige la pelea y pruébala antes', 'Grito final: el último en pie escribe en el chat para ganar; si no está, gana la calamidad', 'Sale por la misma fuente de OBS que tus alertas, sin armar nada'],
-        guide: 'Cómo hacer un sorteo épico',
+        guide: 'Cómo hacer un sorteo con batalla',
         page: 'Sorteos',
         prizeLabel: '¿Qué sorteas?',
         prize: 'Teclado mecánico',
@@ -163,13 +163,13 @@ export const es: Messages = {
     compare: {
       kicker: '¿Por qué RungeBot?',
       title: 'Tus sorteos, tu música, tus comandos y tu IA, en una sola app',
-      lead: 'Sorteos épicos, música, comandos, alertas e IA en un solo panel, sin vueltas. Gratis y sin suscripciones.',
+      lead: 'Sorteos con batalla, música, comandos, alertas e IA en un solo panel, sin vueltas. Gratis y sin suscripciones.',
       caption: 'RungeBot comparado con bots de chat en la nube como Nightbot, Moobot y Fossabot, y con apps de alertas como StreamElements y Streamlabs',
       columns: { feature: 'Función', us: 'RungeBot', bots: 'Bots de chat en la nube', alerts: 'Apps de alertas' },
       support: { yes: 'Sí', no: 'No', limited: 'Limitado' },
       rows: [
         { label: 'Tu propia', highlight: 'inteligencia artificial, gratis', detail: 'Responde en tu chat y arma tus comandos y alertas. Sin costo con el plan gratuito de Groq o un modelo en tu computadora.', bots: 'no', alerts: 'limited' },
-        { label: 'Sorteos épicos:', highlight: 'tu chat pelea en tu stream', detail: 'Cada espectador pelea con su avatar contra una calamidad, y el último en pie gana. Casi todos los demás también sortean, pero en ninguno encontramos una pelea así.', bots: 'no', alerts: 'no' },
+        { label: 'Sorteos con batalla:', highlight: 'tu chat pelea en tu stream', detail: 'Cada espectador pelea con su avatar contra una calamidad, y el último en pie gana. Casi todos los demás también sortean, pero en ninguno encontramos una pelea así.', bots: 'no', alerts: 'no' },
         { label: 'Pedidos de música:', highlight: 'en tus alertas o en su propia fuente de OBS', detail: 'Suenan en el mismo overlay de tus alertas, sin agregar nada en OBS, o en una fuente aparte para manejar su audio por separado. Aceptan enlaces de YouTube o Spotify. Los otros también tienen pedidos, pero Nightbot y Moobot suenan en su panel, y en ninguno encontramos enlaces de Spotify.', bots: 'limited', alerts: 'limited' },
         { label: 'Comandos, timers y listas', bots: 'limited', alerts: 'limited' },
         { label: 'El bot con el nombre que quieras,', highlight: 'gratis', bots: 'no', alerts: 'no' },
@@ -249,10 +249,10 @@ export const es: Messages = {
           ? `En Windows, desde la Microsoft Store: se instala con un clic y se actualiza solo. En Linux, abre el .deb si usas Ubuntu o Debian, o usa el AppImage en otras distribuciones. Todos los archivos también están en GitHub, con el checksum de cada uno; si bajas de ahí el instalador de Windows, que todavía no está firmado, Windows puede pedirte confirmarlo con "Más información" y "Ejecutar de todas formas".`
           : `En Windows, descarga el instalador y ábrelo; como todavía no está firmado, Windows puede pedirte confirmarlo con "Más información" y "Ejecutar de todas formas". En Linux, abre el .deb si usas Ubuntu o Debian, o usa el AppImage en otras distribuciones. El código está abierto en GitHub, y cada release lista el checksum de cada archivo.` },
         { question: '¿Es gratis?', answer: 'Sí. Es gratis para streamers, con la licencia PolyForm Noncommercial. Las donaciones ayudan a seguirlo.' },
-        { question: '¿Es una alternativa a Nightbot, StreamElements o Streamlabs?', answer: 'Sí. Cubre lo que más usan los streamers: sorteos épicos, pedidos de música, comandos, timers, alertas de follow, sub y raid en OBS, y texto a voz, en una sola app. También puede correr junto a Nightbot, Moobot, Fossabot, Wizebot o cualquier otro bot mientras pasas tus comandos. A diferencia de ellos, corre en tu computadora, así que tiene que estar encendida.' },
+        { question: '¿Es una alternativa a Nightbot, StreamElements o Streamlabs?', answer: 'Sí. Cubre lo que más usan los streamers: sorteos con batalla, pedidos de música, comandos, timers, alertas de follow, sub y raid en OBS, y texto a voz, en una sola app. También puede correr junto a Nightbot, Moobot, Fossabot, Wizebot o cualquier otro bot mientras pasas tus comandos. A diferencia de ellos, corre en tu computadora, así que tiene que estar encendida.' },
         { question: '¿La IA puede crear mis comandos?', answer: 'Sí. Conecta un proveedor de IA en el panel y escribe lo que quieres, por ejemplo "crea un comando !dado que tire un número del 1 al 6". Crea comandos, eventos, timers, listas y alertas, y te pregunta antes de reemplazar o borrar algo. Puede equivocarse: revisa lo que armó.' },
         { question: '¿Mi chat puede pedir música?', answer: 'Sí. Activa Música en el panel y tu chat pide canciones con !sr y el nombre, o un enlace de YouTube o de Spotify. Suenan en el overlay que ya tienes en OBS, y tú eliges dónde va el video. Si quieres, la música tiene su propia fuente en OBS, para que su audio vaya en otra pista.' },
-        { question: '¿Cómo son los sorteos épicos?', answer: 'Escribes qué sorteas y eliges una pelea. Tu chat se anota con un comando, y cada persona pelea en tu overlay con su avatar de Twitch contra una calamidad, hasta que queda una: gana el sorteo. RungeBot lo sortea al azar cuando empieza la pelea, con la misma probabilidad para todos, y puedes pedirle a quien gana que escriba en el chat, para saber que está presente.' },
+        { question: '¿Cómo son los sorteos con batalla?', answer: 'Escribes qué sorteas y eliges una pelea. Tu chat se anota con un comando, y cada persona pelea en tu overlay con su avatar de Twitch contra una calamidad, hasta que queda una: gana el sorteo. RungeBot lo sortea al azar cuando empieza la pelea, con la misma probabilidad para todos, y puedes pedirle a quien gana que escriba en el chat, para saber que está presente.' },
         { question: '¿Necesito saber programar?', answer: 'No. Todo se arma desde el panel: comandos, eventos, timers, listas, alertas y sorteos. Las variables como {USER.displayName} son opcionales, y la guía tiene ejemplos listos para copiar.' },
         { question: '¿Funciona con OBS?', answer: 'Sí. Copias la URL del overlay y la agregas como fuente de navegador en OBS, o en cualquier programa de streaming que acepte fuentes de navegador.' },
         { question: '¿El bot tiene que llamarse RungeBot?', answer: 'No. El bot es la cuenta de Twitch que vinculas: una cuenta nueva con el nombre que quieras, o tu propia cuenta. RungeBot es la app que la maneja; en tu chat se ve tu nombre, sin pagar nada.' },

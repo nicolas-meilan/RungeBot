@@ -430,6 +430,7 @@ export const es: Translation = {
       ongift: { title: 'Alerta de subs regaladas', description: 'Muestra quién regaló suscripciones y cuántas.' },
       onbits: { title: 'Alerta de bits', description: 'Muestra los bits y quién los tiró.' },
       onraid: { title: 'Alerta de raid', description: 'Muestra el canal que llega y reproduce uno de sus clips.' },
+      clip: { title: 'Clip en pantalla', description: 'Muestra el clip que alguien crea con !clip, sin sonido.' },
     },
   },
   eventPresets: {
@@ -460,7 +461,7 @@ export const es: Translation = {
     thanks: '{{count}} agradecimientos',
     thanksText: 'Follows, subs, regalos, bits y raids, en el chat',
     alerts: '{{count}} alertas',
-    alertsText: 'Las mismas, en pantalla con OBS',
+    alertsText: 'Las mismas y el clip, en pantalla con OBS',
     language: 'Idioma de los mensajes del bot',
     later: 'Ahora no',
     add: 'Activar todo',
@@ -824,7 +825,8 @@ export const es: Translation = {
       noRoom_other: '{{count}} no entraron: tu lista está llena.',
       failed_one: '{{count}} quedó afuera porque la búsqueda dejó de responder: vuelve a importarla en un momento.',
       failed_other: '{{count}} quedaron afuera porque la búsqueda dejó de responder: vuelve a importarla en un momento.',
-      limit: '{{site}} solo da las primeras {{max}} de cada playlist.',
+      limit: 'Solo se importan las primeras {{max}} de cada playlist de YouTube.',
+      limitSpotify: 'Solo se importan las primeras {{max}}: si tiene más, divídela en Spotify e importa cada parte.',
       unreachable: 'No se pudo conectar con YouTube. Revisa tu conexión o si algo lo bloquea en tu navegador.',
     },
     video: {
@@ -1634,8 +1636,9 @@ export const es: Translation = {
     noReply: 'El bot no responde.',
     sectionLink: 'Enlace a esta sección',
     readyInPresets: '**Ya vienen listos.** En **Comandos → Nuevo comando → Ver presets**, busca {{names}} y crea el que quieras. Abajo está lo que completan, por si quieres cambiarlo.',
-    recipeIntro: 'Esta receta es para RungeBot, un bot gratis para tu chat de Twitch que se instala en tu PC y se configura en español.',
-    recipeIntroLink: 'Mira qué hace y descárgalo.',
+    recipeIntro: 'Esta receta es para RungeBot, un',
+    recipeIntroLink: 'bot de Twitch gratis',
+    recipeIntroEnd: 'que se instala en tu PC y se configura en español.',
     recipeDownload: {
       title: 'Pruébalo en tu canal',
       text: 'Instala RungeBot, entra con tu cuenta de Twitch y copia esta receta. Es gratis, para Windows y Linux.',

@@ -183,6 +183,11 @@
     };
     setTimeout(leave, seconds * 1000 - EXIT_MS - 700);
 
+    // A clip was going to come and there is none (Twitch did not make it): nothing to show.
+    if (requestedClip !== null && !requestedClip.trim() && !channel && !text) {
+      scene.hidden = true;
+      leave();
+    }
     let settled = false;
     const withoutClip = (reason) => {
       if (settled) return;

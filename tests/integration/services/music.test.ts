@@ -370,9 +370,9 @@ describe('links of Spotify', () => {
   });
 
   it('stop at the most songs a playlist has, and when YouTube stops answering', async () => {
-    mockSpotify(network, { [PLAYLIST]: spotifyPlaylist(songs(601, 610)) });
+    mockSpotify(network, { [PLAYLIST]: spotifyPlaylist(songs(1101, 1110)) });
     const asked = mockSearch();
-    await music().importPlaylist(OWNER_USER_ID, 'youtube', Array.from({ length: 498 }, (_, index) => videoId(index + 1)));
+    await music().importPlaylist(OWNER_USER_ID, 'youtube', Array.from({ length: 998 }, (_, index) => videoId(index + 1)));
     await expect(importMine()).resolves.toEqual({ added: 2, repeated: 0, unplayable: 0, noRoom: 8, failed: 0 });
     expect(asked).toHaveLength(2);
     await music().clearPlaylist(OWNER_USER_ID);
@@ -407,11 +407,11 @@ describe('importing a playlist', () => {
   });
 
   it('stops at the most songs a playlist has, whoever cannot be played', async () => {
-    mockYouTube(network, { missing: [498] });
-    await music().importPlaylist(OWNER_USER_ID, 'youtube', ids(1, 495));
-    await expect(music().importPlaylist(OWNER_USER_ID, 'youtube', ids(496, 510))).resolves.toEqual({ added: 5, repeated: 0, unplayable: 1, noRoom: 9, failed: 0 });
-    await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toHaveLength(500);
-    await expect(music().addToPlaylist(OWNER_USER_ID, videoLink(900))).rejects.toThrow('A playlist has at most 500 songs.');
+    mockYouTube(network, { missing: [998] });
+    await music().importPlaylist(OWNER_USER_ID, 'youtube', ids(1, 995));
+    await expect(music().importPlaylist(OWNER_USER_ID, 'youtube', ids(996, 1010))).resolves.toEqual({ added: 5, repeated: 0, unplayable: 1, noRoom: 9, failed: 0 });
+    await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toHaveLength(1000);
+    await expect(music().addToPlaylist(OWNER_USER_ID, videoLink(1900))).rejects.toThrow('A playlist has at most 1000 songs.');
   });
 
   it('gives up when YouTube stops answering, and says how many are left', async () => {
