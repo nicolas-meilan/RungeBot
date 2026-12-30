@@ -824,7 +824,8 @@ export const es: Translation = {
       noRoom_other: '{{count}} no entraron: tu lista está llena.',
       failed_one: '{{count}} quedó afuera porque la búsqueda dejó de responder: vuelve a importarla en un momento.',
       failed_other: '{{count}} quedaron afuera porque la búsqueda dejó de responder: vuelve a importarla en un momento.',
-      limit: '{{site}} solo da las primeras {{max}} de cada playlist.',
+      limit: 'Solo se importan las primeras {{max}} de cada playlist de YouTube.',
+      limitSpotify: 'Solo se importan las primeras {{max}}: si tiene más, divídela en Spotify e importa cada parte.',
       unreachable: 'No se pudo conectar con YouTube. Revisa tu conexión o si algo lo bloquea en tu navegador.',
     },
     video: {

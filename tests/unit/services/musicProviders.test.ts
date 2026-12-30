@@ -148,10 +148,12 @@ describe('reading a playlist of YouTube', () => {
     expect(body).toMatchObject({ browseId: 'VLPLmine' });
   });
 
-  it('reads a long one page by page, 200 songs at most', async () => {
-    const http = answeringInTurn({ data: playlistPage(ids(1, 100), 'second') }, { data: { actions: [playlistPage(ids(101, 201), 'third')] } });
-    await expect(youtubeProvider.readPlaylist(http, 'PLmine')).resolves.toEqual(ids(1, 200));
-    expect(http.request.mock.calls.map(([{ body }]) => (body as { continuation?: string }).continuation)).toEqual([undefined, 'second']);
+  it('reads a long one page by page, 1,000 songs at most', async () => {
+    const pages = Array.from({ length: 11 }, (_, page) => ({ data: { actions: [playlistPage(ids(page * 100 + 1, page * 100 + 100), `page ${page + 2}`)] } }));
+    const http = answeringInTurn(...pages);
+    await expect(youtubeProvider.readPlaylist(http, 'PLmine')).resolves.toEqual(ids(1, 1000));
+    expect(http.request.mock.calls.map(([{ body }]) => (body as { continuation?: string }).continuation))
+      .toEqual([undefined, ...Array.from({ length: 9 }, (_, index) => `page ${index + 2}`)]);
   });
 
   it('does not take half of it for the whole when YouTube stops answering', async () => {

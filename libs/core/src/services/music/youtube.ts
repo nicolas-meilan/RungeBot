@@ -1,5 +1,5 @@
 import type { HttpClient, HttpRequest, HttpResponse } from '../../domain/http';
-import { MusicError, type MusicSong } from '../../domain/music';
+import { MAX_MUSIC_PLAYLIST, MusicError, type MusicSong } from '../../domain/music';
 import { cleanText, inside, isRecord, valuesOf, type Json } from './pageData';
 import type { MusicProvider, ParsedTrack } from './providers';
 import { rankMatches, searchTextOf, type SongCandidate } from './songMatch';
@@ -15,8 +15,6 @@ const MAX_RESULTS = 3;
 /** The ones compared with a song of Spotify. */
 const MAX_CANDIDATES = 10;
 const PLAYLIST_ID = /^[\w-]{2,100}$/;
-/** The same the panel gets of the others, with YouTube's player. Its page gives 100 at a time. */
-const MAX_PLAYLIST_VIDEOS = 200;
 
 const parseUrl = (text: string): URL | undefined => {
   const isLink = /^https?:\/\//i.test(text);
@@ -217,12 +215,15 @@ const explainNoVideos = async (http: HttpClient, playlistId: string): Promise<Mu
   return new MusicError('YouTube is not answering. Try again in a moment.', true, 'youtube_unanswered');
 };
 
-/** The videos of a playlist, without any key: for the ones that YouTube's player refuses because they cannot be embedded, though their videos can. */
+/**
+ * The videos of a playlist, without any key, 100 in each page: for the ones that YouTube's player refuses because they cannot be
+ * embedded, though their videos can, and the ones with more videos than it gives.
+ */
 const readPlaylist = async (http: HttpClient, playlistId: string): Promise<string[]> => {
   if (!PLAYLIST_ID.test(playlistId)) throw new MusicError('That is not a playlist.');
   const videos: string[] = [];
   let page: Json | undefined = { browseId: `VL${playlistId}` };
-  while (page && videos.length < MAX_PLAYLIST_VIDEOS) {
+  while (page && videos.length < MAX_MUSIC_PLAYLIST) {
     const { status, data } = await request(http, {
       method: 'POST', url: 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false', body: { context: WEB_CONTEXT, ...page }, maxBytes: MAX_RESULTS_BYTES,
     });
@@ -235,7 +236,7 @@ const readPlaylist = async (http: HttpClient, playlistId: string): Promise<strin
     page = found.length && next ? { continuation: next } : undefined;
   }
   if (!videos.length) throw await explainNoVideos(http, playlistId);
-  return videos.slice(0, MAX_PLAYLIST_VIDEOS);
+  return videos.slice(0, MAX_MUSIC_PLAYLIST);
 };
 
 /** Songs of YouTube: a video by its link or ID, or by its name. */

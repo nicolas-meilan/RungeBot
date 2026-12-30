@@ -603,9 +603,9 @@ describe('importing a playlist of Spotify', () => {
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Song name or link' }).value).toBe('');
   });
 
-  it('says that Spotify only gives the first ones', async () => {
+  it('says how to bring the rest of a long one', async () => {
     await send(() => HttpResponse.json({ added: 97, repeated: 1, unplayable: 2, noRoom: 0, failed: 0 }));
-    await findToast('97 of 100 songs added to your playlist. 1 was already there. Spotify only gives the first 100 of each playlist.');
+    await findToast('97 of 100 songs added to your playlist. 1 was already there. Only the first 100 are imported: if it has more, split it on Spotify and import each part.');
   });
 
   it('keeps the link when it could not be read', async () => {
@@ -712,13 +712,41 @@ describe('importing a playlist of YouTube', () => {
     await waitFor(() => expect(writes).toEqual([{ method: 'POST', path: 'queue', body: { song: link } }]));
   });
 
-  it('says that YouTube only gives the first ones of a long one', async () => {
-    mockPlayer(Array.from({ length: 200 }, (_, index) => `v${index}`));
-    mockMusic(musicState());
-    mockImport({ added: 200, repeated: 0, unplayable: 0, noRoom: 0, failed: 0 });
-    await openPage();
-    await writeLink();
-    await findToast('200 songs added to your playlist. YouTube only gives the first 200 of each playlist.');
+  describe('with more songs than the player gives', () => {
+    const first = Array.from({ length: 200 }, (_, index) => `v${index}`);
+    beforeEach(() => {
+      mockPlayer(first);
+      mockMusic(musicState());
+    });
+
+    it('leaves it to the server, which reads it whole', async () => {
+      const bodies = mockImport({ added: 640, repeated: 0, unplayable: 0, noRoom: 0, failed: 0 });
+      await openPage();
+      await writeLink();
+      await findToast('640 songs added to your playlist.');
+      expect(bodies).toEqual([{ provider: 'youtube', playlistId: 'PLmine' }]);
+    });
+
+    it('says when only the first ones were imported', async () => {
+      mockImport({ added: 990, repeated: 10, unplayable: 0, noRoom: 0, failed: 0 });
+      await openPage();
+      await writeLink();
+      await findToast('990 songs added to your playlist. 10 were already there. Only the first 1000 of each YouTube playlist are imported.');
+    });
+
+    it('imports the ones of the player when the server cannot read it', async () => {
+      const bodies: unknown[] = [];
+      network.use(http.post('/api/channels/:id/music/playlist/import', async ({ request }) => {
+        bodies.push(await request.json());
+        return bodies.length === 1
+          ? HttpResponse.json({ message: 'YouTube is not answering. Try again in a moment.' }, { status: 400 })
+          : HttpResponse.json({ added: 200, repeated: 0, unplayable: 0, noRoom: 0, failed: 0 });
+      }));
+      await openPage();
+      await writeLink();
+      await findToast('200 songs added to your playlist. Only the first 200 of each YouTube playlist are imported.');
+      expect(bodies).toEqual([{ provider: 'youtube', playlistId: 'PLmine' }, { provider: 'youtube', trackIds: first }]);
+    });
   });
 
   it('leaves the ones the player refuses to the server', async () => {

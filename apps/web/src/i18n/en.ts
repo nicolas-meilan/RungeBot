@@ -822,7 +822,8 @@ export const en = {
       noRoom_other: '{{count}} did not fit: your playlist is full.',
       failed_one: '{{count}} was left out because the search stopped answering: import it again in a moment.',
       failed_other: '{{count}} were left out because the search stopped answering: import it again in a moment.',
-      limit: '{{site}} only gives the first {{max}} of each playlist.',
+      limit: 'Only the first {{max}} of each YouTube playlist are imported.',
+      limitSpotify: 'Only the first {{max}} are imported: if it has more, split it on Spotify and import each part.',
       unreachable: 'YouTube could not be reached. Check your connection, or whether something blocks it in your browser.',
     },
     video: {

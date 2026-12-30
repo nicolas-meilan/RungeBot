@@ -15,7 +15,7 @@ RungeBot takes Spotify links where it took the ones of YouTube: the link of a so
 | What Spotify is | A place links come from, not a `MusicProvider`: everything stored and played is a YouTube song. | No migration, and the queue, the export, and the overlay do not change. |
 | How it is read | The server reads Spotify's embedded player, which has the title, the artists, and the length together. Its oEmbed follows the short links. | Nothing to set up for the streamer. |
 | If it changes | One file reads it, and finds the songs by their shape, not by their place. What has no address of a song, title, and artists is not taken, and then a message offers the name or a YouTube link. | Saying so is better than adding something else. |
-| Longest playlist | The first 100. With 100, the notice says so. | It is what the embedded player gives. |
+| Longest playlist | The first 100. With 100, the notice says so, and that a longer one can be split on Spotify. | It is what the embedded player gives. |
 | Which video | The same title, artist, and version (live, cover, karaoke, remix...). First the artist's own channel, then the ones that say they are official, and among them the closest length. | A pure function (`songMatch.ts`), tested without a network. |
 | Playlist searches | 4 at a time, one import per channel, apart from the limit of searches of the chat. The songs the playlist already has are not looked for again. | One import would leave the chat without searches. |
 | Left out | Albums, artists, podcasts, private playlists, Spotify sign-in, and playing from Spotify. | None is needed for the two goals. |
