@@ -430,6 +430,7 @@ export const es: Translation = {
       ongift: { title: 'Alerta de subs regaladas', description: 'Muestra quién regaló suscripciones y cuántas.' },
       onbits: { title: 'Alerta de bits', description: 'Muestra los bits y quién los tiró.' },
       onraid: { title: 'Alerta de raid', description: 'Muestra el canal que llega y reproduce uno de sus clips.' },
+      clip: { title: 'Clip en pantalla', description: 'Muestra el clip que alguien crea con !clip, sin sonido.' },
     },
   },
   eventPresets: {
@@ -460,7 +461,7 @@ export const es: Translation = {
     thanks: '{{count}} agradecimientos',
     thanksText: 'Follows, subs, regalos, bits y raids, en el chat',
     alerts: '{{count}} alertas',
-    alertsText: 'Las mismas, en pantalla con OBS',
+    alertsText: 'Las mismas y el clip, en pantalla con OBS',
     language: 'Idioma de los mensajes del bot',
     later: 'Ahora no',
     add: 'Activar todo',

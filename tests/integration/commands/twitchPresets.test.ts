@@ -22,8 +22,8 @@ const ANA = { 'GET users': { data: [{ id: '111' }] } };
 const PREDICTION = { 'GET predictions': { data: [{ id: 'p1', outcomes: [{ id: 'o1' }, { id: 'o2' }] }] } };
 const YEAR_AGO = '2025-12-16T12:00:00Z';
 
-/** The preset that asks Twitch nothing by itself: it has its own test. */
-const WITHOUT_REQUEST = 'marry-kill';
+/** The presets that ask Twitch nothing by themselves: they have their own tests. */
+const WITHOUT_REQUEST = ['marry-kill', 'dice', 'lurk'];
 
 interface Case {
   user?: DocUser;
@@ -62,7 +62,7 @@ const CASES: Record<string, Case> = {
   },
   clip: {
     user: 'subscriber', online: true, answers: { 'POST clips': { data: [{ id: 'Awkward' }] } },
-    last: { endpoint: 'POST clips' }, reply: '🎬 Clip: https://clips.twitch.tv/Awkward',
+    last: { endpoint: 'POST clips' }, reply: { es: '🎬⏳ Creando el clip: en 20 segundos les paso el link', en: '🎬⏳ Making the clip: the link is coming in 20 seconds' },
   },
   playing: {
     answers: { 'GET channels': { data: [{ game_name: 'VALORANT', title: 'Ranked' }] } },
@@ -358,7 +358,7 @@ afterEach(() => {
 describe.each(LANGUAGES)('Twitch presets (%s)', (language) => {
   it('has a case for each one, with unique IDs and names', () => {
     const presets = twitchPresets(language);
-    expect(presets.map(({ id }) => id).filter((id) => id !== WITHOUT_REQUEST).sort()).toEqual(Object.keys(CASES).sort());
+    expect(presets.map(({ id }) => id).filter((id) => !WITHOUT_REQUEST.includes(id)).sort()).toEqual(Object.keys(CASES).sort());
     const names = [
       ...presets.flatMap(({ command }) => command.aliases),
       ...new Set(presets.flatMap(({ subcommands }) => subcommands.flatMap(({ aliases }) => aliases))),
@@ -389,8 +389,25 @@ describe.each(LANGUAGES)('Twitch presets (%s)', (language) => {
 });
 
 describe('Twitch presets without data', () => {
+  it.each([
+    [undefined, /^🎲 Ana rolled a 6-sided die and got [1-6]$/],
+    ['2', /^🎲 Ana rolled a 2-sided die and got [12]$/],
+  ])('dice rolls the sides it is asked for, or 6 (%s)', async (input, message) => {
+    const replies = await runPreset('en', 'dice', { user: 'viewer', input });
+    expect(replies).toEqual([expect.stringMatching(message)]);
+  });
+
+  it.each(['many', '-3', '0', '6) {USER.id}'])('dice given %s rolls nothing', async (input) => {
+    const replies = await runPreset('en', 'dice', { user: 'viewer', input });
+    expect(replies).toEqual(['Could not run the command.']);
+  });
+
+  it('lurk says who stays', async () => {
+    await expect(runPreset('es', 'lurk', { user: 'viewer' })).resolves.toEqual([expect.stringMatching(/^(👻|🍿|🥷) Ana /u)]);
+  });
+
   it('marry-kill gives three different people', async () => {
-    const [message] = await runPreset('en', WITHOUT_REQUEST, { user: 'viewer' });
+    const [message] = await runPreset('en', 'marry-kill', { user: 'viewer' });
     expect([...message!.matchAll(/Beto|Carla|Dani/g)].map(([name]) => name).sort()).toEqual(['Beto', 'Carla', 'Dani']);
   });
 
@@ -409,6 +426,14 @@ describe('Twitch presets without data', () => {
     const [message] = await runPreset('en', id, { user: 'broadcaster' });
     if (typeof reply === 'string') expect(message).toBe(reply);
     else expect(message).toMatch(reply);
+  });
+
+  it.each([
+    [404, 'Twitch only makes clips while the stream is live'],
+    [403, 'Could not create the clip (error 403)'],
+  ])('a clip says why there is none (%i)', async (status, reply) => {
+    mockTwitchApi({ 'POST clips': status });
+    await expect(runPreset('en', 'clip', { user: 'mod' })).resolves.toEqual([reply]);
   });
 
   it('a marker needs no description', async () => {
@@ -520,7 +545,7 @@ describe.each(LANGUAGES)('Twitch presets in a channel with commands (%s)', (lang
   it('all work together, with one copy of each subcommand, and are recognized afterwards', async () => {
     const created: string[] = [];
     for (const id of IDS) created.push(...await installPreset(language, id));
-    const presets = twitchPresets(language).filter(({ id }) => id !== WITHOUT_REQUEST);
+    const presets = twitchPresets(language).filter(({ id }) => !WITHOUT_REQUEST.includes(id));
     const subcommands = new Set(presets.flatMap((preset) => preset.subcommands.map(({ aliases }) => aliases[0])));
     expect(created).toHaveLength(presets.length + subcommands.size);
     for (const id of IDS) await expectWorks(language, id);

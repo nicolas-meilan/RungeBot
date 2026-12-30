@@ -30,6 +30,8 @@ const WORDS: Record<string, string> = {
   'last-vod': 'directo grabado grabacion previous anterior',
   'next-stream': 'agenda horario proxima',
   'marry-kill': 'casar casarse casamiento matar aventura marry kill fling destiny',
+  dice: 'dados tirar roll die',
+  lurk: 'lurkear lurkeo lurking lurker',
   'shoutout-text': 'recomendar recomienda shoutout promocionar',
   shoutout: 'oficial official',
   vip: 'dar regalar',

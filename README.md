@@ -996,7 +996,7 @@ https://rungebot.app/clipviewer/?vol=0.2&dur=70&channel={DATA.from_broadcaster_u
 |---|---|---|
 | `channel` | The channel's login: plays a random clip among its 100 most viewed. The old name `canal` still works | none |
 | `lastclip` | With `channel`, plays the newest clip that Twitch lists instead. A new clip takes minutes to be listed, and a channel with many clips a day may miss some | off |
-| `clip` | Plays this exact clip (its ID or link), without `channel`. It waits up to 40 seconds for a clip that was just made | none |
+| `clip` | Plays this exact clip (its ID or link), without `channel`. It waits up to 40 seconds for a clip that was just made. Empty, without `channel` or `text`, it shows nothing | none |
 | `text` | The message, up to 140 characters. The old name `texto` still works | none |
 | `vol` | The volume, from 0 to 1; `0` mutes it | `0.2` |
 | `dur` | Seconds the element lasts: the page leaves just before | `40` |

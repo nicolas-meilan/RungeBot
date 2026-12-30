@@ -428,6 +428,7 @@ export const en = {
       ongift: { title: 'Gifted subs alert', description: 'Shows who gifted subs and how many.' },
       onbits: { title: 'Bits alert', description: 'Shows the bits and who cheered them.' },
       onraid: { title: 'Raid alert', description: 'Shows the raiding channel and plays one of its clips.' },
+      clip: { title: 'Clip on screen', description: 'Shows the clip someone makes with !clip, without sound.' },
     },
   },
   eventPresets: {
@@ -458,7 +459,7 @@ export const en = {
     thanks: '{{count}} thank-yous',
     thanksText: 'Follows, subs, gifts, bits, and raids, in the chat',
     alerts: '{{count}} alerts',
-    alertsText: 'The same ones, on screen with OBS',
+    alertsText: 'The same ones and the clip, on screen with OBS',
     language: 'Language of the bot\'s messages',
     later: 'Not now',
     add: 'Turn it all on',

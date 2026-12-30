@@ -194,6 +194,14 @@ describe('clip viewer page', () => {
     expect(messageText()).toBe('Hola!');
   });
 
+  it('shows nothing when the clip that was coming was not made', async () => {
+    open('clipviewer', '?vol=0.0&clip=&fullwidth&dur=35');
+    expect(document.querySelector<HTMLElement>('.scene')!.hidden).toBe(true);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(document.querySelector('.scene')).toBeNull();
+    expect(posted).toHaveBeenCalledExactlyOnceWith({ type: 'RUNGE_PAGE_DONE' }, '*');
+  });
+
   it('tells the overlay when it ends, long before its duration when there is no clip', async () => {
     open('clipviewer', '?channel=luna&text=Hello!&dur=70');
     await vi.advanceTimersByTimeAsync(12_000);

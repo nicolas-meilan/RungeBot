@@ -892,7 +892,7 @@ describe('AI helper, ready-made commands', () => {
 
   it('uses one for each thing that is asked', async () => {
     model();
-    expect((await sendWithPresets('Haceme !followage, !uptime y !clip')).results.map(({ name }) => name)).toEqual(['followage', 'uptime', 'clip', 'crearclip']);
+    expect((await sendWithPresets('Haceme !followage, !uptime y !clip')).results.map(({ name }) => name)).toEqual(['followage', 'uptime', 'clip']);
     expect(asked).toHaveLength(0);
   });
 

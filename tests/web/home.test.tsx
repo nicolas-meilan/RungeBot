@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PanelTelemetry, Session } from '@runge-bot/contracts/session';
 import type { Command, CreateCommand } from '@runge-bot/contracts/channels';
 import { orderedIdeas, ideaKey } from '../../apps/web/src/channel/ideas';
+import { twitchPreset } from '../../apps/web/src/content/commands/twitchPresets';
 import { BASE_ALERT_EVENTS } from '../../apps/web/src/content/overlay/baseAlerts';
 import { previewAlertUrl } from '../../apps/web/src/channel/previewAlert';
 import { PREVIEW_EVENTS } from '../../apps/web/src/channel/previewSamples';
@@ -27,7 +28,7 @@ const CHANNEL = '00000000-0000-4000-8000-000000000001';
 const HOME = `/channels/${CHANNEL}`;
 const PROMPTED = `runge_bot_starter_pack_prompted:${CHANNEL}`;
 
-type Writes = { commands: CreateCommand[]; events: { key: string; action: string }[]; alerts: { key: string }[] };
+type Writes = { commands: CreateCommand[]; events: { key: string; action: string }[]; alerts: { key: string }[]; clipId?: number };
 
 /** A channel with these commands and events, an overlay without alerts, and writes that answer as the server. */
 const mockChannel = ({ commands = [] as Command[], actions = {} as Record<string, string> } = {}): Writes => {
@@ -47,6 +48,7 @@ const mockChannel = ({ commands = [] as Command[], actions = {} as Record<string
     http.post('/api/channels/:channelId/commands', async ({ request }) => {
       const body = await request.json() as CreateCommand;
       writes.commands.push(body);
+      if (body.aliases[0] === 'clip') writes.clipId = nextId;
       return HttpResponse.json({ id: nextId++, aliases: body.aliases, definition: body.definition, description: body.description ?? '', allowedRoles: body.allowedRoles ?? [], isSubcommand: body.isSubcommand ?? false });
     }),
     http.put('/api/channels/:channelId/events/eventsub/:key', async ({ request, params }) => {
@@ -55,8 +57,8 @@ const mockChannel = ({ commands = [] as Command[], actions = {} as Record<string
       return HttpResponse.json({ sourceType: 'eventsub', eventKey: params.key, action, description: '' });
     }),
     http.put('/api/channels/:channelId/overlay/triggers', async ({ request }) => {
-      const body = await request.json() as { trigger: { eventKey: string }; enabled: boolean; elements: Record<string, unknown>[] };
-      const key = `eventsub:${body.trigger.eventKey}`;
+      const body = await request.json() as { trigger: { eventKey?: string; commandId?: number }; enabled: boolean; elements: Record<string, unknown>[] };
+      const key = body.trigger.commandId ? `command:${body.trigger.commandId}` : `eventsub:${body.trigger.eventKey}`;
       writes.alerts.push({ key });
       return HttpResponse.json({
         key, trigger: body.trigger, enabled: body.enabled, cooldownSeconds: 0, queued: true,
@@ -91,9 +93,9 @@ describe('first-run pack', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Your bot is in your chat! 🎉' });
     // No choices to make: no checkboxes, only the language.
     expect(within(dialog).queryByRole('checkbox')).toBeNull();
-    expect(within(dialog).getByText('4 commands')).toBeTruthy();
+    expect(within(dialog).getByText('9 commands')).toBeTruthy();
     expect(within(dialog).getByText('5 thank-yous')).toBeTruthy();
-    expect(within(dialog).getByText('5 alerts')).toBeTruthy();
+    expect(within(dialog).getByText('6 alerts')).toBeTruthy();
     // The preview: the bot (by its name) thanks the first event, and the real base alert shows it, silent.
     expect(within(dialog).getByTestId('first-run-thanks').textContent).toBe('BOTbotty: Thanks for the follow, lunavioleta! 💜');
     const alert = within(dialog).getByTitle('And on your stream') as HTMLIFrameElement;
@@ -104,10 +106,10 @@ describe('first-run pack', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Turn it all on' }));
     const obs = await screen.findByRole('dialog', { name: 'Show your alerts on stream' });
     expect(writes.events.map(({ key }) => key)).toEqual(['onfollow', 'onsub', 'ongift', 'onbits', 'onraid']);
-    expect(writes.alerts.map(({ key }) => key)).toEqual(['eventsub:onfollow', 'eventsub:onsub', 'eventsub:ongift', 'eventsub:onbits', 'eventsub:onraid']);
-    expect(writes.commands.map(({ aliases: [alias] }) => alias)).toEqual(expect.arrayContaining(['followage', 'uptime', 'clip', 'shoutout']));
+    expect(writes.alerts.map(({ key }) => key)).toEqual(['eventsub:onfollow', 'eventsub:onsub', 'eventsub:ongift', 'eventsub:onbits', 'eventsub:onraid', `command:${writes.clipId}`]);
+    expect(writes.commands.map(({ aliases: [alias] }) => alias)).toEqual(expect.arrayContaining(['followage', 'uptime', 'clip', 'shoutout', 'title', 'game', 'playing', 'dice', 'lurk']));
     expect(localStorage.getItem(PROMPTED)).toBe('1');
-    expect(tracked).toHaveBeenCalledWith('first_run_pack_completed', { commands: 4, events: 5, alerts: 5, failed: 0, language_changed: false });
+    expect(tracked).toHaveBeenCalledWith('first_run_pack_completed', { commands: 9, events: 5, alerts: 6, failed: 0, language_changed: false });
 
     // The link is copied, never shown.
     expect(within(obs).getByRole('status', { name: 'Overlay link' }).textContent).not.toContain('secret-token');
@@ -165,7 +167,7 @@ describe('first-run pack', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(writes.events[0]!.action).toContain('Gracias');
     expect(await screen.findByText('Some items could not be added. Try again from the ideas in your home.')).toBeTruthy();
-    expect(tracked).toHaveBeenCalledWith('first_run_pack_completed', expect.objectContaining({ alerts: 0, failed: 5, language_changed: true }));
+    expect(tracked).toHaveBeenCalledWith('first_run_pack_completed', expect.objectContaining({ alerts: 0, failed: 6, language_changed: true }));
   });
 
   it('remembers "Not now" and is not shown again', async () => {
@@ -233,6 +235,23 @@ describe('ideas for the channel', () => {
     await userEvent.click(within(ideas).getByRole('button', { name: 'Add: Follow alert' }));
     expect(await screen.findByText('Show your alerts on stream')).toBeTruthy();
     expect(writes.alerts).toEqual([{ key: 'eventsub:onfollow' }]);
+  });
+
+  it('offers the alert of !clip only to a channel whose !clip makes the clip', async () => {
+    mockSession();
+    mockStatus();
+    localStorage.setItem(PROMPTED, '1');
+    const { command } = twitchPreset('en', 'clip');
+    const writes = mockChannel({ commands: [{ ...storedCommand(7, 'clip'), definition: command.definition }] });
+    const page = renderApp(HOME);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add: Clip on screen' }));
+    await waitFor(() => expect(writes.alerts).toEqual([{ key: 'command:7' }]));
+    page.unmount();
+
+    mockChannel({ commands: [storedCommand(7, 'clip')] });
+    renderApp(HOME);
+    await screen.findByRole('button', { name: 'Add: Follow alert' });
+    expect(screen.queryByRole('button', { name: 'Add: Clip on screen' })).toBeNull();
   });
 
   it('gives a moderator no alerts', async () => {

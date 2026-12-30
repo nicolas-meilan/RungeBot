@@ -8,7 +8,6 @@ import type { CommandRole, CommandStep, DocsLanguage, Recipe } from './model';
  */
 
 const TWITCH_HEADERS_USER = { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
-const TWITCH_HEADERS_BOT = { Authorization: 'Bearer {TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
 
 const presetStep = ({ aliases, description, allowedRoles, isSubcommand, definition }: CreateCommand): CommandStep => ({
   kind: 'command',
@@ -317,12 +316,7 @@ export const RECIPES: Recipe[] = [
         title: 'Comando !lurk: avisar que miras en silencio',
         summary: 'Quien se queda mirando sin escribir lo avisa con !lurk, y con !volvi cuenta que está de vuelta.',
         steps: [
-          {
-            kind: 'command',
-            aliases: ['lurk'],
-            response: '{random=(👻 {USER.displayName} se queda mirando en silencio. ¡Gracias por estar!, 🍿 {USER.displayName} deja el stream de fondo y se va por palomitas, 🥷 {USER.displayName} desaparece entre las sombras del chat)}',
-            description: 'Avisa que te quedas mirando en silencio',
-          },
+          ...presetSteps('es', ['lurk']),
           { kind: 'command', aliases: ['volvi', 'unlurk'], response: '👋 ¡{USER.displayName} volvió al chat!', description: 'Avisa que volviste' },
         ],
         conversation: [
@@ -340,12 +334,7 @@ export const RECIPES: Recipe[] = [
         title: '!lurk command: tell chat you are lurking',
         summary: 'Viewers who stay without chatting say so with !lurk, and tell chat they are back with !unlurk.',
         steps: [
-          {
-            kind: 'command',
-            aliases: ['lurk'],
-            response: '{random=(👻 {USER.displayName} is lurking. Thanks for being here!, 🍿 {USER.displayName} keeps the stream on and goes for popcorn, 🥷 {USER.displayName} vanishes into the shadows of the chat)}',
-            description: 'Says you are lurking',
-          },
+          ...presetSteps('en', ['lurk']),
           { kind: 'command', aliases: ['unlurk', 'back'], response: '👋 {USER.displayName} is back in chat!', description: 'Says you are back' },
         ],
         conversation: [
@@ -1412,7 +1401,7 @@ export const RECIPES: Recipe[] = [
   {
     id: 'clip',
     group: 'apis',
-    topics: ['requests', 'subcommands', 'functions'],
+    topics: ['requests', 'functions'],
     online: true,
     api: [
       { method: 'POST', url: 'https://api.twitch.tv/helix/clips', status: 202, json: { data: [{ id: 'AwkwardHelplessSalamanderSwiftRage', edit_url: 'https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage/edit' }] } },
@@ -1420,22 +1409,9 @@ export const RECIPES: Recipe[] = [
     content: {
       es: {
         title: 'Clip desde el chat',
-        summary: 'Crea un clip con la cuenta del bot, solo si el stream está en vivo.',
+        summary: 'Crea un clip con la cuenta del bot, con el stream en vivo.',
         steps: [
-          {
-            kind: 'command',
-            aliases: ['crearclip'],
-            subcommand: true,
-            response: '🎬⏳ Creando el clip: en 20 segundos les paso el link{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
-            description: 'Crea el clip',
-            request: {
-              method: 'POST',
-              url: 'https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}',
-              headers: TWITCH_HEADERS_BOT,
-              error: 'No pude crear el clip (error {ENDPOINT_ERROR.status})',
-            },
-          },
-          { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!crearclip)} / El stream está offline: no hay nada para clipear)}', description: 'Crea un clip del momento' },
+          ...presetSteps('es', ['clip']),
         ],
         conversation: [
           { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬⏳ Creando el clip: en 20 segundos les paso el link'] },
@@ -1443,7 +1419,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           'El bot tiene el permiso `clips:edit`, así que el request usa su token: `{TWITCH_BOT_ACCESS_TOKEN}`.',
-          '`!clip` revisa `{STREAM_IS_ONLINE}` antes de llamar al subcomando que hace el request.',
+          'Twitch solo crea clips con el stream en vivo: si no, contesta con el error 404, y el texto de error del request lo explica con `{ENDPOINT_ERROR.status}`.',
           'Twitch contesta enseguida con el ID, pero tarda unos segundos en procesar el clip: si abren el link antes, Twitch dice que no se puede ver. Por eso el link sale 20 segundos después, con `{delay=(...)}`.',
           'Twitch contesta aunque después no pueda crear el clip. Si el link nunca abre, revisa en Twitch que la cuenta del bot pueda hacer clips en tu canal: los clips se pueden desactivar o limitar en la configuración del canal.',
           'Lo pueden usar suscriptores, VIPs y moderadores (cada casilla por separado), para que no se llene de clips.',
@@ -1453,20 +1429,7 @@ export const RECIPES: Recipe[] = [
         title: 'Clip from the chat',
         summary: 'Creates a clip with the bot\'s account, only while the stream is live.',
         steps: [
-          {
-            kind: 'command',
-            aliases: ['makeclip'],
-            subcommand: true,
-            response: '🎬⏳ Making the clip: the link is coming in 20 seconds{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
-            description: 'Creates the clip',
-            request: {
-              method: 'POST',
-              url: 'https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}',
-              headers: TWITCH_HEADERS_BOT,
-              error: 'Could not create the clip (error {ENDPOINT_ERROR.status})',
-            },
-          },
-          { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!makeclip)} / The stream is offline: there is nothing to clip)}', description: 'Clips the moment' },
+          ...presetSteps('en', ['clip']),
         ],
         conversation: [
           { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬⏳ Making the clip: the link is coming in 20 seconds'] },
@@ -1474,7 +1437,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           'The bot has the `clips:edit` permission, so the request uses its token: `{TWITCH_BOT_ACCESS_TOKEN}`.',
-          '`!clip` checks `{STREAM_IS_ONLINE}` before calling the subcommand that makes the request.',
+          'Twitch only makes clips while the stream is live: otherwise it answers with the error 404, and the error text of the request explains it with `{ENDPOINT_ERROR.status}`.',
           'Twitch answers right away with the ID, but takes a few seconds to process the clip: opened before that, Twitch says it cannot be viewed. That is why the link goes out 20 seconds later, with `{delay=(...)}`.',
           'Twitch answers even when it cannot make the clip later. If the link never opens, check on Twitch that the bot\'s account can make clips on your channel: clips can be turned off or limited in the channel\'s settings.',
           'Subscribers, VIPs, and moderators can use it (each box on its own), so it does not fill up with clips.',
@@ -1938,20 +1901,7 @@ export const RECIPES: Recipe[] = [
         title: 'El clip recién creado, en pantalla',
         summary: '!clip crea un clip y el overlay lo reproduce cuando Twitch termina de procesarlo.',
         steps: [
-          {
-            kind: 'command',
-            aliases: ['crearclip'],
-            subcommand: true,
-            response: '🎬⏳ Creando el clip: en 20 segundos les paso el link{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
-            description: 'Crea el clip',
-            request: {
-              method: 'POST',
-              url: 'https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}',
-              headers: TWITCH_HEADERS_BOT,
-              error: 'No pude crear el clip (error {ENDPOINT_ERROR.status})',
-            },
-          },
-          { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!crearclip)} / El stream está offline: no hay nada para clipear)}', description: 'Crea un clip del momento' },
+          ...presetSteps('es', ['clip']),
           {
             kind: 'overlay',
             trigger: { command: 'clip' },
@@ -1966,7 +1916,7 @@ export const RECIPES: Recipe[] = [
           { kind: 'wait', seconds: 20, replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
         ],
         notes: [
-          'Los dos comandos son los de la receta [Clip desde el chat](/docs/recipes/clip): el overlay usa la respuesta del request que hace `!crearclip`.',
+          'El comando es el de la receta [Clip desde el chat](/docs/recipes/clip): el overlay usa la respuesta de su request.',
           'Twitch tarda unos segundos en procesar un clip nuevo: por eso la espera de 30 segundos. Si todavía no está, el [visor de clips](/docs/tools#clips) lo sigue esperando.',
           '`vol=0.0` lo silencia, porque es un clip de tu propio stream; `fullwidth` estira el marco a todo el ancho del elemento, y `dur=35` hace que se despida antes de que termine el elemento.',
           'La espera de 60 segundos evita que varios clips seguidos se pisen en pantalla.',
@@ -1976,20 +1926,7 @@ export const RECIPES: Recipe[] = [
         title: 'The new clip, on screen',
         summary: '!clip creates a clip and the overlay plays it once Twitch has processed it.',
         steps: [
-          {
-            kind: 'command',
-            aliases: ['makeclip'],
-            subcommand: true,
-            response: '🎬⏳ Making the clip: the link is coming in 20 seconds{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
-            description: 'Creates the clip',
-            request: {
-              method: 'POST',
-              url: 'https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}',
-              headers: TWITCH_HEADERS_BOT,
-              error: 'Could not create the clip (error {ENDPOINT_ERROR.status})',
-            },
-          },
-          { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!makeclip)} / The stream is offline: there is nothing to clip)}', description: 'Clips the moment' },
+          ...presetSteps('en', ['clip']),
           {
             kind: 'overlay',
             trigger: { command: 'clip' },
@@ -2004,7 +1941,7 @@ export const RECIPES: Recipe[] = [
           { kind: 'wait', seconds: 20, replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
         ],
         notes: [
-          'Both commands come from the recipe [Clip from the chat](/docs/recipes/clip): the overlay uses the answer of the request `!makeclip` makes.',
+          'The command is the one of the recipe [Clip from the chat](/docs/recipes/clip): the overlay uses the answer of its request.',
           'Twitch takes a few seconds to process a new clip: hence the 30-second delay. If it is not ready yet, the [clip viewer](/docs/tools#clips) keeps waiting for it.',
           '`vol=0.0` mutes it, because it is a clip of your own stream; `fullwidth` stretches the frame to the full width of the element, and `dur=35` makes it leave before the element ends.',
           'The 60-second wait keeps several clips in a row from overlapping on screen.',
