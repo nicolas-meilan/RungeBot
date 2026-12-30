@@ -803,7 +803,7 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
         steps: [{ kind: 'timer', name: 'water', minutes: 60, action: '💧 {TIMER_NAME} reminder: drink some water, chat' }],
         conversation: [{ kind: 'timer', name: 'water', replies: ['💧 water reminder: drink some water, chat'] }],
       },
-      { type: 'note', tone: 'tip', text: 'Timers run with the broadcaster\'s permission, so they can call subcommands. To say something different every time, use a list and `random`: see the [Messages that rotate](/docs/recipes/rotating-tips) recipe.' },
+      { type: 'note', tone: 'tip', text: 'Timers run with the broadcaster\'s permission, so they can call subcommands. To say something different every time, use a list and `random`: see the [Messages that rotate](/docs/recipes/rotating-tips) recipe. For the water one with a count of glasses, see [Hydration reminder](/docs/recipes/hydration).' },
       { type: 'heading', id: 'chat', text: 'From the chat' },
       {
         type: 'example',

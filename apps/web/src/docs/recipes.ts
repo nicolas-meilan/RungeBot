@@ -20,11 +20,14 @@ const presetStep = ({ aliases, description, allowedRoles, isSubcommand, definiti
   ...(definition.request ? { request: definition.request as CommandStep['request'] } : {}),
 });
 
-/** The commands of the panel's own Twitch presets, each after the subcommands it calls, so a recipe never differs from them. */
-const presetSteps = (language: DocsLanguage, ids: string[]): CommandStep[] => ids.flatMap((id) => {
-  const { command, subcommands } = twitchPreset(language, id);
-  return [...subcommands, command].map(presetStep);
-});
+/** The commands of the panel's own Twitch presets, each after the subcommands it calls (once), so a recipe never differs from them. */
+const presetSteps = (language: DocsLanguage, ids: string[]): CommandStep[] => {
+  const steps = ids.flatMap((id) => {
+    const { command, subcommands } = twitchPreset(language, id);
+    return [...subcommands, command].map(presetStep);
+  });
+  return steps.filter(({ aliases }, index) => steps.findIndex((step) => step.aliases[0] === aliases[0]) === index);
+};
 
 export const RECIPES: Recipe[] = [
   {
@@ -262,37 +265,98 @@ export const RECIPES: Recipe[] = [
   {
     id: 'shoutout',
     group: 'basics',
-    topics: ['commands', 'functions'],
+    topics: ['commands', 'requests'],
+    presets: ['shoutout-text', 'shoutout'],
+    api: [
+      { method: 'GET', url: 'https://api.twitch.tv/helix/users', status: 200, json: { data: [{ id: '9001', login: 'beto', display_name: 'Beto' }] } },
+      { method: 'GET', url: 'https://api.twitch.tv/helix/channels', status: 200, json: { data: [{ broadcaster_id: '9001', broadcaster_login: 'beto', broadcaster_name: 'Beto', game_name: 'Minecraft' }] } },
+      { method: 'POST', url: 'https://api.twitch.tv/helix/chat/shoutouts', status: 204, json: null },
+    ],
     content: {
       es: {
-        title: 'Shoutout para moderadores',
-        summary: 'Un comando solo para moderadores que recomienda otro canal.',
-        steps: [
-          { kind: 'command', aliases: ['so'], roles: ['MOD'], response: '📣 Vayan a seguir a @{username=({canal})}: twitch.tv/{username=({canal})} 💜', description: 'Recomienda un canal' },
-        ],
+        title: 'Comando !so: shoutout con el último juego',
+        summary: 'Tus moderadores recomiendan otro canal con !so, que dice a qué jugó por última vez, y con !shoutout hacen el shoutout oficial de Twitch.',
+        steps: presetSteps('es', ['shoutout-text', 'shoutout']),
         conversation: [
-          { kind: 'chat', user: 'mod', message: '!so @Beto', replies: ['📣 Vayan a seguir a @beto: twitch.tv/beto 💜'] },
+          { kind: 'chat', user: 'mod', message: '!so @Beto', replies: ['💜 Sigan a Beto en https://twitch.tv/beto (última categoría: Minecraft)'] },
+          { kind: 'chat', user: 'mod', message: '!shoutout beto', replies: ['📣 Shoutout para beto'] },
           { kind: 'chat', user: 'viewer', message: '!so @Beto', replies: ['You are not allowed to do that'] },
         ],
         notes: [
-          'Con `MOD` solo lo usan los moderadores (y tú, que siempre puedes).',
-          '`{username=(...)}` saca la `@` y pasa el nombre a minúsculas, así el link funciona aunque escriban `@Beto`.',
+          '`!so` es un mensaje de tu bot: le pregunta a Twitch el nombre del canal y su última categoría, y arma el enlace.',
+          '`!shoutout` usa el shoutout de Twitch, el que muestra la tarjeta para seguir al canal. Funciona solo en vivo y cada 2 minutos como mucho.',
+          'Con `MOD` solo los usan los moderadores (y tú, que siempre puedes). Da igual si escriben `@Beto` o `beto`.',
+          'Si solo quieres el enlace, sin consultar a Twitch, alcanza con esta respuesta: `📣 Vayan a seguir a @{username=({canal})}: twitch.tv/{username=({canal})} 💜`.',
           'Los mensajes fijos del bot, como el de permiso denegado, están en inglés.',
         ],
       },
       en: {
-        title: 'Shoutout for moderators',
-        summary: 'A command only moderators can use that recommends another channel.',
-        steps: [
-          { kind: 'command', aliases: ['so'], roles: ['MOD'], response: '📣 Go follow @{username=({channel})}: twitch.tv/{username=({channel})} 💜', description: 'Recommends a channel' },
-        ],
+        title: '!so command: shoutout with the last game played',
+        summary: 'Your moderators recommend another channel with !so, which says what it last played, and give Twitch\'s official shoutout with !shoutout.',
+        steps: presetSteps('en', ['shoutout-text', 'shoutout']),
         conversation: [
-          { kind: 'chat', user: 'mod', message: '!so @Beto', replies: ['📣 Go follow @beto: twitch.tv/beto 💜'] },
+          { kind: 'chat', user: 'mod', message: '!so @Beto', replies: ['💜 Go follow Beto at https://twitch.tv/beto (last category: Minecraft)'] },
+          { kind: 'chat', user: 'mod', message: '!shoutout beto', replies: ['📣 Shoutout to beto'] },
           { kind: 'chat', user: 'viewer', message: '!so @Beto', replies: ['You are not allowed to do that'] },
         ],
         notes: [
-          'With `MOD` only moderators use it (and you, who always can).',
-          '`{username=(...)}` removes the `@` and lowercases the name, so the link works even if they type `@Beto`.',
+          '`!so` is a message of your bot: it asks Twitch for the channel\'s name and its last category, and writes the link.',
+          '`!shoutout` uses Twitch\'s own shoutout, the one that shows the card to follow the channel. It works only while you are live, every 2 minutes at most.',
+          'With `MOD` only moderators use them (and you, who always can). `@Beto` and `beto` both work.',
+          'If you only want the link, without asking Twitch, this response is enough: `📣 Go follow @{username=({channel})}: twitch.tv/{username=({channel})} 💜`.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'lurk',
+    group: 'basics',
+    topics: ['commands', 'functions'],
+    content: {
+      es: {
+        title: 'Comando !lurk: avisar que miras en silencio',
+        summary: 'Quien se queda mirando sin escribir lo avisa con !lurk, y con !volvi cuenta que está de vuelta.',
+        steps: [
+          {
+            kind: 'command',
+            aliases: ['lurk'],
+            response: '{random=(👻 {USER.displayName} se queda mirando en silencio. ¡Gracias por estar!, 🍿 {USER.displayName} deja el stream de fondo y se va por palomitas, 🥷 {USER.displayName} desaparece entre las sombras del chat)}',
+            description: 'Avisa que te quedas mirando en silencio',
+          },
+          { kind: 'command', aliases: ['volvi', 'unlurk'], response: '👋 ¡{USER.displayName} volvió al chat!', description: 'Avisa que volviste' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!lurk', replies: [{ shown: '👻 Ana se queda mirando en silencio. ¡Gracias por estar!', pattern: '^(👻 Ana se queda mirando en silencio\\. ¡Gracias por estar!|🍿 Ana deja el stream de fondo y se va por palomitas|🥷 Ana desaparece entre las sombras del chat)$' }] },
+          { kind: 'chat', user: 'viewer', message: '!volvi', replies: ['👋 ¡Ana volvió al chat!'] },
+        ],
+        notes: [
+          'Hacer lurk es mirar un stream sin escribir en el chat. El comando deja que esa persona salude sin tener que conversar.',
+          '[`{random=(...)}`](/docs/functions#random) elige una de las frases. Van separadas por comas, así que no pongas comas dentro de una frase.',
+          'Para sumar una frase tuya, agrega una coma y el texto antes del último `)`.',
+          'Si el chat es grande, ponle un **cooldown** al comando para que no se repita muy seguido.',
+        ],
+      },
+      en: {
+        title: '!lurk command: tell chat you are lurking',
+        summary: 'Viewers who stay without chatting say so with !lurk, and tell chat they are back with !unlurk.',
+        steps: [
+          {
+            kind: 'command',
+            aliases: ['lurk'],
+            response: '{random=(👻 {USER.displayName} is lurking. Thanks for being here!, 🍿 {USER.displayName} keeps the stream on and goes for popcorn, 🥷 {USER.displayName} vanishes into the shadows of the chat)}',
+            description: 'Says you are lurking',
+          },
+          { kind: 'command', aliases: ['unlurk', 'back'], response: '👋 {USER.displayName} is back in chat!', description: 'Says you are back' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!lurk', replies: [{ shown: '👻 Ana is lurking. Thanks for being here!', pattern: '^(👻 Ana is lurking\\. Thanks for being here!|🍿 Ana keeps the stream on and goes for popcorn|🥷 Ana vanishes into the shadows of the chat)$' }] },
+          { kind: 'chat', user: 'viewer', message: '!unlurk', replies: ['👋 Ana is back in chat!'] },
+        ],
+        notes: [
+          'To lurk is to watch a stream without typing in chat. The command lets those viewers say hi without having to talk.',
+          '[`{random=(...)}`](/docs/functions#random) picks one of the lines. Commas separate them, so do not use a comma inside a line.',
+          'To add a line of your own, write a comma and the text before the last `)`.',
+          'In a busy chat, give the command a **cooldown** so it does not repeat too often.',
         ],
       },
     },
@@ -930,6 +994,82 @@ export const RECIPES: Recipe[] = [
     },
   },
   {
+    id: 'hydration',
+    group: 'events',
+    topics: ['timers', 'lists'],
+    online: true,
+    content: {
+      es: {
+        title: 'Recordatorio para tomar agua en el stream',
+        summary: 'Tu bot te recuerda tomar agua cada 30 minutos mientras estás en vivo, y el chat ve cuántos vasos llevas.',
+        steps: [
+          { kind: 'list', name: 'contadores', items: [{ key: 'vasos', value: '0' }] },
+          { kind: 'timer', name: 'agua', minutes: 30, action: '💧 ¡{BROADCASTER}, hora de tomar agua! Chat, ustedes también. Vasos de hoy: {LIST.contadores.find(vasos).value}' },
+          {
+            kind: 'command',
+            aliases: ['vaso'],
+            roles: ['MOD'],
+            response: '{silent=({updatelistitem=(contadores, vasos, {math=({LIST.contadores.find(vasos).value} + 1)})})}🥤 ¡Salud! Vasos de hoy: {LIST.contadores.find(vasos).value}',
+            description: 'Suma un vaso de agua',
+          },
+          {
+            kind: 'command',
+            aliases: ['reiniciarvasos'],
+            roles: ['MOD'],
+            response: '{silent=({updatelistitem=(contadores, vasos, 0)})}🥤 Vasos en 0',
+            description: 'Pone los vasos en 0',
+          },
+        ],
+        conversation: [
+          { kind: 'timer', name: 'agua', replies: ['💧 ¡streamer, hora de tomar agua! Chat, ustedes también. Vasos de hoy: 0'] },
+          { kind: 'chat', user: 'mod', message: '!vaso', replies: ['🥤 ¡Salud! Vasos de hoy: 1'] },
+          { kind: 'chat', user: 'mod', message: '!reiniciarvasos', replies: ['🥤 Vasos en 0'] },
+        ],
+        notes: [
+          'El [timer](/docs/timers) corre solo mientras estás en vivo. Cambia los 30 minutos por los que quieras.',
+          'Si solo quieres el recordatorio, crea nada más que el timer y borra de su texto lo de los vasos.',
+          'La lista `contadores` guarda el número. Si ya la tienes por [el contador de muertes](/docs/recipes/death-counter), agrégale el elemento `vasos`.',
+          'El número queda guardado entre un stream y otro: usa `!reiniciarvasos` al empezar.',
+          'Para que te lo pida tu chat, usa una [recompensa de puntos de canal](/docs/recipes/rewards) llamada "Hidrátate".',
+        ],
+      },
+      en: {
+        title: 'Hydration reminder: a bot that tells you to drink water',
+        summary: 'Your bot reminds you to drink water every 30 minutes while you are live, and chat sees how many glasses you had.',
+        steps: [
+          { kind: 'list', name: 'counters', items: [{ key: 'glasses', value: '0' }] },
+          { kind: 'timer', name: 'water', minutes: 30, action: '💧 {BROADCASTER}, time to drink some water! You too, chat. Glasses today: {LIST.counters.find(glasses).value}' },
+          {
+            kind: 'command',
+            aliases: ['glass'],
+            roles: ['MOD'],
+            response: '{silent=({updatelistitem=(counters, glasses, {math=({LIST.counters.find(glasses).value} + 1)})})}🥤 Cheers! Glasses today: {LIST.counters.find(glasses).value}',
+            description: 'Adds a glass of water',
+          },
+          {
+            kind: 'command',
+            aliases: ['resetglasses'],
+            roles: ['MOD'],
+            response: '{silent=({updatelistitem=(counters, glasses, 0)})}🥤 Glasses back to 0',
+            description: 'Sets the glasses to 0',
+          },
+        ],
+        conversation: [
+          { kind: 'timer', name: 'water', replies: ['💧 streamer, time to drink some water! You too, chat. Glasses today: 0'] },
+          { kind: 'chat', user: 'mod', message: '!glass', replies: ['🥤 Cheers! Glasses today: 1'] },
+          { kind: 'chat', user: 'mod', message: '!resetglasses', replies: ['🥤 Glasses back to 0'] },
+        ],
+        notes: [
+          'The [timer](/docs/timers) runs only while you are live. Change the 30 minutes to whatever suits you.',
+          'If you only want the reminder, create just the timer and take the glasses out of its text.',
+          'The `counters` list keeps the number. If you already have it for [the death counter](/docs/recipes/death-counter), add the item `glasses` to it.',
+          'The number stays from one stream to the next: use `!resetglasses` when you start.',
+          'To let your chat ask you to drink, use a [channel point reward](/docs/recipes/rewards) called "Hydrate".',
+        ],
+      },
+    },
+  },
+  {
     id: 'countdown',
     group: 'basics',
     topics: ['functions'],
@@ -1208,6 +1348,63 @@ export const RECIPES: Recipe[] = [
           'Both call Twitch\'s [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) with your token (`{TWITCH_USER_ACCESS_TOKEN}`), which has the `channel:manage:broadcast` permission. In the `Authorization` header, the token goes after `Bearer` and a space: the bot does not add it.',
           'Twitch wants the category ID, not its name: the `!gameid` subcommand finds it with [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) and `!game` uses it in the body with `{command=(!gameid {game})}`. When the category does not exist it answers `unknown`, which Twitch refuses: so `!game` shows its error and changes nothing.',
           '`{VALUE}` is everything typed after `!title`, so the title can also contain `/`.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'mod-commands',
+    group: 'apis',
+    topics: ['commands', 'requests'],
+    presets: ['timeout', 'ban', 'unban', 'slow', 'slow-off', 'clear-chat'],
+    api: [
+      { method: 'GET', url: 'https://api.twitch.tv/helix/users', status: 200, json: { data: [{ id: '9001', login: 'beto', display_name: 'Beto' }] } },
+      { method: 'POST', url: 'https://api.twitch.tv/helix/moderation/bans', status: 200, json: { data: [{ user_id: '9001' }] } },
+      { method: 'DELETE', url: 'https://api.twitch.tv/helix/moderation/bans', status: 204, json: null },
+      { method: 'PATCH', url: 'https://api.twitch.tv/helix/chat/settings', status: 200, json: { data: [{ slow_mode: true, slow_mode_wait_time: 10 }] } },
+      { method: 'DELETE', url: 'https://api.twitch.tv/helix/moderation/chat', status: 204, json: null },
+    ],
+    content: {
+      es: {
+        title: 'Comandos para moderadores: timeout, ban y modo lento',
+        summary: 'Tus moderadores dan timeouts y bans, activan el modo lento y limpian el chat con comandos del bot.',
+        steps: presetSteps('es', ['timeout', 'ban', 'unban', 'slow', 'slow-off', 'clear-chat']),
+        conversation: [
+          { kind: 'chat', user: 'mod', message: '!timeout beto / 60', replies: ['⏳ beto tiene un timeout de 60 segundos'] },
+          { kind: 'chat', user: 'mod', message: '!ban beto', replies: ['🔨 beto tiene un ban'] },
+          { kind: 'chat', user: 'mod', message: '!unban beto', replies: ['✅ beto puede volver a escribir'] },
+          { kind: 'chat', user: 'mod', message: '!lento 10', replies: ['🐢 Modo lento: un mensaje cada 10 segundos'] },
+          { kind: 'chat', user: 'mod', message: '!lentooff', replies: ['Modo lento desactivado'] },
+          { kind: 'chat', user: 'mod', message: '!limpiar', replies: ['🧹 Chat limpio'] },
+          { kind: 'chat', user: 'viewer', message: '!ban beto', replies: ['You are not allowed to do that'] },
+        ],
+        notes: [
+          'Para `!timeout`, `!ban` y `!unban`, la cuenta de tu bot tiene que ser moderadora: escribe `/mod` y su nombre en tu chat. Si el bot es tu propia cuenta, no hace falta.',
+          'Twitch ya trae los suyos, que se escriben con una barra: `/timeout`, `/ban`, `/unban`, `/slow` y `/clear`. Los del bot sirven para que quede dicho en el chat y para usarlos desde otros comandos.',
+          'Crea solo los que vayas a usar: cada uno funciona por su cuenta.',
+          'En los presets también están el chat solo para seguidores, para suscriptores o con emotes, el modo escudo, las advertencias y las palabras bloqueadas.',
+          'Tus moderadores también pueden [cambiar el título y la categoría](/docs/recipes/stream-info), hacer un [shoutout](/docs/recipes/shoutout) y, si los dejas, [crear comandos desde el chat](/docs/builtins#admin).',
+        ],
+      },
+      en: {
+        title: 'Mod commands: timeout, ban, and slow mode',
+        summary: 'Your moderators time out and ban people, turn on slow mode, and clear the chat with commands of the bot.',
+        steps: presetSteps('en', ['timeout', 'ban', 'unban', 'slow', 'slow-off', 'clear-chat']),
+        conversation: [
+          { kind: 'chat', user: 'mod', message: '!timeout beto / 60', replies: ['⏳ beto is timed out for 60 seconds'] },
+          { kind: 'chat', user: 'mod', message: '!ban beto', replies: ['🔨 beto is banned'] },
+          { kind: 'chat', user: 'mod', message: '!unban beto', replies: ['✅ beto can chat again'] },
+          { kind: 'chat', user: 'mod', message: '!slow 10', replies: ['🐢 Slow mode: one message every 10 seconds'] },
+          { kind: 'chat', user: 'mod', message: '!slowoff', replies: ['Slow mode off'] },
+          { kind: 'chat', user: 'mod', message: '!clearchat', replies: ['🧹 Chat cleared'] },
+          { kind: 'chat', user: 'viewer', message: '!ban beto', replies: ['You are not allowed to do that'] },
+        ],
+        notes: [
+          'For `!timeout`, `!ban`, and `!unban`, your bot\'s account must be a moderator: type `/mod` and its name in your chat. If the bot is your own account, there is no need.',
+          'Twitch already has its own, typed with a slash: `/timeout`, `/ban`, `/unban`, `/slow`, and `/clear`. The bot\'s are useful to say it in chat and to use them from other commands.',
+          'Create only the ones you will use: each one works by itself.',
+          'The presets also have followers-only, subscribers-only, and emote-only chat, shield mode, warnings, and blocked words.',
+          'Your moderators can also [change the title and the category](/docs/recipes/stream-info), give a [shoutout](/docs/recipes/shoutout), and, if you let them, [create commands from the chat](/docs/builtins#admin).',
         ],
       },
     },
