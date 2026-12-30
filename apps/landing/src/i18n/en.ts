@@ -4,9 +4,9 @@ import type { Messages } from './types';
 
 export const en: Messages = {
   meta: {
-    title: 'Free Twitch bot: epic giveaways, music, commands, and AI · RungeBot',
-    description: 'Free Twitch bot with epic giveaways where your chat fights a boss, song requests with !sr, and OBS alerts with voice. Its AI builds your commands.',
-    imageAlt: 'RungeBot: your Twitch chat fights a kraken in an epic giveaway',
+    title: 'Free Twitch bot: giveaway battles, music, commands, and AI · RungeBot',
+    description: 'Free Twitch bot: giveaway battles where your chat fights a boss, song requests with !sr, and OBS alerts with voice. Its AI builds your commands.',
+    imageAlt: 'RungeBot: your Twitch chat fights a kraken in a giveaway battle',
   },
   header: {
     home: 'RungeBot home',
@@ -57,13 +57,13 @@ export const en: Messages = {
     hero: {
       kicker: 'Your chat fights for the prize and picks the music',
       title: 'Free Twitch bot:',
-      titleShine: 'epic giveaways, music, commands, and AI.',
+      titleShine: 'giveaway battles, music, commands, and AI.',
       lead: 'Your viewers fight a boss on your stream, and the last one standing wins the giveaway. They also request songs with !sr, and they play in OBS. Ask the AI for a command, and it builds it, no code. All in one free app for your computer, with voice alerts.',
       download: 'Download for Windows',
       requirements: 'Windows 10 / 11 · 64-bit',
       web: 'Web panel',
       guide: 'Read the guide',
-      stageLabel: 'A stream where the chat fights a kraken in an epic giveaway, RungeBot\'s AI building a command, and the songs the chat requested',
+      stageLabel: 'A stream where the chat fights a kraken in a giveaway battle, RungeBot\'s AI building a command, and the songs the chat requested',
       ai: 'Artificial Intelligence',
       stream: 'Your stream',
       live: 'LIVE',
@@ -103,10 +103,10 @@ export const en: Messages = {
         playing: 'playing',
       },
       giveaways: {
-        title: 'Epic Twitch giveaways: your chat fights, and the last one standing wins',
+        title: 'Twitch giveaway battles: your chat fights, and the last one standing wins',
         text: 'Viewers join with a command and appear on your stream with their Twitch avatar, all of them against a boss. They fall until one is left: the winner. It is drawn at random, with the same chance for everybody.',
         ticks: ['A dragon, a kraken, an alien ship: choose the battle and try it first', 'Battle cry: the last one standing writes in the chat to win; if they are not there, the boss wins', 'It shows in the same OBS source as your alerts, with nothing to set up'],
-        guide: 'How to do an epic giveaway',
+        guide: 'How to run a giveaway battle',
         page: 'Giveaways',
         prizeLabel: 'What are you giving away?',
         prize: 'Mechanical keyboard',
@@ -163,13 +163,13 @@ export const en: Messages = {
     compare: {
       kicker: 'Why RungeBot?',
       title: 'Your giveaways, your music, your commands, and your AI, in one app',
-      lead: 'Epic giveaways, music, commands, alerts, and AI in one panel, no workarounds. Free, no subscriptions.',
+      lead: 'Giveaway battles, music, commands, alerts, and AI in one panel, no workarounds. Free, no subscriptions.',
       caption: 'RungeBot compared with cloud chat bots such as Nightbot, Moobot, and Fossabot, and with alert apps such as StreamElements and Streamlabs',
       columns: { feature: 'Feature', us: 'RungeBot', bots: 'Cloud chat bots', alerts: 'Alert apps' },
       support: { yes: 'Yes', no: 'No', limited: 'Limited' },
       rows: [
         { label: 'Your own', highlight: 'artificial intelligence, free', detail: 'It answers in your chat and builds your commands and alerts. No cost with Groq\'s free plan or a model on your computer.', bots: 'no', alerts: 'limited' },
-        { label: 'Epic giveaways:', highlight: 'your chat fights on your stream', detail: 'Every viewer fights a boss with their avatar, and the last one standing wins. Almost all the others do giveaways too, but we found a battle like this in none of them.', bots: 'no', alerts: 'no' },
+        { label: 'Giveaway battles:', highlight: 'your chat fights on your stream', detail: 'Every viewer fights a boss with their avatar, and the last one standing wins. Almost all the others do giveaways too, but we found a battle like this in none of them.', bots: 'no', alerts: 'no' },
         { label: 'Song requests:', highlight: 'with your alerts or in their own OBS source', detail: 'They play in the same overlay as your alerts, with nothing to add in OBS, or in a separate source to handle their audio on its own. They take YouTube or Spotify links. The others have requests too, but Nightbot and Moobot play them in their dashboard, and we found Spotify links in none of them.', bots: 'limited', alerts: 'limited' },
         { label: 'Commands, timers, and lists', bots: 'limited', alerts: 'limited' },
         { label: 'Your bot with any name you want,', highlight: 'free', bots: 'no', alerts: 'no' },
@@ -249,10 +249,10 @@ export const en: Messages = {
           ? `On Windows, from the Microsoft Store: one click, and it updates itself. On Linux, open the .deb on Ubuntu or Debian, or use the AppImage on other distributions. Every file is also on GitHub, with its checksum; if you get the Windows installer there, which is not signed yet, Windows may ask you to confirm it with "More info" and "Run anyway".`
           : `On Windows, download the installer and open it; it is not signed yet, so Windows may ask you to confirm it with "More info" and "Run anyway". On Linux, open the .deb on Ubuntu or Debian, or use the AppImage on other distributions. The code is open on GitHub, and every release lists the checksum of each file.` },
         { question: 'Is it free?', answer: 'Yes. It is free for streamers under the PolyForm Noncommercial license. Donations help keep it going.' },
-        { question: 'Is it an alternative to Nightbot, StreamElements, or Streamlabs?', answer: 'Yes. It covers what most streamers use them for: epic giveaways, song requests, commands, timers, follow, sub, and raid alerts in OBS, and text to speech, in one app. It also runs next to Nightbot, Moobot, Fossabot, Wizebot, or any other bot while you move your commands over. Unlike them, it runs on your computer, so it needs it on.' },
+        { question: 'Is it an alternative to Nightbot, StreamElements, or Streamlabs?', answer: 'Yes. It covers what most streamers use them for: giveaway battles, song requests, commands, timers, follow, sub, and raid alerts in OBS, and text to speech, in one app. It also runs next to Nightbot, Moobot, Fossabot, Wizebot, or any other bot while you move your commands over. Unlike them, it runs on your computer, so it needs it on.' },
         { question: 'Can the AI create my commands?', answer: 'Yes. Connect an AI provider in the panel and write what you want, such as "create a !dice command that rolls a number from 1 to 6". It creates commands, events, timers, lists, and alerts, and asks you before replacing or deleting something. It can make mistakes, so check what it made.' },
         { question: 'Can my chat request songs?', answer: 'Yes. Turn on Music in the panel and your chat asks for songs with !sr and the name, or a YouTube or Spotify link. They play in the overlay you already have in OBS, and you choose where the video goes. If you want, the music has its own OBS source, so its audio can go on another track.' },
-        { question: 'How do the epic giveaways work?', answer: 'Write what you are giving away and choose a battle. Your chat joins with a command, and each person fights a boss in your overlay with their Twitch avatar until one is left: they win the giveaway. RungeBot draws the winner at random when the fight begins, with the same chance for everybody, and you can ask the winner to write in the chat, to know that they are there.' },
+        { question: 'How do the giveaway battles work?', answer: 'Write what you are giving away and choose a battle. Your chat joins with a command, and each person fights a boss in your overlay with their Twitch avatar until one is left: they win the giveaway. RungeBot draws the winner at random when the fight begins, with the same chance for everybody, and you can ask the winner to write in the chat, to know that they are there.' },
         { question: 'Do I need to know how to code?', answer: 'No. You set everything up from the panel: commands, events, timers, lists, alerts, and giveaways. Variables like {USER.displayName} are optional, and the guide has examples ready to copy.' },
         { question: 'Does it work with OBS?', answer: 'Yes. Copy your overlay URL and add it as a browser source in OBS, or in any streaming app that takes browser sources.' },
         { question: 'Does the bot have to be called RungeBot?', answer: 'No. The bot is the Twitch account you link: a new account with any name you want, or your own. RungeBot is the app that runs it; your chat sees your name, at no cost.' },
