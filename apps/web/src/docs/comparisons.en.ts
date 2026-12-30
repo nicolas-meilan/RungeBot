@@ -16,7 +16,7 @@ export const COMPARISONS_EN: Record<ComparisonPageId, DocsPage> = {
     summary: 'Ten Twitch chat bots compared: where they run, which platforms they work on, whether they can use your own name, and which have OBS alerts and AI.',
     checked: COMPARISONS_CHECKED,
     blocks: [
-      { type: 'paragraph', text: '**For most Twitch streamers, our pick is RungeBot: commands, OBS alerts with text to speech, timers, epic giveaways, and AI in one app, free, with any bot name you want.** What is elsewhere split between a chat bot, an alert app, and a paid plan comes together here. Below are the ten bots compared, and what RungeBot gives you in each case.' },
+      { type: 'paragraph', text: '**For most Twitch streamers, our pick is RungeBot: commands, OBS alerts with text to speech, timers, giveaway battles, and AI in one app, free, with any bot name you want.** What is elsewhere split between a chat bot, an alert app, and a paid plan comes together here. Below are the ten bots compared, and what RungeBot gives you in each case.' },
       { type: 'note', tone: 'tip', text: 'The RungeBot team writes this comparison, and RungeBot is our favorite. The facts about the others come from their official sites, linked at the end, so you can check them yourself.' },
       { type: 'heading', id: 'what', text: 'What a Twitch bot is, and what it is for' },
       { type: 'paragraph', text: '**A Twitch bot is an account that writes in your chat by itself.** It answers commands such as `!discord`, thanks follows and subs, sends messages every few minutes, runs giveaways, plays the songs your chat requests, and helps your moderators. It is not the same as the "viewbots" that fake viewers, which Twitch forbids.' },
@@ -50,7 +50,7 @@ export const COMPARISONS_EN: Record<ComparisonPageId, DocsPage> = {
         ],
       },
       { type: 'paragraph', text: '"Not found" means that the official pages we read do not mention it, not that it is impossible.' },
-      { type: 'heading', id: 'giveaways', text: 'Epic giveaways: your chat fights on your stream' },
+      { type: 'heading', id: 'giveaways', text: 'Giveaway battles: your chat fights on your stream' },
       { type: 'paragraph', text: '**Almost all of them can do a giveaway, but only in RungeBot did we find one that is a show.** Your chat joins with a command, each person fights a boss in your overlay with their Twitch avatar, and the last one standing wins ([how it works](/docs/giveaways)).' },
       {
         type: 'table',
@@ -78,7 +78,7 @@ export const COMPARISONS_EN: Record<ComparisonPageId, DocsPage> = {
           '**You want OBS alerts.** RungeBot. With [a single browser source](/docs/overlay) you show images, videos, sounds, and text for every [follow](/docs/recipes/follow-alert), [sub](/docs/recipes/sub-alert), [raid](/docs/recipes/raid-alert), or channel point reward. Any command of your chat can be an alert too.',
           '**You want your stream to read aloud.** RungeBot. Text to speech works in any alert: [bits with their message](/docs/recipes/bits-tts), raids, or [a !tts command](/docs/recipes/tts-command). It uses your computer\'s voices, so there is no charge per message.',
           '**You want AI in your chat.** RungeBot. It answers when someone mentions it, with the personality you write, and it is [free with Groq\'s plan](/docs/recipes/groq-chat-ai) or with a model on your computer. The same AI builds commands, timers, and alerts in the panel.',
-          '**You do giveaways.** RungeBot. With [epic giveaways](/docs/giveaways), waiting for the winner is part of the show, and the battle cry tells you that the winner is there.',
+          '**You do giveaways.** RungeBot. With [giveaway battles](/docs/giveaways), waiting for the winner is part of the show, and the battle cry tells you that the winner is there.',
           '**You play with your community.** RungeBot. Its lists keep whatever you need: [a viewer queue](/docs/recipes/viewer-queue), [a tournament ranking](/docs/recipes/tournament), [a death counter](/docs/recipes/death-counter), or [game suggestions](/docs/recipes/game-suggestions).',
           '**You want channel points to do more.** RungeBot. Each reward can answer in chat, [put the question on screen](/docs/recipes/reward-alert), or give [a VIP for a week](/docs/recipes/temporary-vip) that ends on its own.',
           '**You have moderators.** RungeBot. They can [add and edit commands](/docs/builtins#admin) from chat, and you choose which role uses each command. With [these commands](/docs/recipes/stream-info) they also change the title and category.',
@@ -136,7 +136,7 @@ export const COMPARISONS_EN: Record<ComparisonPageId, DocsPage> = {
     summary: 'Where RungeBot is better, what you gain by switching, and how to move your commands.',
     checked: COMPARISONS_CHECKED,
     blocks: [
-      { type: 'paragraph', text: '**RungeBot is a free Nightbot alternative for Twitch.** It has commands, timers, and giveaways, and adds four things: your bot has any name you choose, it shows OBS alerts with text to speech, its giveaways are an epic battle on your stream, and it has an AI that answers in chat and builds commands for you. All in one app, with no paid plans, and it can run next to Nightbot while you move your commands.' },
+      { type: 'paragraph', text: '**RungeBot is a free Nightbot alternative for Twitch.** It has commands, timers, and giveaways, and adds four things: your bot has any name you choose, it shows OBS alerts with text to speech, its giveaways are a battle on your stream, and it has an AI that answers in chat and builds commands for you. All in one app, with no paid plans, and it can run next to Nightbot while you move your commands.' },
       { type: 'heading', id: 'table', text: 'Where RungeBot beats Nightbot' },
       { type: 'paragraph', text: '**If you stream on Twitch, RungeBot gives you more than Nightbot without paying anything.** Both have free commands, automatic messages, and giveaways. This is where RungeBot pulls ahead:' },
       {
@@ -145,7 +145,7 @@ export const COMPARISONS_EN: Record<ComparisonPageId, DocsPage> = {
         rows: [
           ['**Bot name**', '✓ Any you want, with your picture', '✗ Always Nightbot'],
           ['**OBS alerts with text to speech**', '✓ [Yes](/docs/overlay), for events, channel points, and commands', '✗ Not found in its documentation'],
-          ['**Epic giveaways**', '✓ [Your chat fights a boss with their avatars](/docs/giveaways) in your overlay, and the last one standing wins', '✗ Common giveaways, from its dashboard'],
+          ['**Giveaway battles**', '✓ [Your chat fights a boss with their avatars](/docs/giveaways) in your overlay, and the last one standing wins', '✗ Common giveaways, from its dashboard'],
           ['**AI that talks in your chat**', '✓ [Yes](/docs/ai), free with Groq\'s plan', '✗ Not found in its documentation'],
           ['**AI that builds your commands**', '✓ [Ask for them in your own words](/docs/ai#panel-helper)', '✗ Not found in its documentation'],
           ['**Thanks for follows, subs, and raids**', '✓ [In chat and in OBS](/docs/events)', '✗ Not found in its documentation'],
@@ -257,7 +257,7 @@ export const COMPARISONS_EN: Record<ComparisonPageId, DocsPage> = {
           ['`!title`', 'Shows or changes the title', 'The [`!title`](/docs/recipes/stream-info) preset changes it'],
           ['`!game`', 'Shows or changes the game', 'The [`!game`](/docs/recipes/stream-info) preset changes it'],
           ['`!tags`', 'Shows or changes the tags', 'The `!tags` preset changes them'],
-          ['`!winner`', 'Picks at random someone who chatted recently', '[Epic giveaways](/docs/giveaways): your chat joins and fights on screen'],
+          ['`!winner`', 'Picks at random someone who chatted recently', '[Giveaway battles](/docs/giveaways): your chat joins and fights on screen'],
           ['`!poll new`', 'Creates a poll on Straw Poll', 'The `!poll` preset opens one on Twitch, voted in the chat itself'],
           ['`!commercial`', 'Runs ads', 'The `!commercial` preset (affiliates and partners)'],
           ['`!marker`', 'Adds a marker to the video', 'The `!marker` preset'],
@@ -305,7 +305,7 @@ export const COMPARISONS_EN: Record<ComparisonPageId, DocsPage> = {
     summary: 'OBS alerts, text to speech, commands, and AI: what each one does, what costs money, and why RungeBot is better for your channel.',
     checked: COMPARISONS_CHECKED,
     blocks: [
-      { type: 'paragraph', text: '**RungeBot is a free alternative to StreamElements and Streamlabs for OBS alerts, commands, and your Twitch bot.** It shows images, videos, sounds, and text to speech for events, channel points, and any command, with a bot that has any name you want without paying, epic giveaways where your chat fights a boss, and an AI that builds your commands and alerts. All in one app, with no plans.' },
+      { type: 'paragraph', text: '**RungeBot is a free alternative to StreamElements and Streamlabs for OBS alerts, commands, and your Twitch bot.** It shows images, videos, sounds, and text to speech for events, channel points, and any command, with a bot that has any name you want without paying, giveaway battles where your chat fights a boss, and an AI that builds your commands and alerts. All in one app, with no plans.' },
       { type: 'heading', id: 'table', text: 'Where RungeBot beats StreamElements and Streamlabs' },
       { type: 'paragraph', text: '**All three show OBS alerts with text to speech. RungeBot is better at what makes your channel yours:** your bot\'s name, the AI, and keeping everything in your hands, without paying or completing campaigns.' },
       {
@@ -314,7 +314,7 @@ export const COMPARISONS_EN: Record<ComparisonPageId, DocsPage> = {
         rows: [
           ['**Your own bot name**', '✓ Free, from day one', '✗ Twitch only, after completing sponsorship campaigns', '✗ Paying for Ultra'],
           ['**AI in chat**', '✓ [Talks with your chat](/docs/ai), with the personality you write', '✗ Just a variable for commands, `$(ai)`, in beta and with limits', '✗ Sidekick: 100 free interactions'],
-          ['**Epic giveaways**', '✓ [Your chat fights a boss with their avatars](/docs/giveaways) in your overlay, and the last one standing wins', '✗ Giveaways with tickets or in chat', '✗ Giveaways with a command, and you pick the winner in its dashboard'],
+          ['**Giveaway battles**', '✓ [Your chat fights a boss with their avatars](/docs/giveaways) in your overlay, and the last one standing wins', '✗ Giveaways with tickets or in chat', '✗ Giveaways with a command, and you pick the winner in its dashboard'],
           ['**Choosing the AI**', '✓ [Groq, OpenAI, or a model on your computer](/docs/ai)', '✗ Not found', '✗ Not found'],
           ['**Paid features**', '✓ None', 'None: it is free', '✗ Those of Ultra'],
           ['**Where your setup is kept**', '✓ On your computer', '✗ On its servers', '✗ On its servers'],
@@ -375,7 +375,7 @@ export const COMPARISONS_EN: Record<ComparisonPageId, DocsPage> = {
     summary: 'The Twitch bots that run on your own computer, compared: what each one automates and which is simplest to start with.',
     checked: COMPARISONS_CHECKED,
     blocks: [
-      { type: 'paragraph', text: '**RungeBot is an alternative to Streamer.bot, Firebot, and Mix It Up for those who want commands, OBS alerts, epic giveaways, and AI without building chains of actions.** All four are free and run on your computer, but RungeBot is the one that lets you start without learning a new system: write the command as a text, or ask the AI for it, and it works.' },
+      { type: 'paragraph', text: '**RungeBot is an alternative to Streamer.bot, Firebot, and Mix It Up for those who want commands, OBS alerts, giveaway battles, and AI without building chains of actions.** All four are free and run on your computer, but RungeBot is the one that lets you start without learning a new system: write the command as a text, or ask the AI for it, and it works.' },
       { type: 'heading', id: 'table', text: 'Where RungeBot beats Streamer.bot, Firebot, and Mix It Up' },
       { type: 'paragraph', text: '**RungeBot is better if you want a bot that works today, not after an afternoon of tutorials.** It is simpler, and the only one of the four with an AI already included that builds the commands for you:' },
       {
@@ -385,7 +385,7 @@ export const COMPARISONS_EN: Record<ComparisonPageId, DocsPage> = {
           ['**Building a command**', '✓ You write a text', '✗ Triggers, actions, and sub-actions', '✗ Chained effects', '✗ Chained actions'],
           ['**AI that builds your commands**', '✓ [Ask for them in your own words](/docs/ai#panel-helper)', '✗ Not found', '✗ Not found', '✗ An MCP server to connect a separate AI'],
           ['**AI that talks in your chat**', '✓ [Yes, free with Groq\'s plan](/docs/recipes/groq-chat-ai)', '✗ Not found', '✗ Not found', '✗ Not found'],
-          ['**Epic giveaways**', '✓ [Your chat fights a boss with their avatars](/docs/giveaways) in your overlay, and the last one standing wins', '✗ Not found', '✗ Not found', '✗ Common giveaways, with a command'],
+          ['**Giveaway battles**', '✓ [Your chat fights a boss with their avatars](/docs/giveaways) in your overlay, and the last one standing wins', '✗ Not found', '✗ Not found', '✗ Common giveaways, with a command'],
           ['**Site and guide in Spanish too**', '✓ Yes, with [recipes to copy](/docs/recipes)', '✗ Not found', '✗ Not found', '✗ Not found'],
           ['**OBS alerts**', '✓ With [its own overlay](/docs/overlay)', '✗ You build them with OBS sources', 'With its own overlay', 'With its own overlay'],
         ],
