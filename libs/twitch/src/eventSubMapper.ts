@@ -19,7 +19,9 @@ export const toTwitchEvent = (subscriptionType: unknown, event: unknown, message
     username: getString(data, 'user_name')
       || getString(data, 'from_broadcaster_user_name')
       || getString(data, 'broadcaster_user_name'),
-    message: getString(data, 'user_input') || getString(data, 'message'),
+    message: getString(data, 'user_input') || getString(data, 'message')
+      // A resub carries its chat message as an object.
+      || getString(asPayload(data.message), 'text'),
     rewardTitle: getString(asPayload(data.reward), 'title'),
     data,
   };

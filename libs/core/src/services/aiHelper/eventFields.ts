@@ -11,6 +11,7 @@ const REDEMPTION_FIELDS = [...USER_FIELDS, 'user_input', 'reward.title', 'reward
 const EVENT_FIELDS: Record<string, readonly string[]> = {
   onfollow: [...USER_FIELDS, 'followed_at'],
   onsub: [...USER_FIELDS, 'tier', 'is_gift', 'is_free_trial'],
+  onresub: [...USER_FIELDS, 'tier', 'cumulative_months', 'streak_months', 'duration_months', 'message.text'],
   ongift: [...USER_FIELDS, 'total', 'tier', 'cumulative_total', 'is_anonymous'],
   onbits: [...USER_FIELDS, 'bits', 'message', 'is_anonymous'],
   onraid: [

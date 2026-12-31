@@ -1,6 +1,7 @@
 export const TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE: Record<string, string> = {
   'channel.follow': 'onfollow',
   'channel.subscribe': 'onsub',
+  'channel.subscription.message': 'onresub',
   'channel.subscription.gift': 'ongift',
   'channel.cheer': 'onbits',
   'channel.channel_points_custom_reward_redemption.add': 'onpowerup',

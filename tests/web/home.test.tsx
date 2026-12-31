@@ -94,8 +94,8 @@ describe('first-run pack', () => {
     // No choices to make: no checkboxes, only the language.
     expect(within(dialog).queryByRole('checkbox')).toBeNull();
     expect(within(dialog).getByText('9 commands')).toBeTruthy();
-    expect(within(dialog).getByText('5 thank-yous')).toBeTruthy();
-    expect(within(dialog).getByText('6 alerts')).toBeTruthy();
+    expect(within(dialog).getByText('6 thank-yous')).toBeTruthy();
+    expect(within(dialog).getByText('7 alerts')).toBeTruthy();
     // The preview: the bot (by its name) thanks the first event, and the real base alert shows it, silent.
     expect(within(dialog).getByTestId('first-run-thanks').textContent).toBe('BOTbotty: Thanks for the follow, lunavioleta! 💜');
     const alert = within(dialog).getByTitle('And on your stream') as HTMLIFrameElement;
@@ -105,11 +105,11 @@ describe('first-run pack', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Turn it all on' }));
     const obs = await screen.findByRole('dialog', { name: 'Show your alerts on stream' });
-    expect(writes.events.map(({ key }) => key)).toEqual(['onfollow', 'onsub', 'ongift', 'onbits', 'onraid']);
-    expect(writes.alerts.map(({ key }) => key)).toEqual(['eventsub:onfollow', 'eventsub:onsub', 'eventsub:ongift', 'eventsub:onbits', 'eventsub:onraid', `command:${writes.clipId}`]);
+    expect(writes.events.map(({ key }) => key)).toEqual(['onfollow', 'onsub', 'onresub', 'ongift', 'onbits', 'onraid']);
+    expect(writes.alerts.map(({ key }) => key)).toEqual(['eventsub:onfollow', 'eventsub:onsub', 'eventsub:onresub', 'eventsub:ongift', 'eventsub:onbits', 'eventsub:onraid', `command:${writes.clipId}`]);
     expect(writes.commands.map(({ aliases: [alias] }) => alias)).toEqual(expect.arrayContaining(['followage', 'uptime', 'clip', 'shoutout', 'title', 'game', 'playing', 'dice', 'lurk']));
     expect(localStorage.getItem(PROMPTED)).toBe('1');
-    expect(tracked).toHaveBeenCalledWith('first_run_pack_completed', { commands: 9, events: 5, alerts: 6, failed: 0, language_changed: false });
+    expect(tracked).toHaveBeenCalledWith('first_run_pack_completed', { commands: 9, events: 6, alerts: 7, failed: 0, language_changed: false });
 
     // The link is copied, never shown.
     expect(within(obs).getByRole('status', { name: 'Overlay link' }).textContent).not.toContain('secret-token');
@@ -142,6 +142,8 @@ describe('first-run pack', () => {
     await waitFor(() => expect(within(dialog).getByTestId('first-run-thanks').textContent).toBe('BOTbotty: Thanks for subscribing, lunavioleta! 🎉'));
     expect((within(dialog).getByTitle('And on your stream') as HTMLIFrameElement).src).not.toContain('gifted');
     act(ended);
+    await waitFor(() => expect(within(dialog).getByTestId('first-run-thanks').textContent).toContain('8 months and counting'));
+    act(ended);
     await waitFor(() => expect(within(dialog).getByTestId('first-run-thanks').textContent).toContain('for gifting 5 subs'));
 
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
@@ -167,7 +169,7 @@ describe('first-run pack', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(writes.events[0]!.action).toContain('Gracias');
     expect(await screen.findByText('Some items could not be added. Try again from the ideas in your home.')).toBeTruthy();
-    expect(tracked).toHaveBeenCalledWith('first_run_pack_completed', expect.objectContaining({ alerts: 0, failed: 6, language_changed: true }));
+    expect(tracked).toHaveBeenCalledWith('first_run_pack_completed', expect.objectContaining({ alerts: 0, failed: 7, language_changed: true }));
   });
 
   it('remembers "Not now" and is not shown again', async () => {

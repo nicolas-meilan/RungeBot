@@ -64,6 +64,10 @@ const EVENT_SUB_SUBSCRIPTIONS: EventSubSubscription[] = [{
   version: '1',
   condition: broadcasterCondition,
 }, {
+  type: 'channel.subscription.message',
+  version: '1',
+  condition: broadcasterCondition,
+}, {
   type: 'channel.subscription.gift',
   version: '1',
   condition: broadcasterCondition,

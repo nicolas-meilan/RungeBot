@@ -23,7 +23,7 @@ import { useChannelIdeas, useEmptyChannel, type Idea } from './ideas';
  */
 
 const COMMANDS = ['followage', 'uptime', 'clip', 'shoutout', 'title', 'category', 'playing', 'dice', 'lurk'] as const;
-const EVENTS = ['onfollow', 'onsub', 'ongift', 'onbits', 'onraid'] as const;
+const EVENTS = ['onfollow', 'onsub', 'onresub', 'ongift', 'onbits', 'onraid'] as const;
 
 /** The clip's goes after its command, which it needs. */
 const ALERTS = [...EVENTS, 'clip'] as const;

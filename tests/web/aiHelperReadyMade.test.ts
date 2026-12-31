@@ -10,6 +10,7 @@ describe('the events and alerts that go with a message', () => {
     ['cuando alguien me sigue, saludalo', ['onfollow']],
     ['Alertas para subs y bits', ['onsub', 'onbits']],
     ['Thank whoever gifts subs', ['onsub', 'ongift']],
+    ['Agradecé las resubs', ['onresub']],
     ['Avisá cuando arranque el stream', ['onstreamonline']],
     ['Un comando que diga cuántos seguidores tengo', []],
     ['Creá un comando !hola', []],
@@ -23,7 +24,7 @@ describe('the events and alerts that go with a message', () => {
       const all = readyMadeFor(text, [...EVENT_PRESET_KEYS], canvas, 'es');
       for (const each of all) expect(aiHelperReadyMadeSchema.safeParse(each).success, each.event).toBe(true);
       expect(all[0]!.action).toContain(says);
-      expect(all.filter(({ alert }) => alert).map(({ event }) => event)).toEqual(['onfollow', 'onsub', 'ongift', 'onbits', 'onraid']);
+      expect(all.filter(({ alert }) => alert).map(({ event }) => event)).toEqual(['onfollow', 'onsub', 'onresub', 'ongift', 'onbits', 'onraid']);
     }
     expect(readyMadeFor('Agradece los follows', ['onfollow'], undefined, 'es')[0]).not.toHaveProperty('alert');
     expect([asksForAlert('Con una alerta'), asksForAlert('En el chat')]).toEqual([true, false]);

@@ -28,6 +28,7 @@ More variables: {USER.id} {USER.isBroadcaster} {STREAM_IS_ONLINE} {TIMESTAMP} (m
 With source "event", the event keys and their {DATA.field}:
 onfollow: user_name
 onsub: user_name, tier (1000/2000/3000), is_gift
+onresub: user_name, tier, cumulative_months, message.text
 ongift: user_name, total, is_anonymous
 onbits: user_name, bits, message
 onraid: from_broadcaster_user_name, viewers
