@@ -713,7 +713,7 @@ export const en = {
     cancelShort: 'Cancel',
     cancelQuestion: 'Cancel this giveaway? Everybody who joined is removed.',
     cancelDrawnQuestion: 'Cancel this giveaway? The fight already began: nobody wins, and the bot says it in the chat.',
-    stage: 'The battle, live',
+    onStream: { fight: 'The fight is showing on your stream', giveaway: 'The giveaway is showing on your stream', closed: 'Your overlay is not open, so nobody sees it' },
     chatOnly: 'This giveaway goes only in the chat.',
     alertsHeld: 'Alerts wait until the battle ends',
     alertsShown: 'Alerts show as always',

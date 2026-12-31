@@ -34,14 +34,14 @@ const VARIANTS = [
   {
     name: 'on a phone, in Spanish', locale: 'es-AR', width: 360, height: 640, battle: 'kraken',
     texts: {
-      next: 'Siguiente', finish: 'Terminar guía', open: 'Abrir la inscripción', people: '14 participantes', fight: '¡A pelear!', absent: 'No está, gana la calamidad', rematch: /^Revancha sin/, fresh: 'Nuevo sorteo',
+      onStream: 'El sorteo se está viendo en tu stream', next: 'Siguiente', finish: 'Terminar guía', open: 'Abrir la inscripción', people: '14 participantes', fight: '¡A pelear!', absent: 'No está, gana la calamidad', rematch: /^Revancha sin/, fresh: 'Nuevo sorteo',
       said: [/Escribe !boss para participar/, /Empieza la pelea/, /eres el último en pie/, /Gana la calamidad/, /El sacrificio de .+ no fue en vano/, /eres el último en pie/, /gana Teclado/],
     },
   },
   {
     name: 'on a computer, in English', locale: 'en-US', width: 1280, height: 800, battle: 'dragon',
     texts: {
-      next: 'Next', finish: 'Finish guide', open: 'Open the sign-up', people: '14 people joined', fight: 'Fight!', absent: 'They are not here, the boss wins', rematch: /^Rematch without/, fresh: 'New giveaway',
+      onStream: 'The giveaway is showing on your stream', next: 'Next', finish: 'Finish guide', open: 'Open the sign-up', people: '14 people joined', fight: 'Fight!', absent: 'They are not here, the boss wins', rematch: /^Rematch without/, fresh: 'New giveaway',
       said: [/Type !boss to join/, /The fight begins/, /you are the last one standing/, /The boss wins/, /The sacrifice of .+ was not in vain/, /you are the last one standing/, /wins Teclado/],
     },
   },
@@ -140,6 +140,26 @@ it.each(VARIANTS)('goes from the guide to the winner $name', async ({ locale, wi
   await page.locator('#giveaway-command-error').waitFor();
   await look('taken-command');
   await page.locator('#giveaway-command').fill('!boss');
+
+  // The panel draws the preview at half the pace, and only while its window is in use.
+  const battleIn = (tab: typeof page) => tab.frames().find((frame) => frame.url().startsWith('https://rungebot.app/giveaways/'));
+  const framesIn2s = async (tab: typeof page) => {
+    const count = () => battleIn(tab)!.evaluate<number>('window.asked');
+    const before = await count();
+    await tab.waitForTimeout(2000);
+    return await count() - before;
+  };
+  const loseFocus = 'document.hasFocus = () => false; window.dispatchEvent(new Event("blur"))';
+  // On a phone the page may be further down.
+  await page.locator('.aspect-video').first().scrollIntoViewIfNeeded();
+  await vi.waitFor(() => expect(battleIn(page)).toBeDefined());
+  const previewFrames = await framesIn2s(page);
+  expect(previewFrames).toBeGreaterThan(10);
+  expect(previewFrames).toBeLessThan(70);
+  await page.evaluate(loseFocus);
+  await vi.waitFor(() => expect(battleIn(page)).toBeUndefined());
+  await page.evaluate('delete document.hasFocus; window.dispatchEvent(new Event("focus"))');
+  await vi.waitFor(() => expect(battleIn(page)).toBeDefined());
   await press(texts.open);
   await page.getByRole('button', { name: texts.fight }).waitFor();
 
@@ -157,28 +177,13 @@ it.each(VARIANTS)('goes from the guide to the winner $name', async ({ locale, wi
   await overlay.locator('#battle').waitFor();
   await look('sign-up');
 
-  // The panel draws the battle at half the pace, and only while its window is in use. The overlay never slows down or stops.
-  const battleIn = (tab: typeof page) => tab.frames().find((frame) => frame.url().startsWith('https://rungebot.app/giveaways/'));
-  // On a phone the page may be further down.
-  await page.locator('.aspect-video').first().scrollIntoViewIfNeeded();
-  await vi.waitFor(() => expect(battleIn(page)).toBeDefined());
-  const framesIn2s = async (tab: typeof page) => {
-    const count = () => battleIn(tab)!.evaluate<number>('window.asked');
-    const before = await count();
-    await tab.waitForTimeout(2000);
-    return await count() - before;
-  };
-  const [inOverlay, inPanel] = await Promise.all([framesIn2s(overlay), framesIn2s(page)]);
+  // The overlay alone draws the battle of a giveaway that goes on: the panel keeps its picture.
+  await page.getByText(texts.onStream).waitFor();
+  expect(battleIn(page)).toBeUndefined();
   expect(new URL(battleIn(overlay)!.url()).search).toBe('');
-  expect(inPanel).toBeGreaterThan(10);
-  expect(inPanel).toBeLessThan(70);
-  expect(inOverlay).toBeGreaterThan(inPanel * 1.2);
-  const loseFocus = 'document.hasFocus = () => false; window.dispatchEvent(new Event("blur"))';
-  await Promise.all([overlay.evaluate(loseFocus), battleIn(overlay)!.evaluate(loseFocus), page.evaluate(loseFocus)]);
-  await vi.waitFor(() => expect(battleIn(page)).toBeUndefined());
-  expect(await framesIn2s(overlay)).toBeGreaterThan(inPanel * 1.2);
-  await page.evaluate('delete document.hasFocus; window.dispatchEvent(new Event("focus"))');
-  await vi.waitFor(() => expect(battleIn(page)).toBeDefined());
+  // The overlay never slows down or stops, whatever its window says.
+  await Promise.all([overlay.evaluate(loseFocus), battleIn(overlay)!.evaluate(loseFocus)]);
+  expect(await framesIn2s(overlay)).toBeGreaterThan(previewFrames * 1.2);
 
   const current = async () => (await giveaways.getCurrent(OWNER_USER_ID))!;
   const reachCry = async (heardBefore: number) => {

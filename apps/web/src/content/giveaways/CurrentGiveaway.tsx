@@ -9,7 +9,7 @@ import { cn } from '../../ui/cn';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Field, Input } from '../../ui/form';
 import { ConnectionPill } from '../overlay/ConnectionStatus';
-import { LiveBattle } from './BattleFrame';
+import { BattleOnStream } from './BattleFrame';
 import { useGiveawayWrite } from './useGiveaways';
 
 type Actions = ReturnType<typeof useGiveawayWrite>;
@@ -166,20 +166,22 @@ const Won = ({ giveaway: { count, finalist, prize, cry }, actions }: { giveaway:
   );
 };
 
-/** The giveaway that goes on: the battle as the overlay shows it, and what can be done now. */
+/** The giveaway that goes on: what the overlay is showing, and what can be done now. */
 export const CurrentGiveaway = ({ giveaway, readAt, battle, overlayConnected }: { giveaway: Giveaway; readAt: number; battle: Battle | undefined; overlayConnected: boolean }) => {
   const { t } = useTranslation();
   const actions = useGiveawayWrite();
-  const { id, phase, stage } = giveaway;
+  const { phase, stage } = giveaway;
   const controls = { giveaway, actions };
+  const fighting = phase === 'fight' || phase === 'cry';
+  const onStream = !overlayConnected ? 'giveaways.onStream.closed' : fighting ? 'giveaways.onStream.fight' : 'giveaways.onStream.giveaway';
   return (
     <Card className={cn('grid gap-x-8 gap-y-6', stage && '@min-[820px]:grid-cols-[minmax(0,1fr)_340px]')}>
       {stage && (
         <div className="flex min-w-0 flex-col gap-3">
-          <LiveBattle key={id} stage={stage} thumbnail={battle?.thumbnail} title={t('giveaways.stage')} />
+          <BattleOnStream thumbnail={battle?.thumbnail} text={t(onStream)} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <ConnectionPill connected={overlayConnected} />
-            <span className="text-[13px] text-fg-muted">{t(phase === 'fight' || phase === 'cry' ? 'giveaways.alertsHeld' : 'giveaways.alertsShown')}</span>
+            <span className="text-[13px] text-fg-muted">{t(fighting ? 'giveaways.alertsHeld' : 'giveaways.alertsShown')}</span>
           </div>
         </div>
       )}

@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import {
-  BATTLE_CONTRACT, BATTLE_DONE, BATTLE_ORIGIN, BATTLE_READY, BATTLE_VOLUME, battleDemoUrl, createBattleDriver, type BattleLanguage, type BattleStage, type BattleStreamer,
-} from '@runge-bot/contracts/battle';
+import { BATTLE_CONTRACT, BATTLE_ORIGIN, BATTLE_VOLUME, battleDemoUrl, type BattleLanguage, type BattleStreamer } from '@runge-bot/contracts/battle';
 
 const isPageInUse = () => !document.hidden && document.hasFocus();
 
@@ -30,7 +28,7 @@ const useSeen = (box: RefObject<HTMLElement | null>): boolean => {
   return inUse && inView;
 };
 
-const Frame = ({ box, image, children }: { box: RefObject<HTMLDivElement | null>; image?: string; children: ReactNode }) => (
+const Frame = ({ box, image, children }: { box?: RefObject<HTMLDivElement | null>; image?: string; children: ReactNode }) => (
   <div ref={box} className="relative aspect-video w-full overflow-hidden rounded-xl border border-line bg-black bg-cover bg-center" style={image ? { backgroundImage: `url("${image}")` } : undefined}>
     {children}
   </div>
@@ -66,26 +64,12 @@ export const BattlePreview = ({ url, thumbnail, title, language, sound, streamer
   return <Frame box={box} image={thumbnail}>{seen && <iframe ref={frame} title={title} src={address} {...pageProps} />}</Frame>;
 };
 
-/** The real one, as the overlay shows it but without sound; back in sight, it goes on from where the fight is. Give it a `key` per giveaway. */
-export const LiveBattle = ({ stage, thumbnail, title }: { stage: BattleStage; thumbnail: string | undefined; title: string }) => {
-  const frame = useRef<HTMLIFrameElement>(null);
-  const driver = useRef<ReturnType<typeof createBattleDriver>>(undefined);
-  const box = useRef<HTMLDivElement>(null);
-  const seen = useSeen(box);
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    driver.current ??= createBattleDriver((message) => frame.current?.contentWindow?.postMessage(message, BATTLE_ORIGIN));
-    driver.current.show(stage);
-  }, [stage]);
-  useEffect(() => {
-    const listen = (event: MessageEvent) => {
-      if (!event.source || event.source !== frame.current?.contentWindow) return;
-      const type = (event.data as { type?: unknown } | null)?.type;
-      if (type === BATTLE_READY) driver.current?.ready();
-      else if (type === BATTLE_DONE) setDone(true);
-    };
-    window.addEventListener('message', listen);
-    return () => window.removeEventListener('message', listen);
-  }, []);
-  return <Frame box={box} image={done || !seen ? thumbnail : undefined}>{seen && !done && <iframe ref={frame} title={title} src={atPanelPace(stage.url)} {...pageProps} />}</Frame>;
-};
+/**
+ * A giveaway that goes on is not drawn here: the overlay shows it, and drawing it twice costs as much again. Its battle's
+ * picture, darkened, under what to know.
+ */
+export const BattleOnStream = ({ thumbnail, text }: { thumbnail: string | undefined; text: string }) => (
+  <Frame image={thumbnail}>
+    <p className="absolute inset-0 m-0 flex items-center justify-center bg-black/80 px-4 text-center text-lg font-semibold text-balance text-white">{text}</p>
+  </Frame>
+);
