@@ -8,6 +8,8 @@
 export const BATTLE_CONTRACT = 1;
 /** Where the battles live: nothing is loaded from, or sent to, another place. */
 export const BATTLE_ORIGIN = 'https://rungebot.app';
+/** Chat vs chat: the panel words its defeat otherwise. The core has its own copy, which a test keeps equal. */
+export const VERSUS_BATTLE_ID = 'versus';
 /** The people a page is given at most; the finalist is always one of them. */
 export const MAX_BATTLE_PLAYERS = 500;
 /** The last people who joined, which is all a page shows during the sign-up. */

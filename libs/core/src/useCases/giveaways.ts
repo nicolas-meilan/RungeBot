@@ -3,7 +3,7 @@ import { normalizeAllowedRoles } from '../actions/userRoles';
 import { MUSIC_COMMAND, MUSIC_SHORTCUT_NAMES } from '../configuration/musicCommands';
 import { stripCommandPrefix } from '../configuration/commandPrefix';
 import {
-  GIVEAWAY_CRY_SECONDS, GiveawayError, MAX_GIVEAWAY_COMMAND_LENGTH, MAX_GIVEAWAY_CRY_LENGTH, MAX_GIVEAWAY_PEOPLE, MAX_GIVEAWAY_PRIZE_LENGTH, MAX_GIVEAWAY_SECONDS, MIN_GIVEAWAY_SECONDS,
+  GIVEAWAY_CRY_SECONDS, GiveawayError, MAX_GIVEAWAY_COMMAND_LENGTH, MAX_GIVEAWAY_CRY_LENGTH, MAX_GIVEAWAY_PEOPLE, MAX_GIVEAWAY_PRIZE_LENGTH, MAX_GIVEAWAY_SECONDS, MIN_GIVEAWAY_SECONDS, VERSUS_BATTLE_ID, VERSUS_REMATCH_SECONDS,
   type Giveaway, type GiveawayEntry, type GiveawayPerson, type GiveawayPhase, type GiveawaySettings, type PastGiveaway,
 } from '../domain/giveaway';
 import { isChatName } from '../domain/names';
@@ -30,6 +30,8 @@ const oneLine = (text: string): string => sanitizeChatMessageText(text).replace(
 export const giveawayPhaseEnd = ({ phase, phaseAt, fightSeconds, crySeconds, battle }: Giveaway): number | undefined => {
   if (phase === 'fight') return phaseAt + (fightSeconds + (crySeconds || !battle ? 0 : FINAL_BLOW_SECONDS)) * 1000;
   if (phase === 'cry') return phaseAt + (crySeconds + CRY_GRACE_SECONDS) * 1000;
+  // With nobody left for a rematch there is nothing to move: who asks has to check it.
+  if (phase === 'lost' && battle?.id === VERSUS_BATTLE_ID) return phaseAt + VERSUS_REMATCH_SECONDS * 1000;
   return undefined;
 };
 
@@ -62,7 +64,7 @@ export interface GiveawayService {
   finish: (channelId: number) => Promise<void>;
   /** Leaves one that has no winner yet, and gives it. One that was already drawn stays among the previous ones, so nobody can draw again unseen. */
   cancel: (channelId: number) => Promise<Giveaway>;
-  /** Moves on a phase whose time ended. False when there was nothing to move. */
+  /** Moves on a phase whose time ended: in chat vs chat, also a defeat, to its rematch. False when there was nothing to move. */
   advance: (channelId: number) => Promise<boolean>;
   /** After a restart: who had to write could not be heard meanwhile, so their time starts again. */
   restartCry: (channelId: number) => Promise<void>;
@@ -114,6 +116,18 @@ export const createGiveawayService = (
     return order;
   };
 
+  const fight = async (channelId: number): Promise<void> => {
+    const current = await requireCurrent(channelId, [...JOINING, 'lost']);
+    const { id, phase, finalist, battle, durationSeconds } = current;
+    requireChange(await giveaways.startFight(id, [phase], (everybody) => {
+      const people = everybody.filter((person) => phase !== 'lost' || person !== finalist?.id);
+      if (!people.length && phase === 'lost') throw new GiveawayError('Nobody is left for a rematch.');
+      if (!people.length) throw new GiveawayError('Nobody joined yet.');
+      const seconds = !battle ? CHAT_FIGHT_SECONDS : phase === 'lost' ? REMATCH_SECONDS : durationSeconds;
+      return { order: shuffle(people), seconds };
+    }, now()));
+  };
+
   return {
     getCurrent: (channelId) => giveaways.getCurrent(channelId),
     getLastSettings: (channelId) => giveaways.getLastSettings(channelId),
@@ -155,17 +169,7 @@ export const createGiveawayService = (
       const { id } = await requireCurrent(channelId, JOINING);
       requireChange(await giveaways.setPhase(id, JOINING, open ? 'open' : 'closed', now()));
     },
-    fight: async (channelId) => {
-      const current = await requireCurrent(channelId, [...JOINING, 'lost']);
-      const { id, phase, finalist, battle, durationSeconds } = current;
-      requireChange(await giveaways.startFight(id, [phase], (everybody) => {
-        const people = everybody.filter((person) => phase !== 'lost' || person !== finalist?.id);
-        if (!people.length && phase === 'lost') throw new GiveawayError('Nobody is left for a rematch.');
-        if (!people.length) throw new GiveawayError('Nobody joined yet.');
-        const seconds = !battle ? CHAT_FIGHT_SECONDS : phase === 'lost' ? REMATCH_SECONDS : durationSeconds;
-        return { order: shuffle(people), seconds };
-      }, now()));
-    },
+    fight,
     cry: async (channelId, raw) => {
       const current = await giveaways.getCurrent(channelId);
       if (current?.phase !== 'cry') return false;
@@ -190,6 +194,12 @@ export const createGiveawayService = (
       const current = await giveaways.getCurrent(channelId);
       const end = current && giveawayPhaseEnd(current);
       if (!current || end === undefined || now() < end) return false;
+      if (current.phase === 'lost') {
+        // The one who did not write still counts: a rematch needs somebody else.
+        if (await giveaways.countPeople(current.id) < 2) return false;
+        await fight(channelId);
+        return true;
+      }
       if (current.phase === 'cry') return giveaways.setPhase(current.id, ['cry'], 'lost', now());
       return giveaways.setPhase(current.id, ['fight'], current.crySeconds ? 'cry' : 'won', now());
     },
