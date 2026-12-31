@@ -30,7 +30,7 @@ const channelData = (): ExportedData => ({
     { sourceType: 'powerup', eventKey: 'Hydrate', action: 'Drink', description: '' },
     { sourceType: 'eventsub', eventKey: 'onraid', action: 'Raid!', description: '' },
   ],
-  timers: [{ name: 'ad', intervalMinutes: 10, action: '{command=(!root)}', description: '' }],
+  timers: [{ name: 'ad', intervalMinutes: 10, minChatLines: 0, action: '{command=(!root)}', description: '' }],
   lists: [
     { name: 'queue', isAvailable: true, items: [], onExpire: '{command=(!expiry)}' },
     { name: 'roster', isAvailable: true, items: [] },

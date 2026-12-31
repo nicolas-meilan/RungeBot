@@ -341,7 +341,7 @@ To try it before submitting it:
 3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
 
    ```powershell
-   $version = '0.8.12'   # the package's version
+   $version = '0.8.13'   # the package's version
    Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
    $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -897,6 +897,7 @@ Timers run an action every given number of minutes, **only while the stream is o
 
 - Names use lowercase letters, numbers, and `_` (spaces become `_`).
 - Intervals go from 1 to 1440 minutes.
+- In the panel a timer can ask for a minimum of chat messages (0 to 1000): with fewer in the last 5 minutes, it skips that turn. `!addtimer` keeps the one it had.
 - Actions are like event actions and run with the broadcaster's permissions; `{TIMER_NAME}` holds the timer name.
 - `!addtimer` with an existing name replaces it.
 
@@ -1438,6 +1439,7 @@ erDiagram
         int user_id PK, FK
         string name PK
         int interval_minutes "1 to 1440"
+        int min_chat_lines "default 0"
         string action
         string description "default empty"
     }

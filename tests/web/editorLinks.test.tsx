@@ -20,8 +20,8 @@ const mockContent = () => {
   const content = {
     commands: [command(1, 'one', 'First'), command(2, 'two', 'Second')],
     timers: [
-      { name: 'one', intervalMinutes: 10, action: 'First', description: '' },
-      { name: 'two', intervalMinutes: 20, action: 'Second', description: '' },
+      { name: 'one', intervalMinutes: 10, minChatLines: 0, action: 'First', description: '' },
+      { name: 'two', intervalMinutes: 20, minChatLines: 0, action: 'Second', description: '' },
     ] as Timer[],
     events: [
       { sourceType: 'eventsub', eventKey: 'onfollow', action: 'First', description: '' },

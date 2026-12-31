@@ -33,6 +33,7 @@ export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> =
   [/^The (?:event|timer|reaction) description cannot be longer than (?<max>\d+) characters\.$/, 'descriptionLength'],
   [/^The timer name must have between 1 and (?<max>\d+) letters, numbers, or underscores\.$/, 'timerName'],
   [/^The timer minutes must be a whole number between 1 and (?<max>\d+)\.$/, 'timerMinutes'],
+  [/^The timer chat messages must be a whole number between 0 and (?<max>\d+)\.$/, 'timerChatLines'],
   [/^A reaction needs between 1 and (?<max>\d+) phrases\.$/, 'phraseCount'],
   [/^Each phrase must have between 1 and (?<max>\d+) characters\.$/, 'phraseLength'],
   [/^The phrase "(?<name>.*)" is repeated\.$/, 'phraseRepeated'],

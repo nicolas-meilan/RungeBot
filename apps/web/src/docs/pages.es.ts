@@ -818,7 +818,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     blocks: [
       { type: 'paragraph', text: 'Un timer corre una acción cada cierta cantidad de minutos, **solo mientras el stream está en vivo**.' },
       { type: 'heading', id: 'create', text: 'Crear un timer' },
-      { type: 'list', ordered: true, items: ['En **Timers → Nuevo timer**, un **nombre** (minúsculas, números y `_`; no se puede cambiar después).', 'Los **minutos**: de 1 a 1440.', 'La **acción**: como la de un evento (una plantilla, un request o `{command=(!alias)}`). `{TIMER_NAME}` es el nombre del timer.'] },
+      { type: 'list', ordered: true, items: ['En **Timers → Nuevo timer**, un **nombre** (minúsculas, números y `_`; no se puede cambiar después).', 'Los **minutos**: de 1 a 1440.', 'Los **mensajes mínimos en el chat** (opcional): si en los últimos 5 minutos hubo menos, ese turno se saltea, así el bot no habla solo. Con 0 sale siempre.', 'La **acción**: como la de un evento (una plantilla, un request o `{command=(!alias)}`). `{TIMER_NAME}` es el nombre del timer.'] },
       {
         type: 'example',
         online: true,

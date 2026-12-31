@@ -32,7 +32,9 @@ const TimerRow = ({ channelId, canExport, timer }: { channelId: string; canExpor
   return (
     <tr>
       <td data-label={t('timers.columns.timer')} className="font-semibold [overflow-wrap:anywhere] text-fg">{timer.name}</td>
-      <td data-label={t('timers.columns.every')}><Badge tone="accent">{everyLabel(timer.intervalMinutes)}</Badge></td>
+      <td data-label={t('timers.columns.every')}><Badge tone="accent">{everyLabel(timer.intervalMinutes)}</Badge>
+        {timer.minChatLines > 0 && <span className="mt-1 block text-xs text-fg-muted">{t('timers.minChatLines', { count: timer.minChatLines })}</span>}
+      </td>
       <td data-label={t('common.action')} className="font-mono text-[13px] [overflow-wrap:anywhere] text-fg-soft">{timer.action}</td>
       <td data-label={t('common.description')} className="text-fg-soft">{timer.description || <span className="text-fg-muted">—</span>}</td>
       <td data-actions="">

@@ -46,6 +46,7 @@ describe('chat timers', () => {
     await expect(getBootedServices().timers.addTimer(OWNER_USER_ID, ' Follow Reminder ', ' 15 ', ' Seguime! ', ' d ')).resolves.toEqual({
       name: 'follow_reminder',
       intervalMinutes: 15,
+      minChatLines: 0,
       action: 'Seguime!',
       description: 'd',
     });
@@ -53,8 +54,8 @@ describe('chat timers', () => {
     await getBootedServices().timers.addTimer(OWNER_USER_ID, 'a_first', 1440, 'x');
 
     await expect(timers.getChatTimers(OWNER_USER_ID)).resolves.toEqual([
-      { name: 'a_first', intervalMinutes: 1440, action: 'x', description: '' },
-      { name: 'follow_reminder', intervalMinutes: 30, action: 'Nuevo texto', description: '' },
+      { name: 'a_first', intervalMinutes: 1440, minChatLines: 0, action: 'x', description: '' },
+      { name: 'follow_reminder', intervalMinutes: 30, minChatLines: 0, action: 'Nuevo texto', description: '' },
     ]);
     await expect(timers.getChatTimer(OWNER_USER_ID, 'follow_reminder')).resolves.toMatchObject({ intervalMinutes: 30 });
     await expect(timers.getChatTimers(999)).resolves.toEqual([]);

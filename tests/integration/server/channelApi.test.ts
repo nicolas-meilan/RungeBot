@@ -282,7 +282,7 @@ describe('channel API', () => {
 
   it('saves and removes timers and reschedules them in the bot', async () => {
     await expect(as('streamer', channel('/timers/Redes'), { method: 'PUT', body: { intervalMinutes: 15, action: 'Seguime' } }))
-      .resolves.toMatchObject({ status: 200, body: { name: 'redes', intervalMinutes: 15, action: 'Seguime', description: '' } });
+      .resolves.toMatchObject({ status: 200, body: { name: 'redes', intervalMinutes: 15, minChatLines: 0, action: 'Seguime', description: '' } });
     expect(supervisor.reloadTimers).toHaveBeenCalledWith(OWNER_USER_ID);
     await expect(as('streamer', channel('/timers'))).resolves.toMatchObject({ body: [{ name: 'redes' }] });
     await expect(as('streamer', channel('/timers/x'), { method: 'PUT', body: { intervalMinutes: 0, action: 'a' } }))
@@ -663,7 +663,7 @@ describe('channel API', () => {
 
       const timer = await download('timers/anuncio');
       expect(timer.files).toEqual(['data.json', `overlay-assets/${sha(thanksPng)}`]);
-      expect(timer.data.timers).toEqual([{ name: 'anuncio', intervalMinutes: 15, action: '{command=(!saludo)}', description: '' }]);
+      expect(timer.data.timers).toEqual([{ name: 'anuncio', intervalMinutes: 15, minChatLines: 0, action: '{command=(!saludo)}', description: '' }]);
       expect(timer.data.commands.map((each: { aliases: string[] }) => each.aliases[0])).toEqual(['!gracias', '!saludo']);
       expect(timer.data.lists.map((each: { name: string }) => each.name)).toEqual(['cola']);
       expect(alertNames(timer.data)).toEqual(['!gracias']);

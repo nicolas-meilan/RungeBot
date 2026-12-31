@@ -193,6 +193,7 @@ export interface ChatTimerTable {
   user_id: number;
   name: string;
   interval_minutes: number;
+  min_chat_lines: Generated<number>;
   action: string;
   description: Generated<string>;
 }

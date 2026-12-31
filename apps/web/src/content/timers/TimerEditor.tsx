@@ -46,16 +46,17 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
   const { form, dirty, set, markSaved } = useItemForm({
     name: timer?.name ?? '',
     minutes: String(timer?.intervalMinutes ?? 15),
+    chatLines: String(timer?.minChatLines ?? 0),
     action: timer?.action ?? firstAction,
     description: timer?.description ?? '',
   });
-  const { name, minutes, action, description } = form;
+  const { name, minutes, chatLines, action, description } = form;
   const { field: actionField, target: actionTarget } = useTemplateField();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate(
-      { path: channelPath(channelId, 'timers', name.trim()), method: 'PUT', body: { intervalMinutes: Number(minutes), action, description } },
+      { path: channelPath(channelId, 'timers', name.trim()), method: 'PUT', body: { intervalMinutes: Number(minutes), minChatLines: Number(chatLines), action, description } },
       {
         onSuccess: (saved) => {
           markSaved(form);
@@ -99,7 +100,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('timerEditor.formLabel')}>
         {!isAdding && guide}
         <Card>
-          <FormRow>
+          <FormRow className={timer ? undefined : 'lg:grid-cols-3'}>
             {!timer && (
               <Field label={t('common.name')} htmlFor={`${id}-name`} hint={t('timerEditor.nameHint')}>
                 <Input id={`${id}-name`} data-first-create={firstCreate.active ? 'timers-name' : undefined} value={name} onChange={(event) => set('name', event.target.value)} required />
@@ -113,6 +114,18 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
                 step={1}
                 value={minutes}
                 onChange={(event) => set('minutes', event.target.value)}
+                required
+              />
+            </Field>
+            <Field label={t('timerEditor.chatLines')} htmlFor={`${id}-chat-lines`} hint={t('timerEditor.chatLinesHint')}>
+              <Input
+                id={`${id}-chat-lines`}
+                type="number"
+                min={0}
+                max={1000}
+                step={1}
+                value={chatLines}
+                onChange={(event) => set('chatLines', event.target.value)}
                 required
               />
             </Field>

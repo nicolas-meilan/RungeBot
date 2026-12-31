@@ -42,6 +42,8 @@ export class ChannelRuntime {
     const botIsBroadcaster = channel.bot.twitchId === channel.broadcaster.twitchId;
     const isBotMessage = self || (!botIsBroadcaster && user.username.toLowerCase() === channel.bot.twitchUsername);
 
+    if (!isBotMessage) this.timers.noteChatMessage();
+
     if (!isBotMessage && await handleGiveawayMessage({ chat, channel, user, text: formattedMessage })) return;
 
     const isCommand = formattedMessage.startsWith(COMMAND_PREFIX);

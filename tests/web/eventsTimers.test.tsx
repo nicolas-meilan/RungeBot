@@ -209,7 +209,7 @@ describe('events', () => {
   });
 });
 
-const REDES: Timer = { name: 'redes', intervalMinutes: 15, action: 'Seguime', description: 'Redes' };
+const REDES: Timer = { name: 'redes', intervalMinutes: 15, minChatLines: 0, action: 'Seguime', description: 'Redes' };
 
 const mockTimers = (initial: Timer[]) => {
   let timers = [...initial];
@@ -258,7 +258,7 @@ describe('timers', () => {
     await userEvent.type(minutes, '60');
     await userEvent.click(screen.getByRole('button', { name: 'Create timer' }));
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/timers'));
-    expect(api.received.at(-1)).toEqual({ method: 'PUT', path: '/timers/agua', body: { intervalMinutes: 60, action: 'Tomen agua', description: '' } });
+    expect(api.received.at(-1)).toEqual({ method: 'PUT', path: '/timers/agua', body: { intervalMinutes: 60, minChatLines: 0, action: 'Tomen agua', description: '' } });
     expect((await screen.findByLabelText('Search') as HTMLInputElement).value).toBe('agua');
     await waitFor(() => expect(timerNames()).toEqual(['agua']));
 
@@ -291,7 +291,7 @@ describe('timers', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Every 30 minutes')).toBeTruthy();
     expect(await findToast('Timer redes saved')).toBeTruthy();
-    expect(api.received).toEqual([{ method: 'PUT', path: '/timers/redes', body: { intervalMinutes: 30, action: 'Seguime', description: 'Redes' } }]);
+    expect(api.received).toEqual([{ method: 'PUT', path: '/timers/redes', body: { intervalMinutes: 30, minChatLines: 0, action: 'Seguime', description: 'Redes' } }]);
   });
 
   it('deletes a timer after confirming and reloads on changes from elsewhere', async () => {
