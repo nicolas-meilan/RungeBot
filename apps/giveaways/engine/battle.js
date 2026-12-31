@@ -320,6 +320,7 @@ const SHOT = {
   bolt: ['#ffffff', '#fff6b0', '#7fe0ff', '#4a7dff'],
   ice: ['#ffffff', '#cfeaff', '#7fbcf5', '#3f6fc0'],
   light: ['#ffffff', '#fff2a8', '#ffc93c', '#d9821a'],
+  ember: ['#fff2ae', '#ffa02e', '#e8481f', '#3a2a30'],
 };
 const say = (text) => {
   S.feed.unshift({ text, at: S.clock });

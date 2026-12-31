@@ -74,6 +74,14 @@
       "thumbnail": "https://rungebot.app/giveaways/titan/thumbnail.webp"
     },
     {
+      "id": "coal",
+      "contract": 1,
+      "name": { "es": "Reyes Magos", "en": "Three Kings" },
+      "fighters": { "es": "Pajes", "en": "Pages" },
+      "url": "https://rungebot.app/giveaways/coal/",
+      "thumbnail": "https://rungebot.app/giveaways/coal/thumbnail.webp"
+    },
+    {
       "id": "santa",
       "contract": 1,
       "name": { "es": "Navidad", "en": "Christmas" },

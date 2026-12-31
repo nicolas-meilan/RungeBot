@@ -32,6 +32,59 @@ const held = {
 };
 /** `body` goes under the face and `over` on top of it. */
 export const KINDS = {
+  /* The pages of the Three Kings: turban with its feather, tunic in their color, a staff or a lantern. */
+  page: {
+    weapons: ['staff', 'lantern'],
+    ranged: ['lantern'],
+    shot: 'orb',
+    body(o, step, hit) {
+      const c = o.color,
+        dark = shade(c, -0.4),
+        y = hit ? 20 : 22;
+      legs(step, '#4a3322', '#6b4a30', '#7a2f2f');
+      poly(
+        [
+          [8, 19],
+          [17, 19],
+          [20, 28],
+          [5, 28],
+        ],
+        c,
+      );
+      poly(
+        [
+          [8, 19],
+          [11, 19],
+          [9, 28],
+          [5, 28],
+        ],
+        dark,
+      );
+      rect(7, 24, 11, 2, '#ffd75e');
+      if (o.weapon === 'staff') {
+        if (hit) {
+          rect(18, y + 1, 11, 1, '#a9713f');
+          ell(28, y + 1, 2, 2, '#ffd75e');
+        } else {
+          rect(21, 8, 1, 20, '#a9713f');
+          ell(22, 7, 3, 3, '#ffd75e');
+        }
+      } else {
+        const x = hit ? 22 : 19;
+        rect(x + 2, y - 4, 1, 4, '#c79a3a');
+        rect(x, y, 5, 6, '#c79a3a');
+        rect(x + 1, y + 1, 3, 4, '#fff2a8');
+      }
+      rect(16, y, 4, 3, '#f2b98a');
+    },
+    over(o) {
+      ell(12, 5, 8, 4, '#f4ead2');
+      ell(12, 3, 5, 3, '#f4ead2');
+      rect(4, 6, 16, 2, o.color);
+      rect(13, 0, 2, 4, shade(o.color, 0.3));
+      rect(11, 2, 3, 3, '#e0453c');
+    },
+  },
   soldier: {
     weapons: ['sword', 'bow', 'spear', 'hammer'],
     ranged: ['bow'],
@@ -703,6 +756,12 @@ export const KINDS = {
 };
 /** What is left where each one falls. */
 export const GRAVES = {
+  page(x, y, k, gold) {
+    /* Their turban, on the chest they carried. */
+    rect(x - 5, y - 4 * k, 10, 4 * k, gold ? '#ffd75e' : '#8a5a34');
+    ell(x, y - 7 * k, 5, 4 * k, gold ? '#fff2b0' : '#f4ead2');
+    rect(x - 1, y - 11 * k, 2, 3, '#e0453c');
+  },
   soldier(x, y, k, gold) {
     const a = gold ? '#ffd75e' : '#8d90a5',
       b = gold ? '#fff2b0' : '#b9bccd';
