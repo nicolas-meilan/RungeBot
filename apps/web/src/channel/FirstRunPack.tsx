@@ -104,7 +104,7 @@ const ObsStep = ({ channel, alerts, onDone }: { channel: PanelChannel; alerts: n
           </Button>
         </div>
       </div>
-      <ol className="m-0 flex flex-col gap-1.5 pl-5 text-sm text-fg-soft">
+      <ol className="m-0 flex list-decimal flex-col gap-1.5 pl-5 text-sm text-fg-soft">
         <li>{t('firstRunPack.obs.step1')}</li>
         <li>{t('firstRunPack.obs.step2', { width: canvas.data?.width ?? 1920, height: canvas.data?.height ?? 1080 })}</li>
         <li>{t('firstRunPack.obs.step3')}</li>
