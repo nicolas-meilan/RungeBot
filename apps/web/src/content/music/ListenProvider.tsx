@@ -21,6 +21,8 @@ const SETTLE_MS = 1_000;
 interface Point { x: number; y: number }
 interface Place extends Point { width: number }
 const PLACE_KEY = 'runge-bot-music-player';
+/** How late the player can be when something other than a scroll or its own size moves its place. */
+const FOLLOW_MS = 200;
 
 /** Where the small player fits whole in the window. */
 const inside = ({ x, y, width: wanted }: Place): Place => {
@@ -71,22 +73,30 @@ const Player = ({ channelId, url, slot, onStop, onLost }: { channelId: string; u
     return () => window.removeEventListener('resize', fit);
   }, [slot]);
 
-  // Follows its place in Music while the page scrolls and changes.
+  // Follows its place in Music: at once when the page scrolls or the place changes size, and shortly after anything else
+  // moves it. Looking on every frame cost as much as the video.
   useEffect(() => {
     const node = frame.current;
     if (!slot || !node) return undefined;
-    let request = 0;
     const follow = () => {
       const { left, top, width, height } = slot.getBoundingClientRect();
       const view = slot.closest('[data-testid="page-scroll"]')?.getBoundingClientRect();
       const above = view ? Math.max(0, view.top - top) : 0;
       const below = view ? Math.max(0, top + height - view.bottom) : 0;
       Object.assign(node.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, clipPath: `inset(${above}px 0 ${below}px 0 round 12px)` });
-      request = requestAnimationFrame(follow);
     };
     follow();
+    const resized = new ResizeObserver(follow);
+    resized.observe(slot);
+    // Captured: a scroll of the page's own box does not reach the window otherwise.
+    window.addEventListener('scroll', follow, { capture: true, passive: true });
+    window.addEventListener('resize', follow);
+    const clock = window.setInterval(follow, FOLLOW_MS);
     return () => {
-      cancelAnimationFrame(request);
+      resized.disconnect();
+      window.removeEventListener('scroll', follow, { capture: true });
+      window.removeEventListener('resize', follow);
+      window.clearInterval(clock);
       node.style.clipPath = '';
     };
   }, [slot]);

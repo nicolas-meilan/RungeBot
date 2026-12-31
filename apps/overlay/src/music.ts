@@ -39,6 +39,8 @@ declare global {
 const API_URL = 'https://www.youtube.com/iframe_api';
 const API_RETRY_MS = 30_000;
 const PROGRESS_MS = 5_000;
+/** Paused this long, YouTube's player closes: it holds some 250 MB for a video nobody is watching. */
+const SLEEP_MS = 5 * 60_000;
 /** YouTube does not allow a smaller player. In pixels of the page: OBS may show a big canvas in a small source. */
 const MIN_SIZE = 200;
 const ENDED = 0;
@@ -82,7 +84,12 @@ export const createMusicPlayer = (parent: HTMLElement, getCanvas: () => Canvas |
   let layer: HTMLElement | undefined;
   let player: YouTubePlayer | undefined;
   /** The song the player has, and whether it was already told that it started. */
-  let loaded: { id: number; paused: boolean; started: boolean } | undefined;
+  let loaded: { id: number; paused: boolean; started: boolean; startSeconds: number } | undefined;
+  /** Counts the pause; `asleep` once the player closed for it, until the music goes on. */
+  let sleeper: number | undefined;
+  let asleep = false;
+  /** Where the song was when the player closed: the server only knows where it was up to PROGRESS_MS before. */
+  let resume: { id: number; seconds: number } | undefined;
   let opening = false;
   let progress: number | undefined;
   let retry: number | undefined;
@@ -109,7 +116,7 @@ export const createMusicPlayer = (parent: HTMLElement, getCanvas: () => Canvas |
     layer.style.visibility = state.visible && !state.paused ? 'visible' : 'hidden';
   };
 
-  const stop = (): void => {
+  const close = (): void => {
     window.clearInterval(progress);
     window.clearTimeout(retry);
     player?.destroy();
@@ -117,6 +124,20 @@ export const createMusicPlayer = (parent: HTMLElement, getCanvas: () => Canvas |
     player = undefined;
     layer = undefined;
     loaded = undefined;
+  };
+
+  const sleep = (): void => {
+    sleeper = undefined;
+    if (loaded) resume = { id: loaded.id, seconds: loaded.started ? player?.getCurrentTime() || 0 : loaded.startSeconds };
+    if (loaded?.started) send({ type: 'MUSIC_PROGRESS', id: loaded.id, seconds: resume!.seconds });
+    close();
+    asleep = true;
+  };
+
+  const wake = (): void => {
+    window.clearTimeout(sleeper);
+    sleeper = undefined;
+    asleep = false;
   };
 
   const onStateChange = ({ data }: { data: number }): void => {
@@ -135,8 +156,10 @@ export const createMusicPlayer = (parent: HTMLElement, getCanvas: () => Canvas |
     const { song, paused, volume } = state;
     player.setVolume(volume);
     if (loaded?.id !== song.id) {
-      loaded = { id: song.id, paused, started: false };
-      const video = { videoId: song.trackId, startSeconds: song.startSeconds };
+      const startSeconds = resume?.id === song.id ? resume.seconds : song.startSeconds;
+      resume = undefined;
+      loaded = { id: song.id, paused, started: false, startSeconds };
+      const video = { videoId: song.trackId, startSeconds };
       if (paused) player.cueVideoById(video);
       else player.loadVideoById(video);
     } else if (loaded.paused !== paused) {
@@ -182,7 +205,7 @@ export const createMusicPlayer = (parent: HTMLElement, getCanvas: () => Canvas |
         },
       });
     } catch {
-      stop();
+      close();
       retry = window.setTimeout(() => apply(state), API_RETRY_MS);
     } finally {
       opening = false;
@@ -193,9 +216,14 @@ export const createMusicPlayer = (parent: HTMLElement, getCanvas: () => Canvas |
     state = next;
     // This page only knows how to play YouTube.
     if (state?.song?.provider !== 'youtube') {
-      stop();
+      wake();
+      resume = undefined;
+      close();
       return;
     }
+    if (!state.paused) wake();
+    else if (!asleep) sleeper ??= window.setTimeout(sleep, SLEEP_MS);
+    if (asleep) return;
     place();
     if (player) update();
     else if (!layer && !opening) void open();
