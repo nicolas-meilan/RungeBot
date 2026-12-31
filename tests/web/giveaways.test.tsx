@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -179,7 +179,9 @@ describe('the giveaway that goes on', () => {
     const writes = mockGiveaways(state({ current: giveaway() }));
     await openPage();
     expect(await screen.findByText('2 people joined')).toBeTruthy();
-    expect(screen.getByTitle('The battle, live').getAttribute('src')).toBe('https://rungebot.app/giveaways/dragon/?fps=30');
+    // The overlay draws the battle: here only its picture, never a second battle.
+    expect(screen.getByText('The giveaway is showing on your stream')).toBeTruthy();
+    expect(document.querySelector('iframe')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Remove Ana' }));
     await userEvent.click(screen.getByRole('button', { name: 'Close the sign-up' }));
     await userEvent.click(screen.getByRole('button', { name: 'Fight!' }));
@@ -190,6 +192,16 @@ describe('the giveaway that goes on', () => {
     ]));
     // The page shows it: nothing says that it went well.
     expect(document.querySelector('[data-tone]')).toBeNull();
+  });
+
+  it('says where the fight is seen, or that nobody sees it without an overlay', async () => {
+    mockGiveaways(state({ current: giveaway({ phase: 'fight' }) }));
+    await openPage();
+    expect(await screen.findByText('The fight is showing on your stream')).toBeTruthy();
+    cleanup();
+    mockGiveaways(state({ current: giveaway({ phase: 'fight' }), overlayConnected: false }));
+    await openPage();
+    expect(await screen.findByText('Your overlay is not open, so nobody sees it')).toBeTruthy();
   });
 
   it('cannot fight without people, and asks before it cancels', async () => {

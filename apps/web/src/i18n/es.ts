@@ -715,7 +715,7 @@ export const es: Translation = {
     cancelShort: 'Cancelar',
     cancelQuestion: '¿Cancelar este sorteo? Se pierden todos los que se anotaron.',
     cancelDrawnQuestion: '¿Cancelar este sorteo? La pelea ya empezó: queda sin ganador y el bot lo avisa en el chat.',
-    stage: 'La pelea en vivo',
+    onStream: { fight: 'La pelea se está viendo en tu stream', giveaway: 'El sorteo se está viendo en tu stream', closed: 'Tu overlay no está abierto, así que no se ve' },
     chatOnly: 'Este sorteo va solo por el chat.',
     alertsHeld: 'Las alertas esperan a que termine la pelea',
     alertsShown: 'Las alertas se muestran como siempre',
