@@ -239,7 +239,8 @@ export class GiveawayStage implements OverlayListener {
     const current = await this.giveaways.getCurrent(channelId);
     clearTimeout(channel.clock);
     const end = current && giveawayPhaseEnd(current);
-    if (end !== undefined) channel.clock = setTimeout(() => this.sync(channelId), Math.max(0, end - Date.now()) + 5);
+    // A defeat whose time ended and is still here has nobody left for a rematch.
+    if (end !== undefined && (current?.phase !== 'lost' || end > Date.now())) channel.clock = setTimeout(() => this.sync(channelId), Math.max(0, end - Date.now()) + 5);
 
     this.announce(channelId, channel, current);
     if (channel.overlays.size) {

@@ -2,7 +2,7 @@ import { ACTION_NOT_ALLOWED, UserRole, userHasAccess } from '../../actions/userR
 import { COMMAND_PREFIX } from '../../configuration/commandPrefix';
 import type { ChannelContext } from '../../domain/channel';
 import type { ChatPort, ChatUser } from '../../domain/chat';
-import type { Giveaway, GiveawayLanguage } from '../../domain/giveaway';
+import { VERSUS_BATTLE_ID, type Giveaway, type GiveawayLanguage } from '../../domain/giveaway';
 import { parseCommandMessage } from '../../commandDispatcher';
 
 const ROLE_NAMES: Record<GiveawayLanguage, Partial<Record<UserRole, string>>> = {
@@ -20,6 +20,7 @@ export const describeGiveawayPhase = (giveaway: Giveaway): string | undefined =>
   const spanish = language === 'es';
   const join = `${COMMAND_PREFIX}${command}`;
   const name = `@${finalist?.name ?? ''}`;
+  const versus = battle?.id === VERSUS_BATTLE_ID;
   switch (phase) {
   case 'open': {
     const roles = allowedRoles.length
@@ -40,12 +41,18 @@ export const describeGiveawayPhase = (giveaway: Giveaway): string | undefined =>
     if (!battle) return spanish ? `⚔️ ¡Empieza el sorteo de ${prize}!` : `⚔️ The giveaway of ${prize} begins!`;
     return spanish ? '⚔️ ¡Empieza la pelea! El último en pie gana.' : '⚔️ The fight begins! The last one standing wins.';
   case 'cry':
+    if (versus) {
+      return spanish
+        ? `🚑 ${name}, ¡recibiste mucho daño! Escribe lo que quieras en el chat en ${crySeconds} segundos para que te salven.`
+        : `🚑 ${name}, you are badly hurt! Write anything in the chat within ${crySeconds} seconds to be saved.`;
+    }
     return spanish
       ? `📣 ${name}, ¡eres el último en pie! Escribe lo que quieras en el chat en ${crySeconds} segundos para ganar.`
       : `📣 ${name}, you are the last one standing! Write anything in the chat within ${crySeconds} seconds to win.`;
   case 'won':
     return spanish ? `🏆 ¡${name} gana ${prize}!` : `🏆 ${name} wins ${prize}!`;
   case 'lost':
+    if (versus) return spanish ? `💀 ${name} no escribió a tiempo y no sobrevivió.` : `💀 ${name} did not write in time and did not make it.`;
     return spanish ? `💀 ${name} no escribió a tiempo. Gana la calamidad.` : `💀 ${name} did not write in time. The boss wins.`;
   }
 };

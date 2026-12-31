@@ -11,7 +11,7 @@ describe('the published catalog of battles', () => {
   const battles = readBattleCatalog(catalog);
 
   it('has every battle of the app, and the app reads them all', () => {
-    const folders = readdirSync(app).filter((name) => existsSync(path.join(app, name, 'boss.js')));
+    const folders = readdirSync(app).filter((name) => existsSync(path.join(app, name, 'index.html')));
     expect(battles.map(({ id }) => id).sort()).toEqual(folders.sort());
     expect((catalog as { version: number; battles: unknown[] }).version).toBe(BATTLE_CATALOG_VERSION);
     expect((catalog as { battles: { contract: number }[] }).battles.every(({ contract }) => contract === BATTLE_CONTRACT)).toBe(true);

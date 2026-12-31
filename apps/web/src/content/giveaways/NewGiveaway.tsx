@@ -1,6 +1,7 @@
 import { Gift, Play, Volume2, VolumeX } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { VERSUS_BATTLE_ID } from '@runge-bot/contracts/battle';
 import type { BattleList, GiveawayInput, GiveawayState } from '@runge-bot/contracts/giveaway';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
@@ -114,7 +115,7 @@ export const NewGiveaway = ({ state: { last, overlayConnected, streamer }, battl
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
               <p className="m-0 text-sm font-medium text-fg">{t('giveaways.cry')}</p>
-              <p id="giveaway-cry-hint" className="mt-0.5 mb-0 text-xs text-fg-muted">{t('giveaways.cryHint')}</p>
+              <p id="giveaway-cry-hint" className="mt-0.5 mb-0 text-xs text-fg-muted">{t(battle?.id === VERSUS_BATTLE_ID ? 'giveaways.versus.cryHint' : 'giveaways.cryHint')}</p>
             </div>
             <Toggle aria-label={t('giveaways.cry')} aria-describedby="giveaway-cry-hint" checked={cry} onCheckedChange={setCry} />
           </div>

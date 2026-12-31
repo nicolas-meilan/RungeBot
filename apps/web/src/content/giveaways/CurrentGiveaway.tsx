@@ -1,6 +1,7 @@
 import { Check, Gift, MonitorPlay, RotateCcw, Swords, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { VERSUS_BATTLE_ID } from '@runge-bot/contracts/battle';
 import type { Battle, Giveaway, GiveawayPerson } from '@runge-bot/contracts/giveaway';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -95,7 +96,7 @@ const useSecondsLeft = (seconds: number, readAt: number): number => {
   return Math.max(0, seconds - Math.max(0, now - readAt) / 1000);
 };
 
-const Cry = ({ giveaway: { count, finalist, secondsLeft, crySeconds }, readAt, actions }: { giveaway: Giveaway; readAt: number; actions: Actions }) => {
+const Cry = ({ giveaway: { count, finalist, secondsLeft, crySeconds, battleId }, readAt, actions }: { giveaway: Giveaway; readAt: number; actions: Actions }) => {
   const { t } = useTranslation();
   const left = useSecondsLeft(secondsLeft ?? 0, readAt);
   const shown = Math.ceil(left);
@@ -112,21 +113,22 @@ const Cry = ({ giveaway: { count, finalist, secondsLeft, crySeconds }, readAt, a
       <p className="m-0 text-sm text-fg-muted">{t('giveaways.anyMessage')}</p>
       <div className="mt-auto flex flex-col gap-2">
         <Button disabled={actions.pending} onClick={() => void actions.act({ action: 'win' })}><Check aria-hidden />{t('giveaways.present')}</Button>
-        <Button variant="ghost" disabled={actions.pending} onClick={() => void actions.act({ action: 'lose' })}>{t('giveaways.absent')}</Button>
+        <Button variant="ghost" disabled={actions.pending} onClick={() => void actions.act({ action: 'lose' })}>{t(battleId === VERSUS_BATTLE_ID ? 'giveaways.versus.absent' : 'giveaways.absent')}</Button>
       </div>
     </>
   );
 };
 
-const Lost = ({ giveaway: { count, finalist }, actions }: { giveaway: Giveaway; actions: Actions }) => {
+const Lost = ({ giveaway: { count, finalist, battleId }, actions }: { giveaway: Giveaway; actions: Actions }) => {
   const { t } = useTranslation();
   const name = finalist?.name ?? '';
   const left = count - 1;
+  const versus = battleId === VERSUS_BATTLE_ID;
   return (
     <>
       <div>
-        <p role="status" className="m-0 text-2xl font-bold text-fg">{t('giveaways.lost')}</p>
-        <p className="mt-1.5 mb-0 text-sm text-fg-muted">{t('giveaways.lostText', { name })}</p>
+        <p role="status" className="m-0 text-2xl font-bold text-fg">{t(versus ? 'giveaways.versus.lost' : 'giveaways.lost')}</p>
+        <p className="mt-1.5 mb-0 text-sm text-fg-muted">{t('giveaways.lostText', { name })}{versus && left > 0 && ` ${t('giveaways.versus.fury')}`}</p>
       </div>
       {left > 0 && (
         <>
