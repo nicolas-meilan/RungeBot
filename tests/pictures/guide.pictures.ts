@@ -15,6 +15,7 @@ import { launchBrowser, serveBattles } from '../helpers/browser';
 import { videoId } from '../helpers/music';
 import { useMockNetwork } from '../helpers/network';
 import { createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer, stubServerEnv } from '../helpers/server';
+import { BASE_ALERT_EVENTS } from '../../apps/web/src/content/overlay/baseAlerts';
 
 /*
  * `yarn docs:pictures` takes the pictures of the guide again, in both languages, over the real server and pages with a made-up
@@ -165,7 +166,7 @@ it.each(['es', 'en'] as const)('takes the panel (%s)', async (language) => {
     await page.goto(`${channel}/overlay`);
     await page.getByRole('button', { name: text.firstCreateGuides.skip }).click();
     await page.getByRole('button', { name: text.overlay.baseAlerts.title }).first().click();
-    await page.getByRole('dialog').getByRole('button', { name: text.overlay.baseAlerts.add_other.replace('{{count}}', '5') }).click();
+    await page.getByRole('dialog').getByRole('button', { name: text.overlay.baseAlerts.add_other.replace('{{count}}', String(BASE_ALERT_EVENTS.length)) }).click();
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     await page.getByText(text.events.labels.onfollow.label, { exact: true }).first().click();
     await page.getByRole('tab', { name: text.overlay.previewTitle, exact: true }).click();

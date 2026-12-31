@@ -8,7 +8,7 @@ import { eventPresetAction } from '../content/events/eventPresets';
  */
 
 /** The events the preview goes through, in order: those of the base alerts (a test keeps them equal). */
-export const PREVIEW_EVENTS = ['onfollow', 'onsub', 'ongift', 'onbits', 'onraid'] as const;
+export const PREVIEW_EVENTS = ['onfollow', 'onsub', 'onresub', 'ongift', 'onbits', 'onraid'] as const;
 export type PreviewEvent = typeof PREVIEW_EVENTS[number];
 
 /** Sample data for every event of the preview: its non-anonymous, non-gift case. */
@@ -18,6 +18,7 @@ export const PREVIEW_SAMPLE: Record<string, string> = {
   is_gift: 'false',
   is_anonymous: 'false',
   total: '5',
+  cumulative_months: '8',
   bits: '100',
   from_broadcaster_user_name: 'elcapo_tv',
   from_broadcaster_user_login: 'elcapo_tv',

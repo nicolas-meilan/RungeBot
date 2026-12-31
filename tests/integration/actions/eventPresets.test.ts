@@ -16,6 +16,7 @@ let channel: ChannelContext;
 const SUBSCRIPTION_TYPES: Record<EventPresetKey, string> = {
   onfollow: 'channel.follow',
   onsub: 'channel.subscribe',
+  onresub: 'channel.subscription.message',
   ongift: 'channel.subscription.gift',
   onbits: 'channel.cheer',
   onraid: 'channel.raid',
@@ -32,6 +33,11 @@ const CASES: Record<EventPresetKey, Array<{ event: Record<string, unknown>; es: 
     // A gifted one: the gift already says thanks.
     { event: { user_name: 'Bea', tier: '1000', is_gift: true }, es: null, en: null },
   ],
+  onresub: [{
+    event: { user_name: 'Ana', tier: '1000', cumulative_months: 8, message: { text: 'Hola', emotes: null } },
+    es: '¡Gracias por renovar tu sub, Ana! 🎉 Ya van 8 meses 💜',
+    en: 'Thanks for resubscribing, Ana! 🎉 8 months and counting 💜',
+  }],
   ongift: [
     { event: { user_name: 'Ana', total: 5, is_anonymous: false }, es: '¡Gracias, Ana, por regalar 5 suscripciones! 🎁', en: 'Thanks, Ana, for gifting 5 subs! 🎁' },
     { event: { user_name: '', total: 3, is_anonymous: true }, es: '¡Gracias a quien regaló 3 suscripciones en anónimo! 🎁', en: 'Thanks to the anonymous gifter of 3 subs! 🎁' },

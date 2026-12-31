@@ -13,6 +13,7 @@ import { messageLanguage, plain } from './presetMatches';
 const EVENT_WORDS: Record<EventPresetKey, RegExp> = {
   onfollow: /\b(?:follow\w*|seguidor\w*|sigue\w*|siga\w*|seguir\w*)\b/,
   onsub: /\b(?:subs?|suscri\w*|subscri\w*)\b/,
+  onresub: /\b(?:re-?sub\w*|resuscri\w*|renov\w*|renew\w*)\b/,
   ongift: /\b(?:regal\w*|gift\w*)\b/,
   onbits: /\b(?:bits?|cheers?)\b/,
   onraid: /\braid\w*\b/,

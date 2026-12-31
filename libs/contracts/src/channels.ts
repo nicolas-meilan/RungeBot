@@ -124,7 +124,7 @@ export const eventSourceTypeSchema = z.enum(['eventsub', 'powerup']);
  * rewards (source powerup) use the reward's name as key.
  */
 export const EVENTSUB_EVENT_KEYS = [
-  'onfollow', 'onsub', 'ongift', 'onbits', 'onraid', 'onpowerup', 'onpowerupclaim', 'onchannelupdate', 'onstreamonline', 'onstreamoffline',
+  'onfollow', 'onsub', 'onresub', 'ongift', 'onbits', 'onraid', 'onpowerup', 'onpowerupclaim', 'onchannelupdate', 'onstreamonline', 'onstreamoffline',
 ] as const;
 
 export const eventSchema = z.object({

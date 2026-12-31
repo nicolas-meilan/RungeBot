@@ -10,7 +10,7 @@ import { Button } from '../../ui/Button';
 import { channelPath } from '../resources';
 
 /** One thing to put in the text: the button says it in words, the text gets the real variable. */
-type PieceKey = 'user' | 'mentioned' | 'random' | 'counter' | 'rest' | 'raidChannel' | 'raidViewers' | 'raidLink' | 'bits' | 'gifts'
+type PieceKey = 'user' | 'mentioned' | 'random' | 'counter' | 'rest' | 'raidChannel' | 'raidViewers' | 'raidLink' | 'bits' | 'gifts' | 'months'
   | 'message' | 'tier' | 'title' | 'category' | 'reward' | 'rewardText';
 type Piece = { key: PieceKey; insert: string };
 
@@ -25,6 +25,7 @@ const COMMAND_PIECES: Piece[] = [USER, fixed('mentioned', '{MENTIONED_USER}'), R
 const EVENT_PIECES: Record<string, Piece[]> = {
   onfollow: [USER, RANDOM],
   onsub: [USER, fixed('tier', '{DATA.tier}'), RANDOM],
+  onresub: [USER, fixed('months', '{DATA.cumulative_months}'), fixed('message', '{DATA.message.text}'), fixed('tier', '{DATA.tier}'), RANDOM],
   ongift: [USER, fixed('gifts', '{DATA.total}'), fixed('tier', '{DATA.tier}'), RANDOM],
   onbits: [USER, fixed('bits', '{DATA.bits}'), fixed('message', '{DATA.message}'), RANDOM],
   onraid: [

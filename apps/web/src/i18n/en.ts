@@ -425,6 +425,7 @@ export const en = {
     alerts: {
       onfollow: { title: 'Follow alert', description: 'Shows the new follower on screen, with a sound.' },
       onsub: { title: 'Sub alert', description: 'Shows each new subscriber on screen.' },
+      onresub: { title: 'Resub alert', description: 'Shows who resubscribed and for how many months.' },
       ongift: { title: 'Gifted subs alert', description: 'Shows who gifted subs and how many.' },
       onbits: { title: 'Bits alert', description: 'Shows the bits and who cheered them.' },
       onraid: { title: 'Raid alert', description: 'Shows the raiding channel and plays one of its clips.' },
@@ -434,6 +435,7 @@ export const en = {
   eventPresets: {
     onfollow: { title: 'Thanks for the follow', description: 'The bot thanks new followers in the chat.' },
     onsub: { title: 'Thanks for the sub', description: 'The bot thanks each new subscriber in the chat.' },
+    onresub: { title: 'Thanks for the resub', description: 'The bot thanks whoever resubscribes.' },
     ongift: { title: 'Thanks for gifted subs', description: 'The bot thanks whoever gifts subs, anonymous too.' },
     onbits: { title: 'Thanks for the bits', description: 'The bot thanks every cheer, with its bits.' },
     onraid: { title: 'Thanks for the raid', description: 'The bot welcomes the raid and links the raiding channel.' },
@@ -450,6 +452,7 @@ export const en = {
     preview: {
       onfollow: '{{user}} followed you',
       onsub: '{{user}} subscribed',
+      onresub: '{{user}} resubscribed ({{months}} months)',
       ongift: '{{user}} gifted {{total}} subs',
       onbits: '{{user}} cheered {{bits}} bits',
       onraid: '{{raider}} raided with {{viewers}} viewers',
@@ -1085,6 +1088,7 @@ export const en = {
     labels: {
       onfollow: { label: 'Follow', when: 'New follower.' },
       onsub: { label: 'Subscription', when: 'New subscription.' },
+      onresub: { label: 'Resub', when: 'Renewed subscription.' },
       ongift: { label: 'Gifted subs', when: 'Gifted subscriptions.' },
       onbits: { label: 'Bits', when: 'Bits cheered.' },
       onraid: { label: 'Raid', when: 'Incoming raid.' },
@@ -1775,7 +1779,7 @@ export const en = {
   templateAssist: {
     pieces: {
       user: 'User', mentioned: 'Mentioned user', random: 'Random', counter: 'Counter', rest: 'Rest of the message',
-      raidChannel: 'Channel name', raidViewers: 'Number of viewers', raidLink: 'Channel link', bits: 'Number of bits', gifts: 'Number of subs',
+      raidChannel: 'Channel name', raidViewers: 'Number of viewers', raidLink: 'Channel link', bits: 'Number of bits', gifts: 'Number of subs', months: 'Number of months',
       message: 'Message', tier: 'Sub tier', title: 'Title', category: 'Category', reward: 'Reward', rewardText: 'Redemption text',
     },
     inChat: 'In the chat',

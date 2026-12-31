@@ -56,7 +56,7 @@ describe('events', () => {
     await screen.findByRole('region', { name: 'Twitch events' });
     expect(within(rowOf('Twitch events', 'Follow')).getByText('Gracias {DATA.user_name}')).toBeTruthy();
     expect(within(rowOf('Twitch events', 'Raid')).getByText('Not set')).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'Twitch events' })).getAllByRole('row')).toHaveLength(11);
+    expect(within(screen.getByRole('region', { name: 'Twitch events' })).getAllByRole('row')).toHaveLength(12);
     expect(within(rowOf('Channel point rewards', 'hydrate!')).getByText('Tomar agua')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Delete Raid' })).toBeNull();
   });
@@ -72,7 +72,7 @@ describe('events', () => {
     const names = within(region).getAllByRole('row').slice(1).map((row) => (row as HTMLTableRowElement).cells[0].textContent);
     expect(names.slice(0, 2)).toEqual(['Follow', 'Raid']);
     expect(names.slice(2)).toEqual([
-      'Subscription', 'Gifted subs', 'Bits', 'Any reward', 'Every redemption', 'Channel update', 'Stream starts', 'Stream ends',
+      'Subscription', 'Resub', 'Gifted subs', 'Bits', 'Any reward', 'Every redemption', 'Channel update', 'Stream starts', 'Stream ends',
     ]);
   });
 
