@@ -55,7 +55,7 @@ describe('a new giveaway', () => {
     const writes = mockGiveaways(state());
     await openPage();
     await userEvent.click(await screen.findByRole('radio', { name: /Kraken/ }));
-    expect(screen.getByTitle('Preview of the battle').getAttribute('src')).toBe('https://rungebot.app/giveaways/kraken/?demo=24&lang=en&volume=0&fps=30');
+    expect(screen.getByTitle('Preview of the battle').getAttribute('src')).toBe('https://rungebot.app/giveaways/kraken/?demo=24&lang=en&volume=0&fps=20');
     await userEvent.type(screen.getByLabelText('What are you giving away?'), 'Keyboard');
     expect(screen.getByLabelText('Command to join')).toHaveProperty('value', '!join');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Subscribers' }));

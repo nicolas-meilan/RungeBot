@@ -34,10 +34,10 @@ const Frame = ({ box, image, children }: { box?: RefObject<HTMLDivElement | null
   </div>
 );
 
-/** Half the frames of the overlay: enough for its size here, at about half the cost. */
+/** A third of the frames of the overlay: enough for its size here, at about a third of the cost. */
 const atPanelPace = (address: string): string => {
   const url = new URL(address);
-  url.searchParams.set('fps', '30');
+  url.searchParams.set('fps', '20');
   return url.href;
 };
 

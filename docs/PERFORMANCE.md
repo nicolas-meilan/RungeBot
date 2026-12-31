@@ -6,6 +6,25 @@ What was measured, what changed, and in which version. Add a section per version
 
 The real server, panel, and overlay of a version, with made-up data, in two visible Chrome windows (panel and overlay apart), 8 to 14 seconds per case, one run each. CPU is the percentage of one core; GPU, the use of the graphics card by that window's GPU process; memory, private MB. It is for comparing versions on one computer: it is neither the desktop app nor OBS, which may draw the overlay at a lower frame rate.
 
+## Next version
+
+Compared with 0.8.15, in the panel. 14 to 20 seconds per case, two runs.
+
+Changes:
+
+- The preview of a new giveaway draws 20 pictures a second instead of 30. The overlay does not change.
+- The sample alerts of a new account's welcome dialog keep their colors still and have no glint (`?lite=1` of the alert page). Alerts in the overlay do not change.
+
+| Case | CPU | GPU | Memory |
+| --- | --- | --- | --- |
+| Giveaways page with no giveaway | 20 → 14 | 0.7 → 0.4 | 642 → 625 |
+| Welcome dialog of a new account | 60 → 41 | 3.6 → 2.8 | 590 → 560 |
+
+Where the cost is:
+
+- A battle's preview costs per picture drawn, hardly per pixel: at 30, 20, and 15 pictures a second the dragon page alone took 18, 12, and 8 % CPU.
+- In the welcome dialog it is the sample alert, which is animated all the time; without it, the dialog takes 4 % CPU. The blur behind the dialog makes no clear difference.
+
 ## 0.8.15
 
 Compared with 0.8.14.
@@ -43,6 +62,4 @@ Compared with 0.6.1, the last version without music or giveaways.
 
 ## Not done yet
 
-- Giveaways preview that stops by itself.
-- The welcome dialog's cost (probably the blur behind the animation; not confirmed).
 - The overlay during a fight: measure it in OBS before changing the drawing.

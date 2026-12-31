@@ -284,6 +284,7 @@ describe('first-run preview', () => {
         expect(decodeURIComponent(url.href)).not.toContain('{');
         expect(url.searchParams.get('vol')).toBe('0');
         expect(url.searchParams.get('dur')).toBe('5');
+        expect(url.searchParams.get('lite')).toBe('1');
         expect(url.pathname.endsWith('/alert/')).toBe(true);
       }
     }

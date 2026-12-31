@@ -41,6 +41,11 @@
     .leaving .brand { animation: name-out 0.4s cubic-bezier(0.6, -0.4, 0.8, 0.4) 0.15s both; }
     .leaving .robot { animation: pop-out 0.45s cubic-bezier(0.6, -0.5, 0.8, 0.4) 0.25s both; }
 
+    /* ?lite=1, for the panel's preview: the colors stay still and there is no glint. Those two are painted again on every frame. */
+    .lite .message { animation: pulse 1.2s ease-in-out infinite alternate; }
+    .lite .brand span { animation: beat 1.2s ease-in-out infinite alternate; }
+    .lite .message::after { content: none; }
+
     @keyframes dance { 0%, 100% { transform: rotate(-6deg); } 25% { transform: translateY(-0.9rem); } 50% { transform: rotate(6deg); } 75% { transform: translateY(-0.9rem); } }
     @keyframes name-in { from { opacity: 0; transform: translateX(-24rem) scale(0.3); } }
     @keyframes name-out { to { opacity: 0; transform: translateX(-24rem) scale(0.3); } }
@@ -185,6 +190,8 @@
     /** ?gifted={DATA.is_gift}: a gifted subscription shows nothing. */
     const gifted = ['true', '1'].includes((params.get('gifted') ?? '').trim().toLowerCase());
     const EXIT_MS = 1000;
+
+    if (params.get('lite') === '1') document.documentElement.classList.add('lite');
 
     const scene = document.querySelector('.scene');
     const message = document.querySelector('.message');
