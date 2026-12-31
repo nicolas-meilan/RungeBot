@@ -61,7 +61,8 @@
     "docs:pictures": "node scripts/run-vitest.mjs run --config vitest.pictures.config.mts",
     "test:watch": "node scripts/run-vitest.mjs",
     "test:coverage": "node scripts/run-vitest.mjs run --coverage",
-    "verify": "yarn lint && yarn build && yarn build:web && yarn build:site && yarn typecheck && yarn test",
+    "verify:static": "yarn lint && yarn build && yarn build:web && yarn build:site && yarn typecheck",
+    "verify": "yarn verify:static && yarn test",
     "postinstall": "husky"
   },
   "devDependencies": {

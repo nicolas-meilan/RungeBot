@@ -69,7 +69,9 @@ const AboutOverPanel = () => {
  * chooses its username, before anything else. The documentation and About are public.
  */
 const GatedPage = () => {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // The path of what the Outlet draws, not of the address: while a page changes the address is already the next one, and
+  // the gate would take the providers, or the session, away from the page still on screen.
+  const pathname = useRouterState({ select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname });
   const session = useSession();
   const userId = session.data?.user.id;
   // Each person keeps their own language in this browser.

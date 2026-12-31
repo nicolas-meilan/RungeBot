@@ -24,13 +24,19 @@ export const DEFAULT_SETTINGS: ChannelSettings = {
 
 /**
  * The panel API, mocked per test with network.use(...). Unhandled requests fail the test. Every page of a
- * broadcaster reads the settings (the AI helper's button) and the permissions of the logins (the menu's notice), so they
- * have an answer here.
+ * broadcaster reads the settings (the AI helper's button) and the permissions of the logins (the menu's notice), and the
+ * home page reads what the channel has, so they have an answer here: that of a new channel.
  */
 export const network = setupServer(
   panelEvents.addEventListener('connection', () => undefined),
   http.get('/api/channels/:channelId/settings', () => HttpResponse.json({ settings: DEFAULT_SETTINGS, stored: {}, aiApiKey: false })),
   http.get('/api/channels/:channelId/login-permissions', () => HttpResponse.json({ missing: [] })),
+  ...['commands', 'events', 'lists', 'timers', 'overlay/catalog']
+    .map((resource) => http.get(`/api/channels/:channelId/${resource}`, () => HttpResponse.json([]))),
+  http.get('/api/channels/:channelId/variables', () => HttpResponse.json({ names: [] })),
+  http.get('/api/channels/:channelId/status', () => HttpResponse.json({ running: true, online: false, paused: null })),
+  http.get('/api/channels/:channelId/overlay/settings', () => HttpResponse.json({ width: 1920, height: 1080 })),
+  http.get('/api/channels/:channelId/overlay/connections', () => HttpResponse.json({ alerts: false, music: null })),
 );
 
 /** Lets a test push events to the panels connected to /api/events (and close them). */

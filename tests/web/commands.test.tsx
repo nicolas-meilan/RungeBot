@@ -593,6 +593,8 @@ describe('commands', () => {
   });
 
   it('restores an unsaved command draft after opening and returning from the docs on desktop', async () => {
+    // Changing between the panel and the guide must not draw a page without what it needs.
+    const errors = vi.spyOn(console, 'error');
     mockSession();
     mockCommands();
     (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY] = {
@@ -632,6 +634,7 @@ describe('commands', () => {
     expect(go).toHaveBeenCalledWith(-3);
     expect(await screen.findByLabelText('Response')).toBeTruthy();
     expect(await templateValue('Response')).toBe('Draft still unsaved');
+    expect(errors).not.toHaveBeenCalled();
   });
 
   it('deletes every alias of a command after confirming', async () => {
