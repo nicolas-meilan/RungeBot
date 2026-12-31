@@ -1,4 +1,4 @@
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import i18n from '../../apps/web/src/i18n';
 import { network } from './helpers';
@@ -10,6 +10,10 @@ Object.assign(Element.prototype, {
   releasePointerCapture: () => undefined,
   scrollIntoView: () => undefined,
 });
+
+// The first test that opens a lazy part of the panel (the template editor) loads it then: on a busy machine that takes
+// longer than the second Testing Library waits for by default.
+configure({ asyncUtilTimeout: 5000 });
 
 beforeAll(() => network.listen({ onUnhandledFrame: 'error' }));
 // Every test starts in English, with no language saved.
