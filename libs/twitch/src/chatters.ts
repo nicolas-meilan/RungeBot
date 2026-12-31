@@ -14,7 +14,7 @@ const PAGE_SIZE = 1000;
 const MAX_PAGES = 10;
 
 /** Bots found in many channels: Twitch does not say which accounts are bots. */
-const KNOWN_BOTS = new Set([
+export const KNOWN_BOTS = new Set([
   'nightbot', 'streamelements', 'streamlabs', 'moobot', 'fossabot', 'wizebot', 'botrixoficial', 'sery_bot', 'soundalerts',
   'streamlootsbot', 'pokemoncommunitygame', 'kofistreambot', 'own3d', 'tangiabot', 'blerp', 'commanderroot',
 ]);

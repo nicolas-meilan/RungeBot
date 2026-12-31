@@ -25,7 +25,9 @@ export const fetchStreamOnline = async (channel: ChannelContext): Promise<boolea
       timeout: REQUEST_TIMEOUT_MS,
     });
 
-    channel.stream.isOnline = !!response.data.data.length;
+    const [live] = response.data.data;
+    channel.stream.isOnline = !!live;
+    if (live) channel.stream.startedAt = Date.parse(live.started_at) || undefined;
 
     return channel.stream.isOnline;
   } catch {

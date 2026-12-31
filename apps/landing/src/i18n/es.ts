@@ -294,13 +294,14 @@ export const es: Messages = {
         items: [
           'Tus cuentas de Twitch (la del canal y la del bot): ID, login y sus tokens de acceso. Los tokens van cifrados con AES-256-GCM, y la clave la protege tu sistema operativo.',
           'Lo que configuras: comandos, eventos, timers, listas, variables (también cifradas), el overlay y los archivos que le subes. Si activas los pedidos de música, también la cola, con quién pidió cada canción, tu playlist y tu clave de YouTube (cifrada). De tus sorteos: el premio, el ganador y cuánta gente participó en los últimos 50, y del último, quién participó (nombre, ID y avatar de Twitch).',
+          'De tu último stream, para armar su resumen: cuándo empezó y terminó, y los nombres de quienes escribieron en el chat o pidieron canciones, con cuántos mensajes y canciones, nunca lo que escribieron.',
           'Las sesiones del panel, un archivo de log y un backup diario de la base (se guardan los últimos 7).',
         ],
       },
       {
         title: 'Lo que la app no hace',
         paragraphs: [
-          'No guarda los mensajes del chat: los lee para responder comandos y los olvida. No tiene publicidad, y no vende ni comparte tus datos.',
+          'No guarda los mensajes del chat: los lee para responder comandos, los cuenta y olvida su texto. No tiene publicidad, y no vende ni comparte tus datos.',
         ],
       },
       {

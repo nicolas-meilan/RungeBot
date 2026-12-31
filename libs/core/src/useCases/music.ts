@@ -9,7 +9,7 @@ import {
   type MusicRequester, type MusicUsage, type MusicUsageListener, type MusicSettings, type MusicShortcut, type MusicSong,
 } from '../domain/music';
 import { DEFAULT_OVERLAY_HEIGHT, DEFAULT_OVERLAY_WIDTH } from '../domain/overlay';
-import type { ChatCommandRepository, MusicRepository, OverlayRepository } from '../domain/ports';
+import type { ChatCommandRepository, StreamSummaryRepository, MusicRepository, OverlayRepository } from '../domain/ports';
 import { MAX_COMMAND_COOLDOWN_SECONDS } from '../services/commandCooldowns';
 import { MUSIC_PROVIDERS, parseSongQuery, type SongQuery } from '../services/music/providers';
 import { isSameSongAs, type WantedSong } from '../services/music/songMatch';
@@ -130,10 +130,11 @@ export interface MusicService {
 }
 
 export const createMusicService = (
-  { music, overlay, chatCommands }: {
+  { music, overlay, chatCommands, streamSummary }: {
     music: MusicRepository;
     overlay: Pick<OverlayRepository, 'getSettings'>;
     chatCommands: Pick<ChatCommandRepository, 'getChatCommand'>;
+    streamSummary?: Pick<StreamSummaryRepository, 'addSong'>;
   },
   http?: HttpClient,
   random: () => number = Math.random,
@@ -440,6 +441,9 @@ export const createMusicService = (
       if (added === 'queue-full' || added === 'user-limit') throw limitError(added);
       if (added === 'repeated') throw new MusicError(`"${song.title}" is already in the queue.`);
       countSong(channelId, input);
+      // The summary of the stream is never a reason to fail a request.
+      if (requester.twitchId) await streamSummary?.addSong(channelId, { twitchId: requester.twitchId, name: requester.name })
+        .catch((error: unknown) => logger.error('Could not count the song for the stream summary:', error));
       return added;
     },
     remove: async (channelId, itemId) => {

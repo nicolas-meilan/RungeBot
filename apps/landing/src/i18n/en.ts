@@ -294,13 +294,14 @@ export const en: Messages = {
         items: [
           'Your Twitch accounts (the broadcaster and the bot): ID, login, and their access tokens. Tokens are encrypted with AES-256-GCM, and the key is protected by your operating system.',
           'What you set up: commands, events, timers, lists, variables (encrypted too), the overlay, and the files you upload to it. If you turn on song requests, also the queue, with who asked for each song, your playlist, and your YouTube key (encrypted). Of your giveaways: the prize, the winner, and how many people took part in the last 50, and of the last one, who took part (Twitch name, ID, and avatar).',
+          'Of your last stream, to make its summary: when it started and ended, and the names of who wrote in the chat or asked for songs, with how many messages and songs, never what they wrote.',
           'Panel sessions, a log file, and a daily backup of the database (the last 7 are kept).',
         ],
       },
       {
         title: 'What the app does not do',
         paragraphs: [
-          'It does not keep chat messages: it reads them to answer commands and forgets them. It has no ads, and it neither sells nor shares your data.',
+          'It does not keep chat messages: it reads them to answer commands, counts them, and forgets their text. It has no ads, and it neither sells nor shares your data.',
         ],
       },
       {

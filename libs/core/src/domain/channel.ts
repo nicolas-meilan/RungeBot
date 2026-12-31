@@ -14,6 +14,8 @@ export interface TwitchAccount {
 /** Live state of a channel's stream, updated by the stream check at startup and by stream.online/offline events. */
 export interface StreamState {
   isOnline: boolean;
+  /** When the live stream started (ms), as Twitch says. */
+  startedAt?: number;
 }
 
 /**

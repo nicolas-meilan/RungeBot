@@ -329,3 +329,20 @@ describe('bot account notice', () => {
     expect(tracked).toHaveBeenCalledWith('bot_notice_clicked', { state: 'no_bot' });
   });
 });
+
+describe('the summary of the last stream', () => {
+  it('offers the image of the stream that ended', async () => {
+    localStorage.setItem(PROMPTED, '1');
+    mockSession();
+    mockChannel();
+    network.use(http.get('/api/channels/:channelId/stream-summary', () => HttpResponse.json({
+      summary: { startedAt: 0, endedAt: 3 * 3_600_000 + 12 * 60_000, chatters: [{ name: 'Lola', messages: 2 }], winners: [{ prize: 'Keyboard', name: 'mati', people: 4 }], requester: null },
+    })));
+    renderApp(HOME);
+    const line = await screen.findByRole('region', { name: 'Stream summary' });
+    expect(line.textContent).toContain('Your last stream: 3 h 12 min, mati won.');
+    await userEvent.click(within(line).getByRole('button', { name: 'See summary' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Stream summary' });
+    expect(within(dialog).getByRole('button', { name: 'Save image' })).toBeTruthy();
+  });
+});
