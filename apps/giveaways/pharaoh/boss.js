@@ -1,4 +1,4 @@
-import { W, H, sin, cos, PI, lerp, rng, rect, ell, poly, along, limb, gradient } from '../engine/pixels.js';
+import { R, W, H, sin, cos, PI, lerp, rng, rect, ell, poly, along, limb, gradient, ease, clamp, closed, zzz } from '../engine/pixels.js';
 
 /* A mummy in its tomb, against explorers. */
 export const boss = {
@@ -467,5 +467,55 @@ export const boss = {
       const a = PI * 0.72 + i * 0.38 + f * 0.5;
       limb([q, [q[0] + cos(a) * 14, q[1] + sin(a) * -4 + (i - 1.5) * 5], [q[0] + cos(a) * 21, q[1] + (i - 1) * 7]], 3.6, 1.6, i % 2 ? b : bl, 12);
     }
+  },
+  /** Its bandages came loose, and it goes back to sleep in its sarcophagus. */
+  beaten(p) {
+    const k = ease(p.off / 0.8),
+      d = R((1 - k) * -60),
+      b = '#e6d6ae',
+      bd = '#a88e5e',
+      gold = '#f2b93a',
+      gd = '#b87a1e',
+      blue = '#2b5fc0';
+    const coffin = (x, y, s, color) =>
+      poly(
+        [[x - 22 * s, y - 62 * s], [x - 14 * s, y - 76 * s], [x + 14 * s, y - 76 * s], [x + 22 * s, y - 62 * s], [x + 40 * s, y - 30 * s], [x + 26 * s, y + 70 * s], [x - 26 * s, y + 70 * s], [x - 40 * s, y - 30 * s]],
+        color,
+      );
+    ell(380, 199, 90, 7, '#0005');
+    coffin(378, 128 + d, 1.02, gd);
+    coffin(378, 128 + d, 0.92, gold);
+    coffin(378, 129 + d, 0.76, '#2a1c10');
+    /* Inside, in its bandages, with the eyes shut. */
+    ell(378, 160 + d, 22, 32, bd);
+    ell(377, 159 + d, 20, 30, b);
+    for (let i = 0; i < 6; i++) rect(358, 140 + i * 9 + d + (i % 2) * 2, 40, 1, bd);
+    ell(378, 107 + d, 22, 22, bd);
+    ell(377, 106 + d, 20, 20, b);
+    rect(358, 94 + d, 40, 2, bd);
+    rect(359, 118 + d, 38, 2, bd);
+    closed(369, 105 + d, 5, '#4a3418', true);
+    closed(387, 105 + d, 5, '#4a3418', true);
+    closed(378, 117 + d, 4, '#4a3418', true);
+    for (const s of [-1, 1]) {
+      limb([[378 + s * 18, 140 + d], [378 - s * 10, 158 + d]], 6, 5, bd, 20);
+      limb([[378 + s * 18, 139 + d], [378 - s * 10, 157 + d]], 4, 3.5, b, 20);
+    }
+    for (let i = 0; i < 6; i++) rect(350 + i * 10, 186 + d, 6, 4, i % 2 ? blue : '#e8504a');
+    /* The lid, leaning beside it. */
+    const lid = lerp(520, 452, k);
+    coffin(lid, 140, 0.78, gd);
+    coffin(lid, 140, 0.68, gold);
+    ell(lid, 108, 12, 12, blue);
+    ell(lid, 109, 8, 8, '#e6d6ae');
+    for (let i = 0; i < 5; i++) rect(lid - 16, 132 + i * 10, 32, 3, i % 2 ? blue : '#2fd8a0');
+    /* Loose bandages. */
+    const loose = clamp(p.off / 1.6);
+    for (const [from, mid, to] of [
+      [[360, 176], [322, 176], [300, 198]],
+      [[396, 150], [426, 184], [412, 204]],
+      [[362, 122], [332, 134], [318, 188]],
+    ]) limb([from, [lerp(from[0], mid[0], loose), lerp(from[1], mid[1], loose) + sin(p.t * 2 + to[0]) * 2], [lerp(from[0], to[0], loose), lerp(from[1], to[1], loose)]], 2.6, 2, b, 50);
+    if (k >= 1) zzz(396, 88, p.t, '#ffe9a8');
   },
 };

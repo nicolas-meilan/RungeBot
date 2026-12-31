@@ -341,7 +341,7 @@ To try it before submitting it:
 3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
 
    ```powershell
-   $version = '0.8.13'   # the package's version
+   $version = '0.8.14'   # the package's version
    Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
    $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -1079,7 +1079,7 @@ In the panel's **Giveaways** page, the broadcaster (or a moderator) says what th
 
 - **The draw** is the server's: when the fight starts it draws the whole order with `crypto.randomInt`, once, and the battle only shows it. A page that closes or fails changes nothing, and without a battle the giveaway goes on only in the chat.
 - **The command to join** follows the rules of a command's alias and works with the same roles. It cannot be one in use (a command of the channel, a built-in, or the music's), and while the giveaway goes on no command can take it. `!commands` includes it during the sign-up. The bot does not answer each person who joins.
-- **How long it lasts**: from 1 to 10 minutes until one is left (1 unless it is changed), and then the battle cry, apart. A rematch lasts a minute, and a giveaway without a battle a few seconds.
+- **How long it lasts**: from 1 to 10 minutes until one is left (1 unless it is changed), and then the battle cry, apart. It needs at least 2 people. A rematch lasts a minute, or a few seconds when only one person is left and goes straight to writing, and a giveaway without a battle a few seconds.
 - **Nothing tells who wins** before the end: people stand in random places, different in each fight, and the boss also attacks without hitting anybody.
 - **Battle cry** (optional): the last one standing has 30, 45, or 60 seconds to write anything, which lands the final blow. If they do not, the boss wins and there is no winner: a **rematch** draws again among the others, who come back stronger, without a new sign-up. The panel can also give the win, or not wait.
 - **Alerts and music** wait only while the fight goes on (the battle cry included). During the sign-up, whose background is transparent, and after a defeat, alerts show as always.

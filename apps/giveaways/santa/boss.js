@@ -1,6 +1,17 @@
-import { W, H, R, sin, cos, rng, rect, ell, poly, limb, gradient, lerp } from '../engine/pixels.js';
+import { W, H, R, PI, sin, cos, rng, rect, ell, poly, limb, gradient, lerp, clamp, ease } from '../engine/pixels.js';
 
 const LIGHTS = ['#ff4d5e', '#ffd75e', '#5fd0ff', '#7ee27a'];
+
+/** A present with its bow, standing on (x, y). */
+const gift = (x, y, size, i) => {
+  const color = LIGHTS[i % 4],
+    band = LIGHTS[(i + 1) % 4];
+  rect(x - size, y - size * 1.6, size * 2, size * 1.6, color);
+  rect(x - size - 1, y - size * 1.6, size * 2 + 2, 3, '#ffffff66');
+  rect(x - 2, y - size * 1.6, 4, size * 1.6, band);
+  ell(x - 4, y - size * 1.6 - 2, 4, 2.5, band);
+  ell(x + 4, y - size * 1.6 - 2, 4, 2.5, band);
+};
 
 /** A snowy pine with its lights, standing at (x, y). */
 const pine = (x, y, size, lit) => {
@@ -110,12 +121,18 @@ export const boss = {
       rect((i * 67 + sin(t + i) * 9 + k * 30) % W, k * (H + 8) - 6, size, size, i % 3 ? '#ffffffcc' : '#cfe0ff99');
     }
   },
+  /** The presents he gives, around the winner. */
+  party(p) {
+    for (const [i, x] of [150, 172, 312, 336].entries()) gift(x, 212 - Math.abs(sin(p.t * 5 + i)) * 7, 8 + (i % 2) * 3, i);
+  },
   mouth: (p) => [306 - p.hit * 4, 94 + sin(p.t * 1.6) * 2],
   core: [366, 124],
   draw(p) {
-    const s = R(sin(p.t * 1.6) * 2),
-      up = p.wind,
-      sl = p.hit,
+    /* Beaten, he is good again: green eyes, a smile, and the presents come out of the sack. */
+    const good = p.off >= 0,
+      s = R(sin(p.t * 1.6) * 2),
+      up = good ? 0 : p.wind,
+      sl = good ? 0 : p.hit,
       coat = '#b3202f',
       dark = '#6f1024',
       light = '#d9384a',
@@ -132,8 +149,9 @@ export const boss = {
       [434, 134],
     ]) {
       const open = 1 + sin(p.t * 2 + x) * 0.4;
-      rect(x, y + s, 4, 2 * open + 1, '#ff3d4f');
-      rect(x + 7, y + s, 4, 2 * open + 1, '#ff3d4f');
+      const color = good ? '#3fe06a' : '#ff3d4f';
+      rect(x, y + s, 4, 2 * open + 1, color);
+      rect(x + 7, y + s, 4, 2 * open + 1, color);
     }
     /* Boots and trousers. */
     for (const x of [340, 386]) {
@@ -189,10 +207,18 @@ export const boss = {
       ell(bx + x, by + h, br - 1, br - 1, fur);
     }
     const o = 4 + up * 4 + sl * 6;
-    ell(348 + x, 81 + h, 13, o, '#3a0a16');
-    for (let i = 0; i < 5; i++) {
-      rect(338 + x + i * 5, 81 + h - o + 1, 3, 3, '#fff6e0');
-      if (o > 6) rect(339 + x + i * 5, 81 + h + o - 4, 3, 3, '#fff6e0');
+    if (good) {
+      /* Ho, ho, ho. */
+      ell(348 + x, 81 + h, 13, 8, '#3a0a16');
+      rect(334 + x, 72 + h, 28, 8, '#d99a7c');
+      rect(340 + x, 80 + h, 16, 3, '#fff6e0');
+      ell(348 + x, 87 + h, 6, 2, '#e2705f');
+    } else {
+      ell(348 + x, 81 + h, 13, o, '#3a0a16');
+      for (let i = 0; i < 5; i++) {
+        rect(338 + x + i * 5, 81 + h - o + 1, 3, 3, '#fff6e0');
+        if (o > 6) rect(339 + x + i * 5, 81 + h + o - 4, 3, 3, '#fff6e0');
+      }
     }
     ell(338 + x, 73 + h, 11, 5, fur);
     ell(359 + x, 73 + h, 11, 5, fur);
@@ -203,9 +229,15 @@ export const boss = {
       [335, 1],
       [360, -1],
     ]) {
-      ell(ex + x, 57 + h, 7, 6, '#4a1420');
-      ell(ex + x, 58 + h, 5, 4, '#ff2f42');
-      ell(ex + x - 1, 58 + h, 2, 2 + glow, '#fff2b0');
+      ell(ex + x, 57 + h, 7, 6, good ? '#f4f8ff' : '#4a1420');
+      ell(ex + x, 58 + h, 5, 4, good ? '#2fbf55' : '#ff2f42');
+      ell(ex + x - 1, 58 + h, 2, 2 + glow, good ? '#ffffff' : '#fff2b0');
+      if (good) {
+        /* Calm brows, high and round. */
+        ell(ex + x, 47 + h, 9, 3, fur);
+        ell(ex + x, 69 + h, 6, 2, '#ff9d8a');
+        continue;
+      }
       /* The brows, down to the nose. */
       poly(
         [
@@ -285,6 +317,14 @@ export const boss = {
     ell(hand[0] + 5, hand[1] + 3, 10, 10, grey);
     ell(hand[0] + 4, hand[1] + 2, 9, 9, fur);
     ell(hand[0] - 2, hand[1], 8, 7, black);
+    /* The presents jump out of the sack and pile up at his feet. */
+    if (good)
+      for (let i = 0; i < 6; i++) {
+        const k = clamp((p.off - 0.2 - i * 0.18) / 0.7);
+        if (k <= 0) continue;
+        const to = [300, 462, 318, 446, 408, 328][i];
+        gift(lerp(430, to, ease(k)), lerp(90, i > 3 ? 188 : 202, k) - sin(k * PI) * 46, 9 + (i % 3) * 2, i);
+      }
     /* Snow in front of his feet. */
     for (let i = 0; i < 9; i++) ell(312 + i * 14, 197 + (i % 2) * 2, 12, 4, i % 2 ? '#dfeaf8' : '#f7fbff');
   },

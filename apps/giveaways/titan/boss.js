@@ -1,4 +1,4 @@
-import { W, H, R, sin, cos, PI, rng, rect, ell, poly, limb, gradient } from '../engine/pixels.js';
+import { W, H, R, sin, cos, PI, rng, rect, ell, poly, limb, gradient, ease, dizzy } from '../engine/pixels.js';
 
 export const boss = {
   names: { es: 'Titán MK-9', en: 'Titan MK-9' },
@@ -224,5 +224,63 @@ export const boss = {
     rect(q[0] - 15, q[1] - 11, 27, 5, l);
     rect(q[0] - 15, q[1] - 6, 8, 18, m);
     for (let i = 0; i < 3; i++) rect(q[0] - 21, q[1] - 9 + i * 7, 8, 5, k);
+  },
+  /** Out of power: it sits down with its core dark and raises a little white flag. */
+  beaten(p) {
+    const k = ease(p.off / 0.8),
+      d = R((1 - k) * -40),
+      m = '#8b97ad',
+      dk = '#566179',
+      ink = '#343c50',
+      l = '#c9d3e6',
+      y0 = '#f2b632';
+    ell(374, 199, 98, 7, '#0005');
+    poly([[336, 100 + d], [422, 104 + d], [424, 176 + d], [344, 178 + d]], dk);
+    poly([[336, 100 + d], [398, 102 + d], [394, 172 + d], [346, 174 + d]], m);
+    poly([[340, 102 + d], [398, 104 + d], [398, 110 + d], [338, 108 + d]], l);
+    ell(372, 136 + d, 20, 20, ink);
+    ell(372, 136 + d, 15, 15, '#1c1420');
+    ell(367, 131 + d, 3, 3, '#6b6880');
+    rect(348, 164 + d, 60, 14, ink);
+    /* The legs, stretched ahead. */
+    for (const [x, to] of [[356, 306], [400, 446]]) {
+      limb([[x, 176 + d], [to, 186]], 12, 11, dk, 24);
+      limb([[x, 173 + d], [to, 183]], 7, 7, m, 24);
+      rect(to - 18, 174, 36, 26, dk);
+      rect(to - 18, 174, 36, 5, l);
+      for (let i = 0; i < 3; i++) rect(to - 12 + i * 10, 190, 4, 4, y0);
+    }
+    /* The head, hanging to a side. */
+    const x = 366,
+      y = 78 + d;
+    poly([[x - 36, y - 18], [x + 24, y - 10], [x + 30, y + 6], [x + 20, y + 30], [x - 36, y + 24], [x - 46, y + 8]], dk);
+    poly([[x - 36, y - 18], [x + 14, y - 11], [x + 10, y + 27], [x - 34, y + 22], [x - 44, y + 8]], m);
+    poly([[x - 36, y - 18], [x + 23, y - 11], [x + 24, y - 6], [x - 38, y - 13]], l);
+    poly([[x - 40, y - 4], [x + 14, y + 2], [x + 13, y + 16], [x - 41, y + 10]], '#170d1c');
+    for (const ex of [x - 27, x - 1])
+      for (let i = -4; i <= 4; i++) {
+        rect(ex + i, y + 6 + i, 2, 2, '#8a90b4');
+        rect(ex + i, y + 6 - i, 2, 2, '#8a90b4');
+      }
+    rect(x + 16, y - 26, 2, 16, ink);
+    ell(x + 17, y - 27, 3, 3, '#6b1032');
+    ell(336, 110 + d, 16, 14, m);
+    ell(424, 112 + d, 15, 13, dk);
+    limb([[332, 116 + d], [312, 150 + d], [318, 178]], 10, 8, ink, 24);
+    rect(304, 172, 28, 22, dk);
+    rect(304, 172, 28, 5, l);
+    /* The arm with the flag. */
+    const up = ease((p.off - 0.5) * 2),
+      fx = 456,
+      fy = 140 - up * 24;
+    limb([[424, 118 + d], [448, 148 + d], [fx, fy]], 10, 7, ink, 24);
+    ell(fx, fy, 10, 10, dk);
+    rect(fx - 1, fy - 40, 3, 42, '#c98544');
+    poly([[fx + 2, fy - 40], [fx + 22, fy - 36 + sin(p.t * 6) * 2], [fx + 21, fy - 20 + sin(p.t * 6 + 1) * 2], [fx + 2, fy - 23]], '#ffffff');
+    for (let i = 0; i < 3; i++) {
+      const q = (p.t * 0.4 + i / 3) % 1;
+      ell(384 + sin(q * 6 + i) * 6, y - 20 - q * 34, 3 + q * 4, 3 + q * 3, q < 0.6 ? '#9aa0c099' : '#9aa0c044');
+    }
+    if (k >= 1) dizzy(x - 8, y - 30, p.t, 24);
   },
 };

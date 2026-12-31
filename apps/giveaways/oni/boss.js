@@ -1,4 +1,4 @@
-import { W, H, sin, cos, rng, rect, ell, poly, along, limb, gradient, eye } from '../engine/pixels.js';
+import { lerp, PI, R, W, H, sin, cos, rng, rect, ell, poly, along, limb, gradient, eye, ease, closed, dizzy } from '../engine/pixels.js';
 
 /* A Japanese demon under a red moon, against ninjas. */
 export const boss = {
@@ -398,5 +398,67 @@ export const boss = {
     ell(q[0], q[1], 13, 12, d);
     ell(q[0] - 1, q[1] - 1, 11, 10, c);
     for (let i = 0; i < 3; i++) rect(q[0] - 9 + i * 6, q[1] - 2, 1, 7, d);
+  },
+  /** Its mask fell: a shy face, a bump, and an apology. */
+  beaten(p) {
+    const k = ease(p.off / 0.8),
+      d = R((1 - k) * -40),
+      c = '#d23a3f',
+      dk = '#8c1f38',
+      face = '#ffb4a0',
+      hair = '#f0ecff',
+      ivory = '#fff0cc',
+      bow = R(Math.max(0, sin(p.t * 1.6)) * 5);
+    ell(384, 199, 86, 7, '#0005');
+    ell(388, 154 + d, 44, 36, dk);
+    ell(385, 151 + d, 41, 33, c);
+    /* Sitting, with the legs folded ahead. */
+    for (const s of [-1, 1]) {
+      limb([[385 + s * 16, 178 + d], [385 + s * 52, 184 + d], [385 + s * 14, 196]], 15, 10, dk, 24);
+      limb([[385 + s * 16, 176 + d], [385 + s * 50, 182 + d], [385 + s * 14, 194]], 12, 8, c, 24);
+    }
+    poly([[356, 168 + d], [414, 168 + d], [420, 188 + d], [404, 182 + d], [386, 192 + d], [368, 182 + d], [350, 188 + d]], '#eab13a');
+    for (let i = 0; i < 5; i++) poly([[360 + i * 11, 170 + d], [366 + i * 11, 170 + d], [362 + i * 10.5, 180 + d]], '#2a1420');
+    rect(354, 165 + d, 62, 5, '#5a2a8a');
+    const hx = 383,
+      hy = 108 + d + bow;
+    for (let i = 0; i < 9; i++) {
+      const a = -0.25 + i * 0.45;
+      ell(hx + cos(a) * 30, hy - sin(a) * 24, 11, 11, i % 2 ? hair : '#b9b2dc');
+    }
+    ell(hx, hy + 2, 29, 26, dk);
+    ell(hx, hy, 27, 24, face);
+    /* The bump. */
+    ell(hx + 8, hy - 28, 10, 10, '#e2606a');
+    ell(hx + 6, hy - 31, 4, 3, '#ff9ca0');
+    closed(hx - 10, hy, 5, '#4a1420');
+    closed(hx + 10, hy, 5, '#4a1420');
+    limb([[hx - 17, hy - 11], [hx - 6, hy - 7]], 1, 1, '#4a1420', 12);
+    limb([[hx + 17, hy - 11], [hx + 6, hy - 7]], 1, 1, '#4a1420', 12);
+    ell(hx - 17, hy + 8, 5, 3, '#ff6f7a');
+    ell(hx + 17, hy + 8, 5, 3, '#ff6f7a');
+    closed(hx, hy + 13, 5, '#4a1420', true);
+    const tear = (p.t * 0.9) % 1;
+    ell(hx - 15, hy + 6 + tear * 14, 2, 3, '#9fdcff');
+    /* The hands together. */
+    for (const s of [-1, 1]) {
+      limb([[385 + s * 34, 138 + d], [385 + s * 34, 164 + d], [385 + s * 5, 146 + d + bow * 0.5]], 11, 7, dk, 24);
+      limb([[385 + s * 34, 136 + d], [385 + s * 32, 160 + d], [385 + s * 5, 144 + d + bow * 0.5]], 8, 5, c, 24);
+      ell(385 + s * 4, 140 + d + bow * 0.5, 6, 11, face);
+    }
+    /* The mask, on the floor. */
+    const mx = 312,
+      my = lerp(96, 186, k) - sin(k * PI) * 30;
+    poly([[mx - 17, my - 10], [mx - 30, my - 28], [mx - 6, my - 18]], ivory);
+    poly([[mx + 17, my - 10], [mx + 30, my - 28], [mx + 6, my - 18]], ivory);
+    ell(mx, my, 24, 19, dk);
+    ell(mx, my - 1, 22, 17, c);
+    for (const s of [-1, 1]) {
+      ell(mx + s * 9, my - 4, 6, 4, '#1c0a14');
+      limb([[mx + s * 18, my - 13], [mx + s * 3, my - 7]], 1.6, 1.6, '#1c0a14', 14);
+    }
+    rect(mx - 12, my + 5, 24, 7, '#3a0a1c');
+    for (let i = 0; i < 4; i++) rect(mx - 10 + i * 6, my + 5, 3, 3, '#ffffff');
+    if (k >= 1) dizzy(hx + 8, hy - 40, p.t, 18);
   },
 };

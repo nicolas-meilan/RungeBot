@@ -1,4 +1,4 @@
-import { W, H, R, sin, lerp, rng, rect, ell, poly, along, limb, gradient } from '../engine/pixels.js';
+import { closed, W, H, R, sin, lerp, rng, rect, ell, poly, along, limb, gradient, ease } from '../engine/pixels.js';
 
 export const boss = {
   names: { es: 'Kraken del Abismo', en: 'Kraken of the Deep' },
@@ -211,5 +211,60 @@ export const boss = {
       12,
       true,
     );
+  },
+  /** Served: an octopus dish on a giant platter, with potatoes and lemon. */
+  beaten(p) {
+    const k = ease(p.off / 0.8),
+      d = R((1 - k) * -120),
+      skin = '#e8763a',
+      deep = '#a83c28',
+      pale = '#ffd9bc';
+    ell(372, 200, 108, 16, '#0004');
+    ell(372, 188, 108, 24, '#8f9ab4');
+    ell(372, 185, 106, 22, '#e8eef8');
+    ell(372, 185, 90, 17, '#c3ccdf');
+    ell(372, 184, 88, 15, '#f6f9ff');
+    for (const [x, y] of [[292, 184], [308, 193], [446, 180], [434, 194], [330, 196], [410, 197], [456, 189]]) {
+      ell(x, y + d, 13, 7, '#c98a2c');
+      ell(x, y - 1 + d, 11, 5, '#ffd86a');
+    }
+    const tent = (pts) => {
+      const moved = pts.map(([x, y]) => [x, y + d]);
+      limb(moved, 11, 3, deep, 36);
+      limb(moved, 8.5, 2, skin, 36, -0.1, -0.15);
+      for (let i = 2; i < 9; i++) {
+        const q = along(moved, i / 10),
+          z = lerp(11, 3, i / 10);
+        ell(q[0], q[1] + z * 0.45, z * 0.28 + 0.5, z * 0.28 + 0.5, pale);
+      }
+    };
+    tent([[350, 170], [318, 174], [294, 172], [288, 158], [300, 152], [306, 160]]);
+    tent([[392, 170], [424, 176], [450, 168], [456, 150], [442, 146], [440, 156]]);
+    tent([[356, 180], [330, 188], [312, 180], [316, 170], [326, 174]]);
+    tent([[388, 180], [414, 190], [432, 182], [428, 170], [418, 174]]);
+    ell(372, 150 + d, 37, 34, deep);
+    ell(370, 147 + d, 34, 31, skin);
+    ell(360, 133 + d, 14, 11, '#ff9c5c');
+    closed(358, 152 + d, 6, '#4a1810', true);
+    closed(386, 152 + d, 6, '#4a1810', true);
+    ell(372, 165 + d, 5, 3, '#4a1810');
+    tent([[372, 178], [366, 190], [348, 196], [336, 190], [342, 184]]);
+    /* Paprika, parsley, and the lemon. */
+    for (let i = 0; i < 46; i++) {
+      const r = rng(i + 3);
+      rect(312 + r() * 120, 136 + r() * 56 + d, 2, 1, i % 3 ? '#8d1a1a' : '#3f9a3a');
+    }
+    for (const [x, y] of [[440, 180], [300, 196]]) {
+      poly([[x - 15, y + d], [x + 15, y + d], [x + 9, y + 10 + d], [x - 9, y + 10 + d]], '#ffe23c');
+      rect(x - 13, y + 1 + d, 26, 2, '#fff8c0');
+    }
+    /* A fork stuck in it, and the steam. */
+    limb([[388, 122 + d], [404, 96 + d], [414, 80 + d]], 2.4, 3.6, '#c9d3e6', 30);
+    for (const a of [-4, 0, 4]) limb([[386 + a, 112 + d], [384 + a, 128 + d]], 1, 1, '#c9d3e6', 14);
+    if (k >= 1)
+      for (let i = 0; i < 4; i++) {
+        const q = (p.t * 0.35 + i / 4) % 1;
+        for (let j = 0; j < 8; j++) rect(326 + i * 30 + sin(q * 6 + j * 0.8 + i) * 4, 122 - q * 50 - j * 3, 2, 2, q < 0.6 ? '#ffffff88' : '#ffffff33');
+      }
   },
 };

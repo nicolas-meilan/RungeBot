@@ -1,4 +1,4 @@
-import { W, H, R, sin, cos, PI, lerp, clamp, rng, rect, ell, poly, along, limb, gradient, eye } from '../engine/pixels.js';
+import { W, H, R, sin, cos, PI, lerp, clamp, rng, rect, ell, poly, along, limb, gradient, eye, ease, closed, dizzy } from '../engine/pixels.js';
 
 export const boss = {
   names: { es: 'Dragón de las Cenizas', en: 'Ashen Dragon' },
@@ -282,5 +282,44 @@ export const boss = {
     if (p.t % 3 < 0.5) ell(hx - 38, hy - 6 - (p.t % 3) * 14, 2, 2, '#c9b2b8');
     eye(hx - 3, hy - 4, 5, p.wind + p.hit > 0 ? '#ff3b1f' : '#f5a623', 1);
     wing(382, 118 + y, 1.2, true);
+  },
+  /** Knocked out on the floor: the tongue out and a thread of smoke. */
+  beaten(p) {
+    const k = ease(p.off / 0.8),
+      drop = R((1 - k) * -40),
+      red = '#b3262f',
+      dark = '#7c1730',
+      deep = '#4d1029',
+      bellyC = '#f2b36b';
+    ell(378, 199, 100, 7, '#0005');
+    /* The wings, fallen at its sides. */
+    poly([[396, 164 + drop], [430, 130 + drop * 2], [478, 196], [446, 186], [434, 198], [414, 186]], '#6b1a33');
+    poly([[360, 168 + drop], [342, 142 + drop * 2], [302, 172], [322, 174], [320, 188], [350, 182]], '#6b1a33');
+    limb([[404, 188], [440, 196], [466, 188], [470, 168]], 14, 2.5, dark, 30);
+    ell(396, 172 + drop, 50, 27, dark);
+    ell(393, 168 + drop, 46, 23, red);
+    ell(386, 181 + drop, 32, 14, bellyC);
+    for (const x of [368, 428]) {
+      ell(x, 196, 17, 6, dark);
+      for (let i = 0; i < 3; i++) poly([[x - 14 + i * 9, 201], [x - 10 + i * 9, 193], [x - 5 + i * 9, 201]], '#f6e3bd');
+    }
+    /* The neck and the head, flat on the ground. */
+    const hy = 184 + drop;
+    limb([[376, 164 + drop], [350, 158 + drop], [338, 182 + drop], [318, hy]], 20, 12, dark, 26);
+    limb([[376, 161 + drop], [350, 155 + drop], [338, 179 + drop], [318, hy - 3]], 17, 9, red, 26);
+    poly([[322, hy - 12], [348, hy - 28], [334, hy - 6]], '#f6e3bd');
+    ell(316, hy, 19, 14, dark);
+    ell(315, hy - 2, 17, 12, red);
+    poly([[312, hy - 10], [280, hy - 4], [274, hy + 4], [280, hy + 11], [316, hy + 12]], red);
+    rect(280, hy + 7, 36, 4, deep);
+    for (let i = 0; i < 4; i++) poly([[284 + i * 8, hy + 7], [287 + i * 8, hy + 13], [290 + i * 8, hy + 7]], '#fff6e0');
+    limb([[292, hy + 10], [282, hy + 17], [268, hy + 15], [262, hy + 19]], 4, 5, '#ff6f8a', 18);
+    rect(278, hy - 2, 4, 2, '#2a0a16');
+    closed(315, hy - 3, 5, '#2a0a16', true);
+    for (let i = 0; i < 3; i++) {
+      const q = (p.t * 0.45 + i / 3) % 1;
+      ell(278 + sin(q * 7 + i) * 4, hy - 8 - q * 40, 2 + q * 4, 2 + q * 3, q < 0.6 ? '#e8d8de99' : '#e8d8de44');
+    }
+    if (k >= 1) dizzy(316, hy - 24, p.t);
   },
 };

@@ -1,4 +1,4 @@
-import { G, W, H, sin, rng, rect, ell, poly, limb, gradient } from '../engine/pixels.js';
+import { R, G, W, H, sin, rng, rect, ell, poly, limb, gradient, ease, closed, zzz } from '../engine/pixels.js';
 
 /* A cat the size of the living room, against mice. */
 export const boss = {
@@ -395,5 +395,55 @@ export const boss = {
           ],
           '#f4f8ff',
         );
+  },
+  /** Asleep belly up, hugging its yarn. */
+  beaten(p) {
+    const k = ease(p.off / 0.8),
+      d = R((1 - k) * -50),
+      o = '#f0913a',
+      dk = '#b8562a',
+      w = '#fff1dc',
+      pink = '#ff9db0',
+      breath = sin(p.t * 1.8) * 2;
+    ell(380, 199, 98, 7, '#0005');
+    limb([[430, 182], [464, 192], [460, 166], [444, 162]], 11, 7, dk, 30);
+    limb([[430, 180], [462, 190], [458, 165], [444, 161]], 8, 5, o, 30);
+    ell(398, 172 + d, 58, 29 + breath, dk);
+    ell(396, 168 + d, 55, 26 + breath, o);
+    ell(394, 162 + d, 40, 19 + breath, w);
+    for (const [x, y] of [[428, 150], [416, 145]]) limb([[x, y + d], [x + 8, y + 10 + d], [x + 9, y + 22 + d]], 3, 1, '#c9682c', 14);
+    /* The paws in the air. */
+    for (const [x, sway] of [[368, 1], [424, -1]]) {
+      const lift = sin(p.t * 1.8 + x) * 1.5;
+      limb([[x, 156 + d], [x + sway * 4, 136 + d + lift]], 10, 9, o, 16);
+      ell(x + sway * 4, 133 + d + lift, 11, 9, w);
+      ell(x + sway * 4, 134 + d + lift, 4, 3, pink);
+    }
+    /* The head, on its side. */
+    const hx = 324,
+      hy = 166 + d;
+    poly([[hx - 34, hy - 6], [hx - 40, hy - 38], [hx - 12, hy - 22]], o);
+    poly([[hx - 31, hy - 12], [hx - 35, hy - 30], [hx - 18, hy - 20]], pink);
+    poly([[hx + 8, hy - 24], [hx + 34, hy - 38], [hx + 32, hy - 6]], o);
+    poly([[hx + 14, hy - 22], [hx + 29, hy - 31], [hx + 28, hy - 13]], pink);
+    ell(hx, hy, 37, 29, dk);
+    ell(hx - 1, hy - 2, 35, 27, o);
+    ell(hx - 8, hy + 12, 12, 9, w);
+    ell(hx + 8, hy + 12, 12, 9, w);
+    closed(hx - 15, hy - 3, 7, '#4a1c18', true);
+    closed(hx + 15, hy - 3, 7, '#4a1c18', true);
+    poly([[hx - 4, hy + 5], [hx + 4, hy + 5], [hx, hy + 10]], '#e8607c');
+    closed(hx - 4, hy + 13, 3, '#7a2f2a', true);
+    closed(hx + 4, hy + 13, 3, '#7a2f2a', true);
+    for (const s of [-1, 1])
+      for (let i = 0; i < 3; i++) limb([[hx + s * 14, hy + 10 + i * 3], [hx + s * 48, hy + 4 + i * 8]], 0.6, 0.6, '#ffffff', 26);
+    /* The ball of yarn, between its front paws. */
+    ell(370, 178 + d, 15, 15, '#2c8a78');
+    ell(369, 177 + d, 13, 13, '#46b8a0');
+    for (let i = -2; i < 3; i++) limb([[358, 178 + i * 5 + d], [370, 172 + i * 6 + d], [382, 178 + i * 5 + d]], 0.7, 0.7, '#2c8a78', 20);
+    limb([[378, 190 + d], [360, 200], [336, 196], [308, 204]], 0.8, 0.8, '#46b8a0', 60);
+    limb([[398, 184 + d], [382, 190 + d], [374, 184 + d]], 8, 8, o, 14);
+    ell(373, 184 + d, 9, 7, w);
+    if (k >= 1) zzz(hx + 6, hy - 40, p.t);
   },
 };

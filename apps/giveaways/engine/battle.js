@@ -26,8 +26,8 @@ const PAUSE = Number(params.get('fps')) > 0 ? 1000 / Number(params.get('fps')) :
  * The battle: the boss.js of its folder. `background()` and `weather(t)` paint the place, `draw(p)` the boss: p has the clock `t`, the wind-up
  * of an attack `wind`, and the attack itself `hit` (0 to 1), its `life` (0 to 1), and `off`, the seconds since the last blow (-1 before it).
  * `mouth(p)` is where its shots leave from, `core` where it is hit (or `core(p)`, for one that moves), `close` the height the camera looks at in
- * the duel, `music` the root note of its song, `fighters` one of KINDS, and `shot` one of SHOT. With `stays`, the last blow does not break it to
- * pieces: it draws its own end, with `off`. With `face(p)`, the boss is the streamer: it says where their picture goes, its size, and its turn.
+ * the duel, `music` the root note of its song, `fighters` one of KINDS, and `shot` one of SHOT. The last blow does not make a boss disappear: it
+ * stays beaten (`stays` marks the ones whose end was made before: no sparks, and the victory dims them more),, drawn by `beaten(p)` (or by `draw`, which sees `off`), also behind the victory, where `party(p)` may add something in front. With `face(p)`, the boss is the streamer: it says where their picture goes, its size, and its turn.
  * `weather` gets the same p.
  */
 let B;
@@ -84,6 +84,7 @@ const canvas = document.getElementById('battle'),
 const world = newCanvas(W, H),
   fx = newCanvas(W, H),
   layer = newCanvas(W, H),
+  party = newCanvas(W, H),
   back = newCanvas(W, H),
   sky = newCanvas(W, 1);
 let S;
@@ -113,7 +114,6 @@ const reset = () => {
     hurt: 0,
     shake: 0,
     flash: 0,
-    gone: false,
     off: -1,
     length: 30,
     size: 1,
@@ -128,7 +128,7 @@ const reset = () => {
 reset();
 
 /** What the boss is doing now, for its drawing. */
-const state = (more) => ({ t: S.clock, wind: S.wind, hit: S.hit, life: S.shown, off: S.off, ...more });
+const state = (more) => ({ t: S.clock, wind: S.wind, hit: S.hit, life: S.shown, off: S.off, won: S.phase === 'win', ...more });
 const core = () => (typeof B.core === 'function' ? B.core(state()) : B.core);
 
 const halton = (i, b) => {
@@ -693,33 +693,12 @@ const finish = (text) => {
   Sound.music('');
   Sound.shout();
 };
-/** The boss breaks into the pixels it is made of. */
+/** The boss falls: it does not go away, it stays beaten. */
 const explode = () => {
   S.off = 0;
   if (B.stays) return;
   const [cx, cy] = core();
-  paintBoss();
-  const px = layer.getImageData(0, 0, W, H).data;
-  for (let y = 0; y < H; y += 5)
-    for (let x = 0; x < W; x += 5) {
-      const i = (y * W + x) * 4;
-      if (px[i + 3] < 200) continue;
-      const a = Math.atan2(y - cy, x - cx),
-        v = 40 + Math.random() * 150;
-      S.parts.push({
-        x,
-        y,
-        vx: cos(a) * v,
-        vy: sin(a) * v - 70,
-        life: 1.6 + Math.random() * 1.6,
-        age: 0,
-        c: `rgb(${px[i]},${px[i + 1]},${px[i + 2]})`,
-        s: 5,
-        grav: 240,
-        floor: 190 + Math.random() * 70,
-      });
-    }
-  S.gone = true;
+  burst(cx, cy, 70, ['#ffffff', '#ffe08a', B.accent], 90, 0.9, 3, 60);
 };
 
 /** Who the boss is, for one with a `face`: { name, avatar }. Their picture goes on it once it loads. */
@@ -743,7 +722,7 @@ const nameOf = () => (B.face && streamer?.name) || B.names[lang];
 let stance = {};
 /** On the view, as the faces of the fighters: it keeps its detail. */
 const paintFace = (at, zoom) => {
-  if (!B.face || !portrait || S.gone) return;
+  if (!B.face || !portrait) return;
   const {
       at: [x, y],
       size,
@@ -785,7 +764,15 @@ const paintFace = (at, zoom) => {
 
 const paintBoss = () => {
   layer.clearRect(0, 0, W, H);
-  on(layer, () => B.draw(state()));
+  on(layer, () => (S.off >= 0 && B.beaten ? B.beaten(state()) : B.draw(state())));
+};
+/** What a beaten boss brings to the victory, in front of the dimmed battle. */
+const paintParty = () => {
+  layer.clearRect(0, 0, W, H);
+  on(layer, () => B.party(state()));
+  party.clearRect(0, 0, W, H);
+  stamp(party, layer);
+  view.drawImage(party.canvas, 0, 0, W * K, H * K);
 };
 const paintWorld = () => {
   const g = world;
@@ -797,12 +784,12 @@ const paintWorld = () => {
   g.drawImage(back.canvas, 0, 0);
   on(g, () => {
     B.weather(S.clock, state());
-    if (!S.gone) {
+    {
       paintBoss();
       const enter = S.phase === 'intro' ? ease(S.t / 1.4) : 1;
       const dy = R(lerp(26, 0, enter));
-      /* From the last blow until it breaks; one that throws its rider is then left alone, to be seen. */
-      const struck = S.phase === 'finish' && S.t > 1.7 && !(B.face && S.off >= 0);
+      /* From the last blow until it falls; then it is left alone, to be seen. */
+      const struck = S.phase === 'finish' && S.t > 1.7 && (S.off < 0 || (B.stays && !B.face));
       stance = {
         dy,
         dx: struck ? R((Math.random() - 0.5) * 6) : 0,
@@ -1234,7 +1221,8 @@ const draw = () => {
   }
   if (S.phase === 'win') {
     const k = ease(S.t * 2);
-    cover(`rgba(14,8,24,${0.72 * k})`);
+    /* Light enough to see how the boss ended. */
+    cover(`rgba(14,8,24,${(B.stays ? 0.72 : 0.4) * k})`);
     view.save();
     view.translate(cw / 2, 158 * K);
     for (let i = 0; i < 14; i++) {
@@ -1248,6 +1236,7 @@ const draw = () => {
       if (i === 0) view.rotate(S.t * 0.15);
     }
     view.restore();
+    if (B.party) paintParty();
     for (const p of S.parts) box(p.x, p.y, p.s, p.s, p.c);
     const hop = Math.abs(sin(S.t * 4)) * 9,
       s = 3.9;
