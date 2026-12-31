@@ -117,6 +117,37 @@ describe('the music player of the overlay', () => {
     expect(player.pauseVideo).toHaveBeenCalledTimes(2);
   });
 
+  it('closes the player after five minutes paused, and takes the song up where it was', async () => {
+    const player = await open();
+    player.events.onStateChange({ data: 1 });
+    vi.useFakeTimers();
+    music.apply(state({ paused: true }));
+    vi.advanceTimersByTime(4 * 60_000);
+    // Another state while paused does not start the count again.
+    music.apply(state({ paused: true, volume: 20 }));
+    vi.advanceTimersByTime(60_000);
+    expect(player.destroy).toHaveBeenCalled();
+    expect(layer()).toBeNull();
+    expect(send).toHaveBeenLastCalledWith({ type: 'MUSIC_PROGRESS', id: 1, seconds: 12.5 });
+    music.apply(state({ paused: true }));
+    expect(layer()).toBeNull();
+    vi.useRealTimers();
+    music.apply(state());
+    await vi.waitFor(() => expect(FakePlayer.all).toHaveLength(2));
+    FakePlayer.last.events.onReady();
+    expect(FakePlayer.last.loadVideoById).toHaveBeenCalledWith({ videoId: 'aaaaaaaaaa1', startSeconds: 12.5 });
+  });
+
+  it('keeps the player of a shorter pause', async () => {
+    const player = await open();
+    vi.useFakeTimers();
+    music.apply(state({ paused: true }));
+    vi.advanceTimersByTime(4 * 60_000);
+    music.apply(state());
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(player.destroy).not.toHaveBeenCalled();
+  });
+
   it('says what fails, and that the browser wants a click', async () => {
     const player = await open();
     player.events.onError({ data: 150 });
