@@ -15,7 +15,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     pool: 'forks',
-    setupFiles: ['tests/setup/env.ts', 'tests/setup/globalMocks.ts'],
+    setupFiles: ['tests/setup/env.ts', 'tests/setup/globalMocks.ts', 'tests/setup/waiting.ts'],
     restoreMocks: true,
     unstubEnvs: true,
     testTimeout: 15_000,
@@ -47,7 +47,10 @@ export default defineConfig({
           name: 'web',
           include: ['tests/web/**/*.test.{ts,tsx}'],
           environment: 'happy-dom',
-          setupFiles: ['tests/web/setup.ts'],
+          // The panel's iframes (overlay, alerts, battles) get their address and nothing is fetched: by default happy-dom
+          // reports an error for each.
+          environmentOptions: { happyDOM: { settings: { enableIframePageLoading: true, navigation: { disableChildFrameNavigation: true } } } },
+          setupFiles: ['tests/web/setup.ts', 'tests/setup/waiting.ts'],
           restoreMocks: true,
           unstubGlobals: true,
         },

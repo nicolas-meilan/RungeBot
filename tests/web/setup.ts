@@ -1,7 +1,7 @@
 import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import i18n from '../../apps/web/src/i18n';
-import { network } from './helpers';
+import { network, SESSION } from './helpers';
 
 // What Radix's select needs and happy-dom lacks: pointer capture and scrolling an option into view.
 Object.assign(Element.prototype, {
@@ -20,6 +20,8 @@ beforeAll(() => network.listen({ onUnhandledFrame: 'error' }));
 beforeEach(async () => {
   localStorage.clear();
   await i18n.changeLanguage('en');
+  // The mocked channels are new ones: without this the home page opens its first-run pack over whatever a test looks at.
+  for (const { id } of SESSION.channels) localStorage.setItem(`runge_bot_starter_pack_prompted:${id}`, '1');
 });
 afterEach(() => {
   // Vitest runs without globals, so Testing Library cannot unmount on its own.
