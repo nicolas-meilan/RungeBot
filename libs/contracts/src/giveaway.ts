@@ -156,3 +156,6 @@ export type GiveawayAction = z.infer<typeof giveawayActionSchema>;
 /** POST /giveaways/test */
 export const giveawayTestSchema = z.object({ battleId: z.string().max(40), language: giveawayLanguageSchema }).strict();
 export type GiveawayTest = z.infer<typeof giveawayTestSchema>;
+
+/** The same as the one of the core: with fewer the panel does not offer the fight. */
+export const MIN_GIVEAWAY_PEOPLE = 2;

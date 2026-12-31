@@ -1,6 +1,50 @@
-import { W, H, R, sin, cos, PI, lerp, rng, rect, ell, poly, along, limb, gradient } from '../engine/pixels.js';
+import { G, W, H, R, sin, cos, PI, lerp, rng, rect, ell, poly, along, limb, gradient, ease, clamp } from '../engine/pixels.js';
 
 /* A flying saucer that takes a cow away, against farmers. */
+/** The cow, at (378, cy), moving its legs. */
+const cow = (t, cy) => {
+  ell(378, cy, 15, 9, '#f4f0ea');
+  ell(384, cy - 2, 5, 4, '#2a2230');
+  ell(371, cy + 3, 4, 3, '#2a2230');
+  ell(361, cy - 5, 7, 6, '#f4f0ea');
+  ell(356, cy - 3, 4, 4, '#f0a6b8');
+  rect(360, cy - 7, 2, 2, '#1a1220');
+  rect(355, cy - 12, 2, 3, '#e8d8a0');
+  rect(364, cy - 12, 2, 3, '#e8d8a0');
+  ell(368, cy - 9, 3, 2, '#2a2230');
+  for (const [x, a] of [
+    [368, 1],
+    [374, -1],
+    [384, 1],
+    [389, -1],
+  ]) {
+    const q = sin(t * 7) * 2 * a;
+    limb(
+      [
+        [x, cy + 7],
+        [x + q, cy + 11],
+        [x + q * 1.5, cy + 15],
+      ],
+      1.6,
+      1.4,
+      '#e0d8d0',
+      8,
+    );
+    rect(x + q * 1.5 - 1, cy + 15, 3, 2, '#2a2230');
+  }
+  limb(
+    [
+      [392, cy - 3],
+      [398, cy - 8],
+      [401, cy - 3 + sin(t * 5) * 3],
+    ],
+    1,
+    1,
+    '#f4f0ea',
+    12,
+  );
+};
+
 export const boss = {
   close: 134,
   names: { es: 'Nave del Cerebrón', en: 'Brainiac Mothership' },
@@ -177,47 +221,7 @@ export const boss = {
       g = '#79d14a',
       gd = '#3f8a3a',
       gl = '#b6f07a';
-    const cy = 164 + sin(p.t * 1.1) * 7;
-    ell(378, cy, 15, 9, '#f4f0ea');
-    ell(384, cy - 2, 5, 4, '#2a2230');
-    ell(371, cy + 3, 4, 3, '#2a2230');
-    ell(361, cy - 5, 7, 6, '#f4f0ea');
-    ell(356, cy - 3, 4, 4, '#f0a6b8');
-    rect(360, cy - 7, 2, 2, '#1a1220');
-    rect(355, cy - 12, 2, 3, '#e8d8a0');
-    rect(364, cy - 12, 2, 3, '#e8d8a0');
-    ell(368, cy - 9, 3, 2, '#2a2230');
-    for (const [x, a] of [
-      [368, 1],
-      [374, -1],
-      [384, 1],
-      [389, -1],
-    ]) {
-      const q = sin(p.t * 7) * 2 * a;
-      limb(
-        [
-          [x, cy + 7],
-          [x + q, cy + 11],
-          [x + q * 1.5, cy + 15],
-        ],
-        1.6,
-        1.4,
-        '#e0d8d0',
-        8,
-      );
-      rect(x + q * 1.5 - 1, cy + 15, 3, 2, '#2a2230');
-    }
-    limb(
-      [
-        [392, cy - 3],
-        [398, cy - 8],
-        [401, cy - 3 + sin(p.t * 5) * 3],
-      ],
-      1,
-      1,
-      '#f4f0ea',
-      12,
-    );
+    if (p.off < 0) cow(p.t, 164 + sin(p.t * 1.1) * 7);
     s += 5;
     ell(372, 74 + s, 47, 42, '#24506a');
     ell(372, 74 + s, 45, 40, '#17364e');
@@ -306,5 +310,36 @@ export const boss = {
     }
     const e = claw[2];
     for (const a of [-1, 1]) limb([e, [e[0] + a * 9, e[1] + 7], [e[0] + a * 4, e[1] + 16]], 3, 1.2, l, 12);
+  },
+  /** It lets the cow go and flies away. */
+  beaten(p) {
+    const fall = ease(p.off / 0.7),
+      away = clamp((p.off - 0.5) / 1.5) ** 2;
+    if (away < 1) {
+      G.save();
+      G.translate(R(away * 170), R(-away * 230 + sin(p.t * 9) * 3));
+      this.draw(p);
+      for (let i = 0; i < 4; i++) {
+        const q = (p.t * 0.8 + i / 4) % 1;
+        ell(330 - q * 20, 110 - q * 30, 4 + q * 8, 4 + q * 7, q < 0.6 ? '#6b6f8499' : '#6b6f8444');
+      }
+      G.restore();
+    }
+    /* In the victory it is in front, not here. */
+    if (p.won) return;
+    ell(372, 204, 24, 4, '#0005');
+    cow(p.t * 0.6, lerp(164, 184, fall) - Math.abs(sin(p.t * 5)) * (fall >= 1 ? 6 : 0));
+  },
+  party(p) {
+    const hop = Math.abs(sin(p.t * 5)) * 7;
+    ell(136, 214, 40, 6, '#0006');
+    G.save();
+    G.translate(138, 186 - hop);
+    G.scale(1.8, 1.8);
+    G.translate(-378, -164);
+    cow(p.t, 164);
+    poly([[352, 152], [358, 138], [365, 153]], '#ff4f8a');
+    ell(358, 137, 3, 3, '#ffd75e');
+    G.restore();
   },
 };

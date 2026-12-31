@@ -2,7 +2,7 @@ import { Check, Gift, MonitorPlay, RotateCcw, Swords, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { VERSUS_BATTLE_ID } from '@runge-bot/contracts/battle';
-import type { Battle, Giveaway, GiveawayPerson } from '@runge-bot/contracts/giveaway';
+import { MIN_GIVEAWAY_PEOPLE, type Battle, type Giveaway, type GiveawayPerson } from '@runge-bot/contracts/giveaway';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { cn } from '../../ui/cn';
@@ -53,8 +53,8 @@ const SignUp = ({ giveaway: { count, command, phase, people }, actions }: { give
           {open ? <>{t('giveaways.joinWith')} <code className="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-[13px] text-accent">!{command}</code></> : t('giveaways.closed')}
         </p>
       </div>
-      <Button variant="primary" className={bigButton} disabled={!count || actions.pending} onClick={() => void actions.act({ action: 'fight' })}><Swords aria-hidden />{t('giveaways.fight')}</Button>
-      {count === 0 && <p className="m-0 text-sm text-fg-muted">{t('giveaways.empty')}</p>}
+      <Button variant="primary" className={bigButton} disabled={count < MIN_GIVEAWAY_PEOPLE || actions.pending} onClick={() => void actions.act({ action: 'fight' })}><Swords aria-hidden />{t('giveaways.fight')}</Button>
+      {count < MIN_GIVEAWAY_PEOPLE && <p className="m-0 text-sm text-fg-muted">{count ? t('giveaways.tooFew', { count: MIN_GIVEAWAY_PEOPLE }) : t('giveaways.empty')}</p>}
       <ul className="-mx-2 my-0 flex max-h-72 min-h-0 flex-1 list-none flex-col overflow-y-auto p-0">
         {people.map((person) => (
           <li key={person.id} className="flex items-center gap-3 px-2 py-1.5">

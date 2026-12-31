@@ -165,3 +165,31 @@ export const eye = (x, y, r, color, mad) => {
     '#150a12',
   );
 };
+
+/** A closed eye: a happy arc, or a sleeping one with `down`. */
+export const closed = (x, y, r, c, down = false) => {
+  for (let i = -r; i <= r; i++) rect(x + i, y + (down ? 1 : -1) * R((1 - (i * i) / (r * r)) * r * 0.55), 2, 2, c);
+};
+/** Little Zs that go up, from somebody asleep. */
+export const zzz = (x, y, t, c = '#ffffff') => {
+  for (let i = 0; i < 3; i++) {
+    const k = (t * 0.4 + i / 3) % 1,
+      s = R(5 + k * 6),
+      a = R(x + k * 26 + sin(k * 6) * 4),
+      b = R(y - k * 46);
+    rect(a, b, s, 2, c);
+    for (let j = 0; j < s - 2; j++) rect(a + s - 2 - j, b + 2 + (j * (s - 3)) / (s - 2), 2, 2, c);
+    rect(a, b + s - 1, s, 2, c);
+  }
+};
+/** Stars that turn around a dizzy head. */
+export const dizzy = (x, y, t, r = 26) => {
+  for (let i = 0; i < 4; i++) {
+    const a = t * 4 + (i * PI) / 2,
+      px = x + cos(a) * r,
+      py = y + sin(a) * r * 0.25;
+    rect(px - 3, py, 7, 1, '#fff2ae');
+    rect(px, py - 3, 1, 7, '#fff2ae');
+    rect(px - 1, py - 1, 3, 3, '#ffd75e');
+  }
+};

@@ -277,6 +277,7 @@ const Y = 214;
 const finish = (text) => {
   S.text = text;
   go('heal');
+  S.flash = 1;
   Sound.music('');
   Sound.awaken();
 };
@@ -715,45 +716,6 @@ const patient = (f, x, y) => {
   box(x + 57, y - 27, 26, 25, '#0b0712');
   view.drawImage(f.look.face(), (x + 59) * K, (y - 25) * K, 22 * K, 21 * K);
 };
-/** Wrapped up like a mummy, from the helmet to the boots; only the picture stays bare. */
-const mummy = (f, x, y, s, pose) => {
-  const sprite = f.look.frame(pose, true),
-    q = sprite.width / SW || 1;
-  const wrapped = newCanvas(sprite.width, sprite.height);
-  wrapped.drawImage(sprite, 0, 0);
-  wrapped.globalCompositeOperation = 'source-atop';
-  wrapped.fillStyle = 'rgba(239,230,204,.8)';
-  wrapped.fillRect(0, 0, sprite.width, sprite.height);
-  for (let i = 0; i < 28; i++) {
-    const at = 1 + i * 1.25,
-      tilt = [1.6, -1.1, -1.2, 0, 0.9][i % 5];
-    wrapped.strokeStyle = i % 2 ? '#8d7e58' : '#fffaea';
-    wrapped.lineWidth = (i % 2 ? 0.45 : 0.6) * q;
-    wrapped.beginPath();
-    wrapped.moveTo(0, (at - tilt) * q);
-    wrapped.lineTo(sprite.width, (at + tilt) * q);
-    wrapped.stroke();
-  }
-  oval(x, y, 7 * s, 2.2 * s, '#0006');
-  const X = x - FX * s,
-    top = y - FY * s;
-  view.drawImage(wrapped.canvas, X * K, top * K, SW * s * K, SH * s * K);
-  for (const [ex, ey, dir] of [
-    [-8, -14, -1],
-    [8, -8, 1],
-  ]) {
-    const swing = sin(S.clock * 5 + ex) * 2;
-    box(x + ex * s + (dir < 0 ? -6 * s : 0), y + ey * s, 6 * s, 1.6 * s, '#efe6cc');
-    box(x + ex * s + dir * 6 * s - (dir < 0 ? 0 : 1.6 * s), y + ey * s, 1.6 * s, (5 + swing) * s, '#efe6cc');
-  }
-  const fx = X + 5 * s,
-    fy = top + 5 * s;
-  box(fx, fy, 15 * s, 15 * s, '#0b0712');
-  box(fx + 0.5 * s, fy + 0.5 * s, 14 * s, 14 * s, '#efe6cc');
-  view.imageSmoothingEnabled = true;
-  view.drawImage(f.look.face(), (fx + s) * K, (fy + s) * K, 13 * s * K, 13 * s * K);
-  view.imageSmoothingEnabled = false;
-};
 /** The soul of who did not write: their picture, throwing red energy. With less `left`, it goes. */
 const soul = (f, x, y, r, left = 1) => {
   if (left <= 0) return;
@@ -939,7 +901,8 @@ const paintHeal = () => {
     dim(0.6);
     wagon(x + 88, Y - 52, false);
     aura(x + 16, Y - 30, 90, '#7fdc6b88');
-    mummy(champ, x + 16, Y - hop, 2.8, R(t * 5) % 2 ? 4 : 0);
+    /* Back on their feet, as they always looked: the flash covers getting up from the stretcher. */
+    man(champ, x + 16, Y - hop, { s: 2.8, pose: R(t * 5) % 2 ? 4 : 0, big: true });
     doctor(x - 56, Y + 8, { cheer: Math.abs(sin(t * 6 + 1)) * 8 + 1 });
     doctor(x + 106, Y + 10, { flip: true, cheer: Math.abs(sin(t * 6 + 2)) * 8 + 1 });
     text(champ.name, x + 16, Y + 24, 13, '#fff', { max: 110 });
@@ -1027,7 +990,7 @@ const paintWin = () => {
     view.fill();
   }
   view.restore();
-  mummy(champ, W / 2, 206 - Math.abs(sin(t * 4)) * 9, 3.9, R(t * 4) % 2 ? 4 : 0);
+  man(champ, W / 2, 206 - Math.abs(sin(t * 4)) * 9, { s: 3.9, pose: R(t * 4) % 2 ? 4 : 0, big: true });
   const r = rng(3);
   for (let i = 0; i < 90; i++) {
     const x = r() * W,

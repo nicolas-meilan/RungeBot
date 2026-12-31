@@ -148,7 +148,9 @@ describe('the fight', () => {
 
   it('needs somebody, draws them all, and waits for the battle cry of the last one', async () => {
     await open();
-    await expect(giveaways.fight(OWNER_USER_ID)).rejects.toThrow('Nobody joined yet.');
+    await expect(giveaways.fight(OWNER_USER_ID)).rejects.toThrow('A giveaway needs at least 2 people.');
+    await join(1);
+    await expect(giveaways.fight(OWNER_USER_ID)).rejects.toThrow('A giveaway needs at least 2 people.');
     await join(10);
     await giveaways.fight(OWNER_USER_ID);
     const fight = await current();
@@ -206,7 +208,11 @@ describe('the fight', () => {
       await pass((await current()).fightSeconds);
       await giveaways.decide(OWNER_USER_ID, false);
       await expect(current()).resolves.toMatchObject({ phase: 'lost', finalist: { name: next } });
-      if (next === 'User1') await giveaways.fight(OWNER_USER_ID);
+      if (next === 'User1') {
+        await giveaways.fight(OWNER_USER_ID);
+        // Alone: no minute of fighting, only the scene before writing.
+        await expect(current()).resolves.toMatchObject({ phase: 'fight', fightSeconds: 11, finalist: { name: 'User2' } });
+      }
     }
     await expect(giveaways.fight(OWNER_USER_ID)).rejects.toThrow('Nobody is left for a rematch.');
     await giveaways.finish(OWNER_USER_ID);
@@ -215,7 +221,7 @@ describe('the fight', () => {
 
   it('ends by itself without the battle cry, and the streamer can decide for the finalist', async () => {
     await open({ crySeconds: 0 });
-    await join(1);
+    await join(2);
     await giveaways.fight(OWNER_USER_ID);
     const { fightSeconds } = await current();
     await expect(pass(fightSeconds)).resolves.toBe(false);
@@ -223,10 +229,10 @@ describe('the fight', () => {
     await expect(current()).resolves.toMatchObject({ phase: 'won', finalist: { name: 'User0' } });
     await giveaways.again(OWNER_USER_ID, 'a mouse');
     await expect(current()).resolves.toMatchObject({ prize: 'a mouse', phase: 'open', command: 'join' });
-    await expect(giveaways.countPeople(await current())).resolves.toBe(1);
+    await expect(giveaways.countPeople(await current())).resolves.toBe(2);
     await giveaways.cancel(OWNER_USER_ID);
     await open();
-    await join(1);
+    await join(2);
     await fightUntilCry();
     await giveaways.decide(OWNER_USER_ID, true);
     await expect(current()).resolves.toMatchObject({ phase: 'won', cry: null });
@@ -234,7 +240,7 @@ describe('the fight', () => {
 
   it('gives the time to write again after a restart', async () => {
     await open();
-    await join(1);
+    await join(2);
     await fightUntilCry();
     now += 40_000;
     await giveaways.restartCry(OWNER_USER_ID);

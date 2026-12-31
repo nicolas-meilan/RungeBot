@@ -93,7 +93,7 @@ export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> =
   [/^The prize has at most (?<max>\d+) characters\.$/, 'giveawayPrizeLength'],
   [/^Another giveaway goes on\. Finish it first\.$/, 'giveawayAnother'],
   [/^(?:The giveaway already moved on|There is no giveaway)\.$/, 'giveawayMoved'],
-  [/^Nobody joined yet\.$/, 'giveawayNobody'],
+  [/^A giveaway needs at least 2 people\.$/, 'giveawayTooFew'],
   [/^Nobody is left for a rematch\.$/, 'giveawayNobodyLeft'],
   [/^That person is no longer in the giveaway\.$/, 'giveawayPersonGone'],
   [/^That battle is no longer available\. Choose another\.$/, 'giveawayBattleGone'],

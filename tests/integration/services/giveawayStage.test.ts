@@ -182,7 +182,7 @@ describe('the clock of a giveaway', () => {
     const stage = start();
     for (const [battle, wait] of [[{ id: 'dragon', url: 'https://rungebot.app/giveaways/dragon/' }, 5000], [null, 0]] as const) {
       await open({ battle });
-      await join(1);
+      await join(2);
       await giveaways.fight(OWNER_USER_ID);
       await getBootedRepos().giveaways.setPhase((await giveaways.getCurrent(OWNER_USER_ID))!.id, ['fight'], 'cry', Date.now());
       await giveaways.decide(OWNER_USER_ID, true);
@@ -192,7 +192,7 @@ describe('the clock of a giveaway', () => {
         expect(said()).toEqual([]);
         await pass(wait);
       }
-      expect(said()).toEqual(['🏆 @User0 wins Key!']);
+      expect(said()).toEqual([expect.stringMatching(/^🏆 @User[01] wins Key!$/)]);
       announce.mockClear();
     }
   });

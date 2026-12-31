@@ -3,7 +3,7 @@ import { normalizeAllowedRoles } from '../actions/userRoles';
 import { MUSIC_COMMAND, MUSIC_SHORTCUT_NAMES } from '../configuration/musicCommands';
 import { stripCommandPrefix } from '../configuration/commandPrefix';
 import {
-  GIVEAWAY_CRY_SECONDS, GiveawayError, MAX_GIVEAWAY_COMMAND_LENGTH, MAX_GIVEAWAY_CRY_LENGTH, MAX_GIVEAWAY_PEOPLE, MAX_GIVEAWAY_PRIZE_LENGTH, MAX_GIVEAWAY_SECONDS, MIN_GIVEAWAY_SECONDS, VERSUS_BATTLE_ID, VERSUS_REMATCH_SECONDS,
+  GIVEAWAY_CRY_SECONDS, GiveawayError, MAX_GIVEAWAY_COMMAND_LENGTH, MAX_GIVEAWAY_CRY_LENGTH, MAX_GIVEAWAY_PEOPLE, MAX_GIVEAWAY_PRIZE_LENGTH, MAX_GIVEAWAY_SECONDS, MIN_GIVEAWAY_PEOPLE, MIN_GIVEAWAY_SECONDS, VERSUS_BATTLE_ID, VERSUS_REMATCH_SECONDS,
   type Giveaway, type GiveawayEntry, type GiveawayPerson, type GiveawayPhase, type GiveawaySettings, type PastGiveaway,
 } from '../domain/giveaway';
 import { isChatName } from '../domain/names';
@@ -13,6 +13,8 @@ import { isBuiltinChatCommandAlias } from './commands';
 
 /** Everybody already saw the long one. */
 const REMATCH_SECONDS = MIN_GIVEAWAY_SECONDS;
+/** When one person is left for the rematch there is nobody to fight: only what the page shows before asking them to write. */
+const LONE_REMATCH_SECONDS = 11;
 /** Without a battle on the screen nobody has anything to look at. */
 const CHAT_FIGHT_SECONDS = 5;
 /** From the duel to the victory when nobody has to write: the page needs it (FINAL_BLOW_SECONDS of the contracts). */
@@ -122,8 +124,9 @@ export const createGiveawayService = (
     requireChange(await giveaways.startFight(id, [phase], (everybody) => {
       const people = everybody.filter((person) => phase !== 'lost' || person !== finalist?.id);
       if (!people.length && phase === 'lost') throw new GiveawayError('Nobody is left for a rematch.');
-      if (!people.length) throw new GiveawayError('Nobody joined yet.');
-      const seconds = !battle ? CHAT_FIGHT_SECONDS : phase === 'lost' ? REMATCH_SECONDS : durationSeconds;
+      if (phase !== 'lost' && people.length < MIN_GIVEAWAY_PEOPLE) throw new GiveawayError('A giveaway needs at least 2 people.');
+      const rematch = people.length === 1 ? LONE_REMATCH_SECONDS : REMATCH_SECONDS;
+      const seconds = !battle ? CHAT_FIGHT_SECONDS : phase === 'lost' ? rematch : durationSeconds;
       return { order: shuffle(people), seconds };
     }, now()));
   };

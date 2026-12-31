@@ -29,6 +29,8 @@ export const MAX_GIVEAWAY_COMMAND_LENGTH = 25;
 export const MAX_GIVEAWAY_CRY_LENGTH = 200;
 /** Enough for any chat, and it keeps the draw quick. */
 export const MAX_GIVEAWAY_PEOPLE = 20_000;
+/** With fewer there is no giveaway: nothing to draw. */
+export const MIN_GIVEAWAY_PEOPLE = 2;
 /** The times the finalist may have to write; 0: they do not have to. */
 export const GIVEAWAY_CRY_SECONDS: readonly number[] = [0, 30, 45, 60];
 /** How long a fight may last until one is left; the battle cry comes after it. */
