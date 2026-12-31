@@ -30,7 +30,7 @@ export class TimersController {
     @Param('name') name: string,
     @Body(new ZodBody(saveTimerSchema)) body: SaveTimer,
   ): Promise<Timer> {
-    const timer = await runUseCase(() => this.services.timers.addTimer(channel.databaseId, name, body.intervalMinutes, body.action, body.description));
+    const timer = await runUseCase(() => this.services.timers.addTimer(channel.databaseId, name, body.intervalMinutes, body.action, body.description, body.minChatLines));
     await this.changes.timersChanged(channel.databaseId);
     return timer;
   }

@@ -10,15 +10,16 @@ export const createChatTimerRepository = (db: Database): ChatTimerRepository => 
   );
 
   const selectTimers = (channelId: number) => kysely.selectFrom('chat_timer')
-    .select(['name', 'interval_minutes as intervalMinutes', 'action', 'description'])
+    .select(['name', 'interval_minutes as intervalMinutes', 'min_chat_lines as minChatLines', 'action', 'description'])
     .where('user_id', '=', channelId);
 
-  const addChatTimer = async (channelId: number, { name, intervalMinutes, action, description }: ChatTimer): Promise<void> => {
+  const addChatTimer = async (channelId: number, { name, intervalMinutes, minChatLines, action, description }: ChatTimer): Promise<void> => {
     if (!await channelExists(channelId)) throw new ChatTimerError('The broadcaster is not set up to save timers.');
     await kysely.insertInto('chat_timer')
-      .values({ user_id: channelId, name, interval_minutes: intervalMinutes, action, description })
+      .values({ user_id: channelId, name, interval_minutes: intervalMinutes, min_chat_lines: minChatLines, action, description })
       .onConflict((conflict) => conflict.columns(['user_id', 'name']).doUpdateSet((eb) => ({
         interval_minutes: eb.ref('excluded.interval_minutes'),
+        min_chat_lines: eb.ref('excluded.min_chat_lines'),
         action: eb.ref('excluded.action'),
         description: eb.ref('excluded.description'),
       })))

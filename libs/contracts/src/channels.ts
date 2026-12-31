@@ -144,6 +144,7 @@ export type SaveEvent = z.infer<typeof saveEventSchema>;
 export const timerSchema = z.object({
   name: z.string(),
   intervalMinutes: z.number().int(),
+  minChatLines: z.number().int(),
   action: z.string(),
   description: z.string(),
 });
@@ -152,6 +153,7 @@ export type Timer = z.infer<typeof timerSchema>;
 /** PUT /timers/:name */
 export const saveTimerSchema = z.object({
   intervalMinutes: z.number().int(),
+  minChatLines: z.number().int().optional(),
   action: text,
   description: z.string().max(500).optional(),
 });

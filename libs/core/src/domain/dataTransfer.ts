@@ -45,6 +45,7 @@ export type ExportedReaction = {
 export type ExportedTimer = {
   name: string;
   intervalMinutes: number;
+  minChatLines: number;
   action: string;
   description: string;
 };

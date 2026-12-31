@@ -2,6 +2,8 @@
 export type ChatTimer = {
   name: string;
   intervalMinutes: number;
+  /** Chat messages of the last minutes it needs to speak; 0 speaks always. */
+  minChatLines: number;
   action: string;
   description: string;
 };

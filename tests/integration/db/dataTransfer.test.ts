@@ -72,7 +72,7 @@ describe('parseExportedData', () => {
     });
     expect(parsed.reactions).toEqual([{ phrases: ['hola', 'buenas noches'], action: '¡Hola!', description: '', cooldownSeconds: 60 }]);
     expect(parsed.events).toEqual([{ sourceType: 'eventsub', eventKey: 'onsub', action: 'Gracias!', description: 'sub' }]);
-    expect(parsed.timers).toEqual([{ name: 'follow_me', intervalMinutes: 15, action: 'Seguime', description: '' }]);
+    expect(parsed.timers).toEqual([{ name: 'follow_me', intervalMinutes: 15, minChatLines: 0, action: 'Seguime', description: '' }]);
     expect(parsed.lists[0]).toEqual({
       name: 'cola_de_juego',
       isAvailable: false,
@@ -186,7 +186,7 @@ describe('import and export', () => {
       ],
       reactions: [{ phrases: ['hola', 'buenas noches'], action: '¡Hola!', description: '', cooldownSeconds: 60 }],
       events: [{ sourceType: 'eventsub', eventKey: 'onsub', action: 'Gracias!', description: 'sub' }],
-      timers: [{ name: 'follow_me', intervalMinutes: 15, action: 'Seguime', description: '' }],
+      timers: [{ name: 'follow_me', intervalMinutes: 15, minChatLines: 0, action: 'Seguime', description: '' }],
       lists: [{
         name: 'cola_de_juego',
         isAvailable: false,

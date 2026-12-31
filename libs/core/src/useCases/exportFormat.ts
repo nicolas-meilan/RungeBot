@@ -31,7 +31,7 @@ import { MUSIC_PROVIDERS } from '../services/music/providers';
 import { fitMusicLayout, validateMusicLayout, validateMusicSettings } from './music';
 import { normalizeReactionText } from '../services/reactionMatcher';
 import { DEFAULT_REACTION_COOLDOWN_SECONDS, normalizeReactionPhrases, validateReactionCooldown, validateReactionTexts } from './reactions';
-import { normalizeChatTimerName, parseChatTimerMinutes, validateChatTimerTexts } from './timers';
+import { normalizeChatTimerName, parseChatTimerChatLines, parseChatTimerMinutes, validateChatTimerTexts } from './timers';
 
 type DefaultValues = Record<string, string | string[]>;
 
@@ -227,10 +227,12 @@ const parseTimer = (entry: unknown, seen: Set<string>): ExportedTimer => {
   const intervalMinutes = parseChatTimerMinutes(entry.intervalMinutes);
   const action = sanitizeChatMessageText(entry.action).trim();
   const description = sanitizeChatMessageText(entry.description || '').trim();
+  // Files from before this setting have none.
+  const minChatLines = parseChatTimerChatLines((entry.minChatLines ?? 0) as number);
   validateChatTimerTexts(action, description);
   if (seen.has(name)) throw new Error(`Timer "${name}" is repeated.`);
   seen.add(name);
-  return { name, intervalMinutes, action, description };
+  return { name, intervalMinutes, minChatLines, action, description };
 };
 
 const parseList = (entry: unknown, seen: Set<string>): ExportedList => {

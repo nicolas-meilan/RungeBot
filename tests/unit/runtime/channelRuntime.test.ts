@@ -20,6 +20,8 @@ const { fakePart } = vi.hoisted(() => ({
 
     async start() { parts.calls.push(`start ${kind}`); }
 
+    noteChatMessage() {}
+
     stop() { parts.calls.push(`stop ${kind}`); }
   },
 }));

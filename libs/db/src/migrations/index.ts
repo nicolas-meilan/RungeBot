@@ -34,6 +34,7 @@ import { musicCooldownMigration } from './032_music_cooldown';
 import { giveawaysMigration } from './033_giveaways';
 import { giveawayDurationMigration } from './034_giveaway_duration';
 import { commandCounterMigration } from './035_command_counter';
+import { timerMinChatLinesMigration } from './036_timer_min_chat_lines';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
 export const INITIAL_MIGRATION = '001_initial';
@@ -78,4 +79,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '033_giveaways': giveawaysMigration,
   '034_giveaway_duration': giveawayDurationMigration,
   '035_command_counter': commandCounterMigration,
+  '036_timer_min_chat_lines': timerMinChatLinesMigration,
 };

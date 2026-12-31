@@ -187,7 +187,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       description: row.description,
     }));
     const timers: ExportedTimer[] = await kysely.selectFrom('chat_timer')
-      .select(['name', 'interval_minutes as intervalMinutes', 'action', 'description'])
+      .select(['name', 'interval_minutes as intervalMinutes', 'min_chat_lines as minChatLines', 'action', 'description'])
       .where('user_id', '=', userId)
       .orderBy(sql`rowid`)
       .execute();
@@ -551,7 +551,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       }
       for (const timer of data.timers) {
         const { numInsertedOrUpdatedRows } = await trx.insertInto('chat_timer')
-          .values({ user_id: userId, name: timer.name, interval_minutes: timer.intervalMinutes, action: timer.action, description: timer.description })
+          .values({ user_id: userId, name: timer.name, interval_minutes: timer.intervalMinutes, min_chat_lines: timer.minChatLines, action: timer.action, description: timer.description })
           .onConflict((conflict) => conflict.doNothing())
           .executeTakeFirstOrThrow();
         summary.timers[numInsertedOrUpdatedRows ? 'added' : 'skipped'] += 1;

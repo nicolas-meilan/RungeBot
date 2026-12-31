@@ -14,7 +14,7 @@ const MINUTE = 60 * 1000;
 
 beforeEach(async () => {
   await bootApp();
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   chat = createFakeChat();
   channel = createTestChannel({ stream: { isOnline: true } });
   const { ChatTimerScheduler } = await import('@runge-bot/core/services/chatTimers');
@@ -68,6 +68,28 @@ describe('chat timers', () => {
     await vi.waitFor(() => expect(chat.messages()).toEqual(['hola']));
   });
 
+  it('skips its turn until the chat of the last 5 minutes has enough messages', async () => {
+    await getBootedServices().timers.addTimer(OWNER_USER_ID, 'uno', 10, 'hola', '', 2);
+    await scheduler.start();
+    scheduler.noteChatMessage();
+    scheduler.noteChatMessage();
+    // Both are older than 5 minutes when the timer is due.
+    await advanceMinutes(10);
+    expect(chat.say).not.toHaveBeenCalled();
+    await advanceMinutes(8);
+    scheduler.noteChatMessage();
+    scheduler.noteChatMessage();
+    await advanceMinutes(2);
+    await vi.waitFor(() => expect(chat.messages()).toEqual(['hola']));
+  });
+
+  it('keeps the minimum of chat messages of a timer replaced without one', async () => {
+    const { timers } = getBootedServices();
+    await timers.addTimer(OWNER_USER_ID, 'uno', 1, 'hola', '', 5);
+    await expect(timers.addTimer(OWNER_USER_ID, 'uno', 2, 'chau')).resolves.toMatchObject({ minChatLines: 5 });
+    await expect(timers.addTimer(OWNER_USER_ID, 'uno', 2, 'chau', '', -1)).rejects.toThrow('between 0 and 1000');
+  });
+
   it('reloads the timers, replacing the old intervals', async () => {
     await getBootedServices().timers.addTimer(OWNER_USER_ID, 'uno', 1, 'viejo');
     await scheduler.start();
@@ -87,7 +109,7 @@ describe('chat timers', () => {
 
   it('logs failing actions and keeps the timer running', async () => {
     // Stored as if !noexiste had been removed after the timer was added.
-    await getBootedRepos().chatTimers.addChatTimer(OWNER_USER_ID, { name: 'roto', intervalMinutes: 1, action: '{command=(!noexiste)}', description: '' });
+    await getBootedRepos().chatTimers.addChatTimer(OWNER_USER_ID, { name: 'roto', intervalMinutes: 1, action: '{command=(!noexiste)}', description: '', minChatLines: 0 });
     await scheduler.start();
     await advanceMinutes(1);
     await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith(expect.stringMatching(/^Failed to execute chat timer "roto": /)));

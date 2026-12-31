@@ -3,17 +3,29 @@ import { ChannelContext, ChannelTimers } from '../domain/channel';
 import { executeChatEventAction } from '../commandDispatcher';
 import { TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import { ChatTimer } from '../domain/timers';
+import { MAX_CHAT_TIMER_CHAT_LINES } from '../useCases/timers';
 import logger from '../utils/logger';
+
+/** How far back a timer looks for chat messages, as Nightbot does. */
+const CHAT_LINES_WINDOW_MS = 5 * 60 * 1000;
 
 /** The stored timers of one channel, each on its own interval. */
 export class ChatTimerScheduler implements ChannelTimers {
   private readonly scheduled = new Map<string, ReturnType<typeof setInterval>>();
   private running = false;
+  /** When the last chat messages arrived, oldest first. */
+  private chatLines: number[] = [];
 
   public constructor(
     private readonly chat: ChatPort,
     private readonly channel: ChannelContext,
   ) {}
+
+  /** A viewer (not the bot) wrote in the chat. */
+  public noteChatMessage(): void {
+    this.chatLines.push(Date.now());
+    if (this.chatLines.length > MAX_CHAT_TIMER_CHAT_LINES) this.chatLines.shift();
+  }
 
   /** Schedules the stored timers. Errors are logged: the channel runs without timers until a reload works. */
   public async start(): Promise<void> {
@@ -58,6 +70,10 @@ export class ChatTimerScheduler implements ChannelTimers {
     const { chat, channel } = this;
     // Timers only speak while the stream is live, like the old follow/prime reminders.
     if (!channel.stream.isOnline) return;
+    // A quiet chat: this turn is skipped, so the bot does not talk to itself.
+    const since = Date.now() - CHAT_LINES_WINDOW_MS;
+    this.chatLines = this.chatLines.filter((time) => time > since);
+    if (this.chatLines.length < timer.minChatLines) return;
 
     try {
       await executeChatEventAction({

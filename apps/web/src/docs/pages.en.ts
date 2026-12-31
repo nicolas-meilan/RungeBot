@@ -817,7 +817,7 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
     blocks: [
       { type: 'paragraph', text: 'A timer runs an action every given number of minutes, **only while the stream is live**.' },
       { type: 'heading', id: 'create', text: 'Create a timer' },
-      { type: 'list', ordered: true, items: ['In **Timers → New timer**, a **name** (lowercase letters, numbers, and `_`; it cannot change later).', 'The **minutes**: from 1 to 1440.', 'The **action**: like an event\'s (a template, a request, or `{command=(!alias)}`). `{TIMER_NAME}` is the timer\'s name.'] },
+      { type: 'list', ordered: true, items: ['In **Timers → New timer**, a **name** (lowercase letters, numbers, and `_`; it cannot change later).', 'The **minutes**: from 1 to 1440.', 'The **minimum chat messages** (optional): with fewer in the last 5 minutes, that turn is skipped, so the bot does not talk to itself. 0 always sends it.', 'The **action**: like an event\'s (a template, a request, or `{command=(!alias)}`). `{TIMER_NAME}` is the timer\'s name.'] },
       {
         type: 'example',
         online: true,
