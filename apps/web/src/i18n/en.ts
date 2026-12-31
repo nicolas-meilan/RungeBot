@@ -720,6 +720,12 @@ export const en = {
     anyMessage: 'Any message works: it appears on the screen as their battle cry.',
     present: 'They are here, give them the win',
     absent: 'They are not here, the boss wins',
+    versus: {
+      cryHint: 'The last one standing is badly hurt and has to write in the chat to be saved. If they do not, they die and the others fight again.',
+      absent: 'Not here, does not make it',
+      lost: 'Did not make it',
+      fury: 'The rematch begins by itself.',
+    },
     lost: 'The boss won',
     lostText: '{{name}} did not write in time.',
     rematch: 'Rematch without {{name}}',

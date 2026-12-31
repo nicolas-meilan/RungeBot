@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BattleStage } from '@runge-bot/contracts/battle';
+import { VERSUS_BATTLE_ID } from '@runge-bot/contracts/battle';
 import { UserRole } from '@runge-bot/core/actions/userRoles';
-import type { GiveawaySettings } from '@runge-bot/core/domain/giveaway';
+import { VERSUS_BATTLE_ID as CORE_VERSUS, VERSUS_REMATCH_SECONDS, type GiveawaySettings } from '@runge-bot/core/domain/giveaway';
 import type { GiveawayService } from '@runge-bot/core/useCases/giveaways';
 import type { OverlayConnection } from '../../../apps/server/src/services/botEvents';
 import type { GiveawayStage as Stage, GiveawayStageOptions } from '../../../apps/server/src/services/giveawayStage';
@@ -278,5 +279,43 @@ describe('the faces of who joined', () => {
     stage.sync(OWNER_USER_ID);
     await pass(1000);
     expect(fetchAvatars).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('chat vs chat', () => {
+  const versus = { id: VERSUS_BATTLE_ID, url: 'https://rungebot.app/giveaways/versus/' };
+  const current = async () => (await giveaways.getCurrent(OWNER_USER_ID))!;
+
+  it('begins the rematch by itself after a defeat, until nobody else is left', async () => {
+    expect(VERSUS_BATTLE_ID).toBe(CORE_VERSUS);
+    const stage = start();
+    await open({ battle: versus });
+    await join(2);
+    await giveaways.fight(OWNER_USER_ID);
+    stage.sync(OWNER_USER_ID);
+    await pass(1000);
+    const { finalist } = await current();
+
+    await pass(107_000);
+    expect((await current()).phase).toBe('lost');
+    await pass(VERSUS_REMATCH_SECONDS * 1000 + 1000);
+    expect(await current()).toMatchObject({ phase: 'fight', round: 2, fallen: { name: finalist!.name } });
+    expect(said()).toContainEqual(expect.stringContaining('badly hurt'));
+    expect(said()).toContainEqual(expect.stringContaining('did not make it'));
+
+    // Only the second one is left: their defeat is the end of it, and nothing keeps trying.
+    await pass(200_000);
+    expect(await current()).toMatchObject({ phase: 'lost', round: 2 });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('waits for the streamer after a defeat against a boss', async () => {
+    const stage = start();
+    await open();
+    await join(2);
+    await giveaways.fight(OWNER_USER_ID);
+    stage.sync(OWNER_USER_ID);
+    await pass(200_000);
+    expect(await current()).toMatchObject({ phase: 'lost', round: 1 });
   });
 });

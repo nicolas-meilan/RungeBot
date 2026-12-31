@@ -13,6 +13,11 @@ export const isGiveawayError = (error: unknown): error is GiveawayError => error
 
 export type GiveawayLanguage = 'es' | 'en';
 
+/** Chat vs chat, the battle of the website without a boss: its defeat is told otherwise, and its rematch begins by itself. */
+export const VERSUS_BATTLE_ID = 'versus';
+/** From that defeat to its rematch: the page shows the soul of who did not write. */
+export const VERSUS_REMATCH_SECONDS = 8;
+
 /**
  * `open` and `closed` are the sign-up; `fight` ends in `cry` (the finalist has to write) or in `won`; `lost` waits for a
  * rematch or for its end.

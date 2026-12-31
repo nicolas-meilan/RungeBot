@@ -10,6 +10,8 @@ Viewers join with a command, everybody who joined fights a boss in the overlay, 
 4. **Result.** Victory, or, when the finalist wrote nothing in time, **the boss wins** and there is no winner. The defeat stays on the screen, with sad music, until the rematch or the end of the giveaway; alerts show again.
 5. **Rematch.** After a defeat, the streamer can repeat the giveaway without that person and without a new sign-up: "The sacrifice of X was not in vain. The true power of the chat has awakened", everybody else comes back glowing, and the fight lasts a minute.
 
+**Chat vs chat** (`versus`) has no boss: everybody fights everybody, the last two land the last blow at once, and the one who stays is badly hurt and has to write to be saved. After a defeat the rematch begins by itself, 8 seconds later. Its page is `engine/melee.js`, with the same messages as the others.
+
 ## Decisions
 
 | Topic | Decision | Why |

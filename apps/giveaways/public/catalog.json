@@ -18,6 +18,14 @@
       "thumbnail": "https://rungebot.app/giveaways/kraken/thumbnail.webp"
     },
     {
+      "id": "versus",
+      "contract": 1,
+      "name": { "es": "Chat contra chat", "en": "Chat vs chat" },
+      "fighters": { "es": "Guerreros", "en": "Warriors" },
+      "url": "https://rungebot.app/giveaways/versus/",
+      "thumbnail": "https://rungebot.app/giveaways/versus/thumbnail.webp"
+    },
+    {
       "id": "streamer",
       "contract": 1,
       "name": { "es": "Streamer", "en": "Streamer" },

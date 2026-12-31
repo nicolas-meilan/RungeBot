@@ -723,6 +723,12 @@ export const es: Translation = {
     present: 'Está presente, darle la victoria',
     absent: 'No está, gana la calamidad',
     lost: 'Ganó la calamidad',
+    versus: {
+      cryHint: 'El último en pie queda mal herido y tiene que escribir en el chat para que lo salven. Si no escribe, muere y los demás vuelven a pelear.',
+      absent: 'No está, no sobrevive',
+      lost: 'No sobrevivió',
+      fury: 'La revancha empieza sola.',
+    },
     lostText: '{{name}} no escribió a tiempo.',
     rematch: 'Revancha sin {{name}}',
     rematchText_one: 'Vuelve la otra persona con el poder de su sacrificio. No hace falta anotarse de nuevo.',
