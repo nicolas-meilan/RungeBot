@@ -76,6 +76,7 @@ const executeTwitchEvent = async (params: {
   const message = sanitizeEventString(params.event.message);
   if (source === 'stream.online') {
     channel.stream.isOnline = true;
+    channel.stream.startedAt = Date.parse(String(event.started_at ?? '')) || Date.now();
     // A stream keeps the channel active, so the bot does not pause it for inactivity.
     await channel.services.channels.recordActivity(channel.id)
       .catch((error: unknown) => logger.error(`Could not record the activity of ${channel.name}:`, error));

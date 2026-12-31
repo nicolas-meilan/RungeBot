@@ -10,6 +10,7 @@ import { createGiveawayService, type GiveawayService } from './giveaways';
 import { createListService, type ListService } from './lists';
 import { createMusicService, type MusicService } from './music';
 import { createReactionService, type ReactionService } from './reactions';
+import { createStreamSummaryService, type StreamSummaryService } from './streamSummary';
 import { createTimerService, type TimerService } from './timers';
 import { createVariableService, type VariableService } from './variables';
 import { createOverlayService, type OverlayService } from './overlay';
@@ -31,6 +32,7 @@ export interface Services {
   overlay: OverlayService;
   music: MusicService;
   giveaways: GiveawayService;
+  streamSummary: StreamSummaryService;
 }
 
 /** The part of a channel a write changed, for whoever shows it live (the panel). */
@@ -92,6 +94,7 @@ export const createServices = (repos: Repositories, { onChange, http, onMusicUsa
     'saveSettings', 'saveCommand', 'saveShortcut', 'setProviderKey', 'request', 'remove', 'promote', 'skip', 'finish',
     'clearQueue', 'previous', 'playFromPlaylist', 'addToPlaylist', 'importPlaylist', 'saveCurrent', 'removeFromPlaylist', 'clearPlaylist',
   ], onChange),
+  streamSummary: createStreamSummaryService(repos),
   giveaways: notifying(createGiveawayService(repos), 'giveaways', [
     'open', 'again', 'join', 'removePerson', 'setOpen', 'fight', 'cry', 'decide', 'finish', 'cancel',
   ], onChange),

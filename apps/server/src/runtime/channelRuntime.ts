@@ -8,6 +8,7 @@ import { handleGiveawayMessage } from '@runge-bot/core/services/giveaways/giveaw
 import { ChatTimerScheduler } from '@runge-bot/core/services/chatTimers';
 import { ChatListExpiration } from '@runge-bot/core/services/chatListExpiration';
 import { EventSubConnection } from '@runge-bot/twitch/events';
+import { StreamTracker } from './streamTracker';
 import { getAppConfig } from '@runge-bot/config/appConfig';
 
 /**
@@ -19,6 +20,7 @@ export class ChannelRuntime {
   private readonly timers: ChatTimerScheduler;
   private readonly listExpiration: ChatListExpiration;
   private readonly events: EventSubConnection;
+  private readonly summary: StreamTracker;
   private readonly ai: AiSession = createAiSession(getAppConfig().ai);
 
   public constructor(
@@ -28,6 +30,7 @@ export class ChannelRuntime {
     this.reactions = new ChatReactions(chat, channel);
     this.timers = new ChatTimerScheduler(chat, channel);
     this.listExpiration = new ChatListExpiration(chat, channel);
+    this.summary = new StreamTracker(channel);
     this.events = new EventSubConnection(channel, chat);
     // The admin commands reschedule this channel's timers through its context.
     channel.timers = this.timers;
@@ -42,7 +45,10 @@ export class ChannelRuntime {
     const botIsBroadcaster = channel.bot.twitchId === channel.broadcaster.twitchId;
     const isBotMessage = self || (!botIsBroadcaster && user.username.toLowerCase() === channel.bot.twitchUsername);
 
-    if (!isBotMessage) this.timers.noteChatMessage();
+    if (!isBotMessage) {
+      this.timers.noteChatMessage();
+      this.summary.noteMessage(user);
+    }
 
     if (!isBotMessage && await handleGiveawayMessage({ chat, channel, user, text: formattedMessage })) return;
 
@@ -77,11 +83,13 @@ export class ChannelRuntime {
     await this.timers.start();
     this.listExpiration.start();
     await this.events.start();
+    await this.summary.start();
   }
 
   public stop(): void {
     this.timers.stop();
     this.listExpiration.stop();
     this.events.stop();
+    this.summary.stop();
   }
 }

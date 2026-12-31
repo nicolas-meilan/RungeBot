@@ -23,7 +23,7 @@ let createBootedServices = createServicesAtImport;
 const REPOSITORY_NAMES = {
   users: true, channels: true, permissions: true, channelSettings: true, chatCommands: true, chatEvents: true,
   chatTimers: true, chatReactions: true, chatLists: true, userVariables: true, tokens: true, panelSessions: true, overlay: true, music: true, dataTransfer: true,
-  giveaways: true, telemetry: true,
+  giveaways: true, telemetry: true, streamSummary: true,
 } satisfies Record<keyof Repositories, true>;
 
 // Only the repositories and services throw, so matchers can still inspect and compare the object.

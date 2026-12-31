@@ -16,6 +16,7 @@ import { createDataTransfer } from './dataTransfer';
 import { createGiveawayRepository } from './giveaways';
 import { createMusicRepository } from './music';
 import { createOverlayRepository } from './overlays';
+import { createStreamSummaryRepository } from './streamSummary';
 import { createTelemetryRepository } from './telemetry';
 
 /**
@@ -46,5 +47,6 @@ export const createRepositories = (db: Database): Repositories => {
     giveaways: createGiveawayRepository(db, { permissions }),
     dataTransfer: createDataTransfer(db, { permissions }),
     telemetry: createTelemetryRepository(db),
+    streamSummary: createStreamSummaryRepository(db),
   };
 };

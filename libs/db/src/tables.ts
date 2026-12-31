@@ -332,6 +332,24 @@ export interface GiveawayEntryTable {
   joined_at: number;
 }
 
+/** The last stream of a channel: live while `ended_at` is null. */
+export interface StreamSummaryTable {
+  user_id: number;
+  started_at: number;
+  /** What Twitch says for the latest connection of this stream. */
+  twitch_started_at: number;
+  seen_at: number;
+  ended_at: number | null;
+}
+
+export interface StreamSummaryViewerTable {
+  user_id: number;
+  twitch_id: string;
+  name: string;
+  messages: Generated<number>;
+  songs: Generated<number>;
+}
+
 export interface OauthTokensTable {
   user_id: number;
   access_token: string;
@@ -381,6 +399,8 @@ export interface Tables {
   music_playlist_item: MusicPlaylistItemTable;
   giveaway: GiveawayTable;
   giveaway_entry: GiveawayEntryTable;
+  stream_summary: StreamSummaryTable;
+  stream_summary_viewer: StreamSummaryViewerTable;
   oauth_tokens: OauthTokensTable;
   panel_session: PanelSessionTable;
   installation: InstallationTable;

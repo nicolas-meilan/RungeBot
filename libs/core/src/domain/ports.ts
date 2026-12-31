@@ -1,3 +1,4 @@
+import type { StoredStream, StreamWinner } from './streamSummary';
 import type { UserRole } from '../actions/userRoles';
 import type { ChatEventSourceType } from '../configuration/chatEvents';
 import type { AccountProfile, ChannelState, ReadyChannel, SetUsernameResult, Tokens, TwitchIdentity, TwitchUser } from './accounts';
@@ -364,6 +365,22 @@ export interface TelemetryRepository {
   setAccountConsent: (userId: number, changes: { termsAcceptedVersion?: string; shareStats?: boolean }) => Promise<boolean>;
 }
 
+export interface StreamSummaryRepository {
+  /**
+   * The stream that Twitch says started at that time is live. The same one (a restart) or one that
+   * starts shortly after the stored one ended (a dropped connection) goes on; any other starts over.
+   */
+  open: (channelId: number, twitchStartedAt: number, now: number) => Promise<void>;
+  /** Ends the open stream. Without a time, when it was last seen live. */
+  close: (channelId: number, endedAt?: number) => Promise<void>;
+  addMessages: (channelId: number, viewers: Array<{ twitchId: string; name: string; messages: number }>) => Promise<void>;
+  /** Counts a song asked while a stream is open; otherwise nothing. */
+  addSong: (channelId: number, viewer: { twitchId: string; name: string }) => Promise<void>;
+  get: (channelId: number) => Promise<StoredStream | undefined>;
+  /** The giveaways won between those times, oldest first. */
+  getWinners: (channelId: number, from: number, to: number) => Promise<StreamWinner[]>;
+}
+
 export interface Repositories {
   users: UserRepository;
   channels: ChannelRepository;
@@ -382,4 +399,5 @@ export interface Repositories {
   giveaways: GiveawayRepository;
   dataTransfer: DataTransfer;
   telemetry: TelemetryRepository;
+  streamSummary: StreamSummaryRepository;
 }

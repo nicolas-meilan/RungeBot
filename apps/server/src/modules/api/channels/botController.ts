@@ -2,6 +2,7 @@ import {
   BadRequestException, Body, Controller, Get, HttpCode, Inject, Optional, Post, ServiceUnavailableException, UseGuards,
 } from '@nestjs/common';
 import { ChannelStatus, LoginPermissions, SendMessage, sendMessageSchema } from '@runge-bot/contracts/channels';
+import type { StreamSummaryAnswer } from '@runge-bot/contracts/streamSummary';
 import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
 import { sanitizeChatMessageText } from '@runge-bot/core/utils/chatMessage';
 import logger from '@runge-bot/core/utils/logger';
@@ -53,6 +54,14 @@ export class BotController {
     else await this.services.channels.resume(channel.databaseId);
     logger.info(`${session.login} resumed the bot in ${channel.name}.`);
     return this.readStatus(channel);
+  }
+
+  /** The last finished stream, for the image the broadcaster shares. */
+  @Get('stream-summary')
+  @BroadcasterOnly()
+  async streamSummary(@CurrentChannel() channel: PanelChannel): Promise<StreamSummaryAnswer> {
+    const broadcaster = await this.repos.users.getUserByTwitchUsername(channel.name);
+    return { summary: broadcaster ? await this.services.streamSummary.getLast(channel.databaseId, broadcaster.twitchId) : null };
   }
 
   /** Which accounts of the channel have to log in again to grant the permissions RungeBot asks for today. */
