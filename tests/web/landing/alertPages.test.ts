@@ -169,7 +169,9 @@ describe('message alert page', () => {
     const script = htmlOf('alert');
     expect([...script.matchAll(/^ {6}(\w+): \{ bpm:/gm)].map(([, name]) => name).sort()).toEqual([...ALERT_SOUNDS].sort());
     const parameters = new Set([...script.matchAll(/params\.get\('(\w+)'\)/g)].map(([, name]) => name!));
-    expect(parameters).toEqual(new Set(['text', 'sound', 'vol', 'dur', 'gifted']));
+    expect(parameters).toEqual(new Set(['text', 'sound', 'vol', 'dur', 'gifted', 'lite']));
+    // Only the panel's preview uses it: nothing to explain to anyone.
+    parameters.delete('lite');
 
     const readme = read('README.md');
     const sections = [readme.slice(readme.indexOf('### Message alert'), readme.indexOf('## Export and import'))];
