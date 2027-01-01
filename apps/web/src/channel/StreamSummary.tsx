@@ -12,8 +12,10 @@ import i18n from '../i18n';
 import { trackPanelEvent, usePanelTelemetryActive } from '../telemetry/telemetryClient';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
+import goldLogo from './goldLogo.png';
 import { useChannelStatus } from './useChannelStatus';
-import { drawStreamSummary, IMAGE_HEIGHT, IMAGE_WIDTH, loadSummaryImages, type Sprite, type SummaryTexts } from './streamSummaryImage';
+import './streamSummary.css';
+import { drawStreamSummary, IMAGE_HEIGHT, IMAGE_WIDTH, loadSummaryImages, summarySky, type Sprite, type SummaryTexts } from './streamSummaryImage';
 
 /** The end of a stream is noticed within this time while the panel is open. */
 const REFRESH_MS = 30_000;
@@ -65,8 +67,9 @@ const summaryTexts = (summary: StreamSummary, channelName: string): SummaryTexts
 };
 
 interface Drawn {
-  /** The image without the parts that move. */
-  still: string;
+  /** The image in two layers, without the parts that move: the sky, and what is on it. */
+  sky: string;
+  front: string;
   sprites: (Sprite & { url: string })[];
   blob: Blob;
 }
@@ -75,15 +78,16 @@ interface Drawn {
 const draw = async (summary: StreamSummary, channelName: string, photos: Record<string, string>): Promise<Drawn | undefined> => {
   const texts = summaryTexts(summary, channelName);
   const images = await loadSummaryImages(photos);
-  const full = document.createElement('canvas');
-  const still = document.createElement('canvas');
+  const [full, sky, front] = [0, 1, 2].map(() => document.createElement('canvas'));
   const sprites = drawStreamSummary(full, summary, texts, images);
-  drawStreamSummary(still, summary, texts, images, { still: true });
+  drawStreamSummary(sky, summary, texts, images, 'sky');
+  drawStreamSummary(front, summary, texts, images, 'front');
   const blob = await new Promise<Blob | null>((resolve) => full.toBlob(resolve, 'image/png'));
   if (!blob) return undefined;
   return {
     blob,
-    still: still.toDataURL('image/png'),
+    sky: sky.toDataURL('image/png'),
+    front: front.toDataURL('image/png'),
     sprites: sprites.map((sprite) => {
       const part = document.createElement('canvas');
       part.width = sprite.width;
@@ -96,29 +100,45 @@ const draw = async (summary: StreamSummary, channelName: string, photos: Record<
 
 const percent = (value: number, total: number): string => `${(value / total) * 100}%`;
 
-/** The image on screen: under the mouse, the profile pictures of the podium turn like a coin and the rows grow a little. */
+const STARS = summarySky().glowing;
+
+const place = ({ x, y, width, height }: Sprite) => ({
+  left: percent(x, IMAGE_WIDTH), top: percent(y, IMAGE_HEIGHT), width: percent(width, IMAGE_WIDTH), height: percent(height, IMAGE_HEIGHT),
+});
+
+/** A profile picture of the podium: under the mouse it turns into a gold coin with the logo on its back. */
+const Coin = ({ sprite, picture }: { sprite: Sprite; picture: string }) => (
+  <div className="summary-coin" style={place(sprite)}>
+    <span className="summary-coin-glow" />
+    <div className="summary-coin-body">
+      {[-3, -2, -1, 0, 1, 2, 3].map((depth) => <span key={depth} className="summary-coin-edge" style={{ transform: `translateZ(${depth}px)` }} />)}
+      <span className="summary-coin-front"><img src={picture} alt="" /></span>
+      <span className="summary-coin-back"><img src={goldLogo} alt="" /></span>
+    </div>
+  </div>
+);
+
+/** The image on screen, alive: the stars twinkle, the podium pictures turn like coins, and the rows lift. */
 const Picture = ({ drawn }: { drawn: Drawn }) => {
   const { t } = useTranslation();
   return (
     <div className="relative mx-auto aspect-[4/5] h-full overflow-hidden rounded-xl border border-line-strong">
-      <img src={drawn.still} alt={t('streamSummary.title')} className="block size-full" />
-      {drawn.sprites.map((sprite) => (
-        <img
-          key={`${sprite.x}:${sprite.y}`}
-          src={sprite.url}
-          alt=""
-          className={cn(
-            'absolute',
-            sprite.round
-              ? 'rounded-full motion-safe:hover:animate-[summary-coin_0.9s_ease-in-out]'
-              : 'rounded-[2.6%/25%] motion-safe:transition-transform motion-safe:duration-300 motion-safe:hover:scale-[1.04]',
-          )}
+      <img src={drawn.sky} alt="" className="absolute inset-0 size-full" />
+      {STARS.map(({ x, y, radius }, index) => (
+        <span
+          key={index}
+          className="summary-star"
           style={{
-            left: percent(sprite.x, IMAGE_WIDTH), top: percent(sprite.y, IMAGE_HEIGHT),
-            width: percent(sprite.width, IMAGE_WIDTH), height: percent(sprite.height, IMAGE_HEIGHT),
+            left: percent(x - radius, IMAGE_WIDTH), top: percent(y - radius, IMAGE_HEIGHT), width: percent(2 * radius, IMAGE_WIDTH),
+            // Each one at its own pace.
+            animationDuration: `${1.4 + (index % 7) * 0.35}s`, animationDelay: `${-(index % 11) * 0.4}s`,
           }}
         />
       ))}
+      <img src={drawn.front} alt={t('streamSummary.title')} className="absolute inset-0 size-full" />
+      {drawn.sprites.map((sprite) => (sprite.round
+        ? <Coin key={`${sprite.x}:${sprite.y}`} sprite={sprite} picture={sprite.url} />
+        : <img key={`${sprite.x}:${sprite.y}`} src={sprite.url} alt="" className="summary-row" style={place(sprite)} />))}
     </div>
   );
 };

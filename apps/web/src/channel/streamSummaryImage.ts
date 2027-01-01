@@ -21,6 +21,29 @@ const ROW_COLORS = { winner: '#fbbf77', requester: '#f28ad0', raids: '#7cc7ff' }
 /** Where the four-pointed stars are: x, y, and size. */
 const SPARKS = [[930, 120, 18], [820, 300, 11], [1010, 430, 9], [70, 380, 10], [990, 700, 12], [120, 1270, 14]];
 
+export interface Star {
+  x: number;
+  y: number;
+  radius: number;
+  alpha: number;
+}
+
+/** A sky like the public site's, from a fixed seed: every image has the same one. Only the big stars glow. */
+export const summarySky = (): { small: Star[]; glowing: Star[] } => {
+  let seed = 11;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  const stars = (count: number, size: number): Star[] => Array.from({ length: count }, () => {
+    const alpha = 0.25 + random() * 0.65;
+    const x = random() * IMAGE_WIDTH;
+    const y = random() * IMAGE_HEIGHT;
+    return { x, y, alpha, radius: size * (0.6 + random() * 0.8) };
+  });
+  return { small: stars(150, 1.6), glowing: stars(34, 2.8) };
+};
+
 /** The texts of the image, already in the panel's language. */
 export interface SummaryTexts {
   date: string;
@@ -62,11 +85,12 @@ export const loadSummaryImages = async (photos: Record<string, string>) => {
 
 /**
  * Draws the image of a stream (only what happened that day appears) and returns where its moving parts are.
- * `still` draws it without them, to put them on top as elements.
+ * For the panel it is drawn in two layers, with the moving parts left out to be elements of their own: the
+ * `sky` behind, and the `front`, transparent, so the stars that twinkle go between them.
  */
 export const drawStreamSummary = (
   canvas: HTMLCanvasElement, summary: StreamSummary, texts: SummaryTexts,
-  { logo, pictures }: Awaited<ReturnType<typeof loadSummaryImages>>, { still = false } = {},
+  { logo, pictures }: Awaited<ReturnType<typeof loadSummaryImages>>, layer: 'all' | 'sky' | 'front' = 'all',
 ): Sprite[] => {
   const sprites: Sprite[] = [];
   canvas.width = IMAGE_WIDTH;
@@ -119,44 +143,44 @@ export const drawStreamSummary = (
     context.stroke();
   };
 
-  context.fillStyle = COLORS.bg;
-  context.fillRect(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
-  const glow = context.createRadialGradient(650, -70, 0, 650, -70, 700);
-  glow.addColorStop(0, '#8f6bff33');
-  glow.addColorStop(1, '#8f6bff00');
-  context.fillStyle = glow;
-  context.fillRect(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
+  const sky = () => {
+    context.fillStyle = COLORS.bg;
+    context.fillRect(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
+    const glow = context.createRadialGradient(650, -70, 0, 650, -70, 700);
+    glow.addColorStop(0, '#8f6bff33');
+    glow.addColorStop(1, '#8f6bff00');
+    context.fillStyle = glow;
+    context.fillRect(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
 
-  // A sky like the public site's, from a fixed seed: every image has the same one.
-  let seed = 11;
-  const random = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-  context.shadowColor = '#c8b4ff';
-  context.fillStyle = '#d9ccff';
-  for (const [count, size, blur] of [[150, 1.6, 0], [34, 2.8, 14]]) {
-    context.shadowBlur = blur;
-    for (let i = 0; i < count; i++) {
-      context.globalAlpha = 0.25 + random() * 0.65;
+    const { small, glowing } = summarySky();
+    context.shadowColor = '#c8b4ff';
+    context.fillStyle = '#d9ccff';
+    // The glowing ones are elements of their own in the panel.
+    for (const [stars, blur] of [[small, 0], [layer === 'all' ? glowing : [], 14]] as const) {
+      context.shadowBlur = blur;
+      for (const { x, y, radius, alpha } of stars) {
+        context.globalAlpha = alpha;
+        context.beginPath();
+        context.arc(x, y, radius, 0, 2 * Math.PI);
+        context.fill();
+      }
+    }
+    context.shadowBlur = 0;
+    context.globalAlpha = 0.8;
+    context.fillStyle = '#c8b4ff';
+    for (const [x, y, radius] of SPARKS) {
       context.beginPath();
-      context.arc(random() * IMAGE_WIDTH, random() * IMAGE_HEIGHT, size * (0.6 + random() * 0.8), 0, 2 * Math.PI);
+      context.moveTo(x, y - radius);
+      context.quadraticCurveTo(x, y, x + radius, y);
+      context.quadraticCurveTo(x, y, x, y + radius);
+      context.quadraticCurveTo(x, y, x - radius, y);
+      context.quadraticCurveTo(x, y, x, y - radius);
       context.fill();
     }
-  }
-  context.shadowBlur = 0;
-  context.globalAlpha = 0.8;
-  context.fillStyle = '#c8b4ff';
-  for (const [x, y, radius] of SPARKS) {
-    context.beginPath();
-    context.moveTo(x, y - radius);
-    context.quadraticCurveTo(x, y, x + radius, y);
-    context.quadraticCurveTo(x, y, x, y + radius);
-    context.quadraticCurveTo(x, y, x - radius, y);
-    context.quadraticCurveTo(x, y, x, y - radius);
-    context.fill();
-  }
-  context.globalAlpha = 1;
+    context.globalAlpha = 1;
+  };
+  if (layer !== 'front') sky();
+  if (layer === 'sky') return sprites;
 
   write(texts.date, PADDING, 100, { size: 28, weight: 600, color: COLORS.muted });
   write(texts.title, PADDING, 176, { size: 68, weight: 700 });
@@ -176,7 +200,7 @@ export const drawStreamSummary = (
     const top = listTop + index * ROW_HEIGHT + 12;
     const height = ROW_HEIGHT - 12;
     sprites.push({ x: PADDING, y: top, width: IMAGE_WIDTH - 2 * PADDING, height, round: false });
-    if (still) return;
+    if (layer !== 'all') return;
     box(PADDING, top, IMAGE_WIDTH - 2 * PADDING, height, 28);
     const tint = context.createLinearGradient(PADDING, 0, PADDING + 620, 0);
     tint.addColorStop(0, `${row.color}40`);
@@ -209,7 +233,7 @@ export const drawStreamSummary = (
       // Whole pixels, so the part cut out of the image lands exactly on its place.
       const side = Math.ceil(2 * radius + 14);
       sprites.push({ x: Math.round(center - side / 2), y: Math.round(y - side / 2), width: side, height: side, round: true });
-      if (!still) avatar(twitchId, name, center, y, radius, color);
+      if (layer === 'all') avatar(twitchId, name, center, y, radius, color);
     });
     context.fillStyle = COLORS.line;
     context.fillRect(PADDING, bottom, IMAGE_WIDTH - 2 * PADDING, 2);

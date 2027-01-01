@@ -6,17 +6,6 @@
 
 @import './theme.css';
 
-/* A profile picture of the stream summary, turned like a coin. */
-@keyframes summary-coin {
-  from {
-    transform: perspective(600px) rotateY(0);
-  }
-
-  to {
-    transform: perspective(600px) rotateY(360deg);
-  }
-}
-
 @keyframes select-in {
   from {
     opacity: 0;

@@ -1,0 +1,145 @@
+/* The moving parts of the stream summary. Only transforms and opacity move, so the rest is not painted again. */
+.summary-star {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #e4d9ff;
+  box-shadow: 0 0 6px 1px #c8b4ff;
+  pointer-events: none;
+}
+
+.summary-coin,
+.summary-row {
+  position: absolute;
+}
+
+.summary-coin {
+  perspective: 700px;
+  z-index: 1;
+}
+
+.summary-coin-body,
+.summary-coin-body > span,
+.summary-coin-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.summary-coin-body {
+  transform-style: preserve-3d;
+}
+
+.summary-coin-body img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.summary-coin-front,
+.summary-coin-back {
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+
+.summary-coin-front {
+  transform: translateZ(4px);
+}
+
+/* The gold rim of the front, only while it is a coin. */
+.summary-coin-front::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  background: conic-gradient(from 200deg, #8a5a12, #f5c451, #fff1b8, #d39b2c, #8a5a12, #f5c451, #fff1b8, #c48d24, #8a5a12);
+  mask: radial-gradient(closest-side, transparent 83%, #000 85%);
+  opacity: 0;
+}
+
+.summary-coin-edge {
+  background: linear-gradient(135deg, #f7d774, #a8741a 50%, #f0c75a);
+  opacity: 0;
+}
+
+.summary-coin-back {
+  transform: rotateY(180deg) translateZ(4px);
+  background: radial-gradient(circle at 32% 26%, #fff3c0, #f2c44e 42%, #c08a22 78%, #9a6a14);
+  box-shadow: inset 0 0 0 3px #a9771c, inset 0 0 0 5px #ffe395, inset 0 0 0 7px #b98420;
+}
+
+/* A shine that crosses the back. */
+.summary-coin-back::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 35%, #ffffffb3 50%, transparent 65%);
+  transform: translateX(-120%);
+}
+
+.summary-coin-glow {
+  box-shadow: 0 0 26px 6px #f5c45166;
+  opacity: 0;
+}
+
+.summary-row {
+  border-radius: 2.6% / 25%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .summary-star {
+    animation: summary-twinkle 2s ease-in-out infinite alternate;
+  }
+
+  .summary-coin-body {
+    transition: transform 1.25s cubic-bezier(0.3, 1.25, 0.4, 1);
+  }
+
+  .summary-coin-front::after,
+  .summary-coin-edge,
+  .summary-coin-glow {
+    transition: opacity 0.6s ease, transform 1.25s cubic-bezier(0.3, 1.25, 0.4, 1);
+  }
+
+  .summary-coin:hover .summary-coin-body {
+    transform: translateY(-9%) rotateY(540deg) scale(1.22);
+  }
+
+  .summary-coin:hover .summary-coin-front::after,
+  .summary-coin:hover .summary-coin-edge,
+  .summary-coin:hover .summary-coin-glow {
+    opacity: 1;
+  }
+
+  .summary-coin:hover .summary-coin-glow {
+    transform: translateY(-9%) scale(1.22);
+  }
+
+  .summary-coin:hover .summary-coin-back::after {
+    transform: translateX(120%);
+    transition: transform 1s 0.75s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .summary-row {
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.6s ease, filter 0.6s ease;
+  }
+
+  .summary-row:hover {
+    z-index: 2;
+    transform: translateY(-3px) scale(1.045);
+    box-shadow: 0 10px 26px #000a, 0 0 18px #a98bff44;
+    filter: brightness(1.12);
+  }
+}
+
+@keyframes summary-twinkle {
+  from {
+    opacity: 0.15;
+    transform: translate(0, 0) scale(0.7);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(3px, -7px) scale(1.2);
+  }
+}
