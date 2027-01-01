@@ -18,9 +18,8 @@ const PODIUM = [
   { column: 2, color: '#7ee2a8', avatar: 52, block: 76 },
 ];
 const ROW_COLORS = { winner: '#fbbf77', requester: '#f28ad0', raids: '#7cc7ff' };
-/** The colors of each number, and of the channel's name from left to right. */
+/** The color of each number. */
 export const NUMBER_COLORS = { subs: '#fbbf77', followers: '#7ee2a8', messages: '#a98bff', people: '#7cc4ff' };
-export const NAME_COLORS = [NUMBER_COLORS.messages, NUMBER_COLORS.people, NUMBER_COLORS.followers, NUMBER_COLORS.subs];
 /** Where the four-pointed stars are: x, y, and size. */
 const SPARKS = [[930, 120, 18], [820, 300, 11], [1010, 430, 9], [70, 380, 10], [990, 700, 12], [120, 1270, 14]];
 
@@ -53,7 +52,7 @@ export interface TextPart {
   color?: string;
 }
 
-/** Where the channel's name goes, for the panel to write it over with moving colors. */
+/** Where the channel's name goes, for the panel to write it over with a shine that crosses it. */
 export interface NameSpot {
   text: string;
   x: number;
@@ -203,7 +202,7 @@ export const drawStreamSummary = (
 
   write(texts.date, PADDING, 100, { size: 28, weight: 600, color: COLORS.muted });
   write(texts.title, PADDING, 176, { size: 68, weight: 700 });
-  // The channel's name, as big as the title unless it does not fit, with its colors.
+  // The channel's name, as big as the title unless it does not fit, in violet.
   const { before, name: channelName, after } = texts.channel;
   context.textAlign = 'left';
   let size = 68;
@@ -215,9 +214,7 @@ export const drawStreamSummary = (
   const nameWidth = context.measureText(channelName).width;
   context.fillText(after, name.x + nameWidth, 250);
   if (layer === 'all') {
-    const colors = context.createLinearGradient(name.x, 0, name.x + nameWidth, 0);
-    NAME_COLORS.forEach((color, index) => colors.addColorStop(index / (NAME_COLORS.length - 1), color));
-    context.fillStyle = colors;
+    context.fillStyle = COLORS.accent;
     context.fillText(channelName, name.x, name.y);
   }
 

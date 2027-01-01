@@ -15,7 +15,7 @@ import { cn } from '../ui/cn';
 import goldLogo from './goldLogo.png';
 import { useChannelStatus } from './useChannelStatus';
 import './streamSummary.css';
-import { drawStreamSummary, IMAGE_HEIGHT, IMAGE_WIDTH, loadSummaryImages, NAME_COLORS, NUMBER_COLORS, summarySky, type NameSpot, type Sprite, type SummaryTexts, type TextPart } from './streamSummaryImage';
+import { drawStreamSummary, IMAGE_HEIGHT, IMAGE_WIDTH, loadSummaryImages, NUMBER_COLORS, summarySky, type NameSpot, type Sprite, type SummaryTexts, type TextPart } from './streamSummaryImage';
 
 /** The end of a stream is noticed within this time while the panel is open. */
 const REFRESH_MS = 30_000;
@@ -161,7 +161,6 @@ const Picture = ({ drawn }: { drawn: Drawn }) => {
               // The top of a line as tall as the letters, from their baseline.
               top: percent(drawn.name.y - drawn.name.size * 0.86, IMAGE_HEIGHT),
               fontSize: `${(drawn.name.size / IMAGE_WIDTH) * 100}cqw`,
-              backgroundImage: `linear-gradient(90deg, ${[...NAME_COLORS, NAME_COLORS[0]].join(', ')})`,
             }}
           >
             {drawn.name.text}
