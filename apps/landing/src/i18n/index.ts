@@ -18,9 +18,17 @@ export function getMessages(locale: Locale): Messages {
   return MESSAGES[locale];
 }
 
-/** The URL of a page of the site in a language (base and language prefix included); page is '' for the home. */
+/** The pages whose address is in the language of the page, because people search by it. */
+const SLUGS: Record<string, Record<Locale, string>> = {
+  picker: { en: 'random-name-picker', es: 'sorteo-online' },
+};
+
+/**
+ * The URL of a page of the site in a language (base and language prefix included); page is '' for the home, and a key of
+ * SLUGS for a page with an address per language.
+ */
 export function pageUrl(locale: Locale, page: string): string {
-  return getRelativeLocaleUrl(locale, page);
+  return getRelativeLocaleUrl(locale, SLUGS[page]?.[locale] ?? page);
 }
 
 /**
@@ -36,9 +44,10 @@ export function guideUrl(locale: Locale): string {
   return guidePageUrl(locale, 'start');
 }
 
-/** The page of the current URL, without the base and the language prefix: '', 'privacy', 'terms'. */
+/** The page of the current URL, without the base and the language prefix: '', 'privacy', 'terms', 'picker'. */
 export function currentPage(url: URL): string {
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   const path = url.pathname.startsWith(base) ? url.pathname.slice(base.length) : url.pathname;
-  return path.replace(/^\/+/, '').replace(/^es(\/|$)/, '').replace(/\/+$/, '');
+  const page = path.replace(/^\/+/, '').replace(/^es(\/|$)/, '').replace(/\/+$/, '');
+  return Object.keys(SLUGS).find((key) => Object.values(SLUGS[key]!).includes(page)) ?? page;
 }

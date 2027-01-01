@@ -17,7 +17,7 @@ import { Sound } from './sound.js';
  *   elapsed  seconds since the phase began, so a page that opens late takes it from there
  * Nothing on the screen may tell who wins before the end: where each one stands, what they do, and how they look never depend on their order.
  * Without a `phase` only `lang` and `volume` change. `count` is how many people there are: in the lobby `players` has the last ones only.
- * It answers { type: 'RUNGE_BATTLE_READY', v: 1 } once loaded, and { type: 'RUNGE_BATTLE_DONE' } when it has nothing else to show.
+ * It answers { type: 'RUNGE_BATTLE_READY', v: 1 } once loaded, { type: 'RUNGE_BATTLE_WON' } when the victory appears, and { type: 'RUNGE_BATTLE_DONE' } when it has nothing else to show.
  */
 const params = new URLSearchParams(location.search);
 /** `?fps=30`: fewer pictures a second, for the small ones of the panel. Without it, as many as the screen shows. */
@@ -424,6 +424,7 @@ const tick = (dt) => {
     if (S.cut !== undefined) S.cut += dt;
     if (S.t > 4.7) {
       go('win');
+      tell({ type: 'RUNGE_BATTLE_WON' });
       Sound.win();
       S.done = 11;
     }

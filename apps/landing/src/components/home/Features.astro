@@ -1,6 +1,6 @@
 ---
 import type { Feature, Messages } from '../../i18n/types';
-import { guidePageUrl, toLocale } from '../../i18n';
+import { getMessages, guidePageUrl, pageUrl, toLocale } from '../../i18n';
 import Icon from '../Icon.astro';
 import GiveawayPanel from './GiveawayPanel.astro';
 import MusicPanel from './MusicPanel.astro';
@@ -55,7 +55,13 @@ const SMALL = new Set(['events', 'lists']);
           <h3>{feature.title}</h3>
           <p>{feature.text}</p>
           {feature.ticks && <ul class="ticks">{feature.ticks.map((tick) => <li>{tick}</li>)}</ul>}
-          {feature.guide && <a class="mt-5 inline-block font-medium" href={guidePageUrl(locale, GUIDES[key]!)}>{feature.guide} →</a>}
+          {feature.guide && key !== 'giveaways' && <a class="mt-5 inline-block font-medium" href={guidePageUrl(locale, GUIDES[key]!)}>{feature.guide} →</a>}
+          {key === 'giveaways' && (
+            <p class="mt-5 flex flex-wrap items-baseline gap-x-6 gap-y-2 font-medium">
+              <a href={guidePageUrl(locale, GUIDES[key]!)}>{feature.guide} →</a>
+              <a href={pageUrl(locale, 'picker')}>{getMessages(locale).picker.tryIt} →</a>
+            </p>
+          )}
         </div>
         {key === 'commands' && (
           <div class="mock reveal delay-1" aria-hidden="true">

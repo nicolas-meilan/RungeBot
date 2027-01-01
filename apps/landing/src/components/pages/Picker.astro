@@ -1,0 +1,113 @@
+---
+import '../../styles/home.css';
+import '../../styles/picker.css';
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { ABOUT } from '@panel/about';
+import catalog from '../../../../giveaways/public/catalog.json';
+import Base from '../../layouts/Base.astro';
+import DownloadButton from '../home/DownloadButton.astro';
+import { getMessages, guidePageUrl, pageUrl, toLocale } from '../../i18n';
+
+const locale = toLocale(Astro.currentLocale);
+const messages = getMessages(locale);
+const t = messages.picker;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+const thumbnails = import.meta.glob<ImageMetadata>('../../../../giveaways/public/*/thumbnail.webp', { eager: true, import: 'default' });
+// The battle against the streamer needs a streamer: it is only for the app.
+const battles = catalog.battles.filter(({ id }) => id !== 'streamer').map(({ id, name }) => ({
+  name: name[locale],
+  // index.html by name: the dev server does not serve a folder's index from another app.
+  url: `${base}giveaways/${id}/index.html`,
+  thumbnail: thumbnails[`../../../../giveaways/public/${id}/thumbnail.webp`]!,
+}));
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: t.seoTitle,
+  url: new URL(pageUrl(locale, 'picker'), Astro.site).href,
+  description: t.description,
+  inLanguage: locale,
+  applicationCategory: 'EntertainmentApplication',
+  operatingSystem: 'Any',
+  isAccessibleForFree: true,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  publisher: { '@type': 'Organization', name: ABOUT.name },
+};
+---
+
+<Base title={t.seoTitle} description={t.description}>
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(structuredData).replace(/</g, '\\u003c')} />
+  <div class="wrap picker" data-picker>
+    <div class="picker-setup" data-setup>
+      <div class="picker-head">
+        <h1>{t.title}</h1>
+        <p>{t.lead}</p>
+      </div>
+      <div class="picker-preview picker-screen" data-preview aria-hidden="true">
+        <Image src={battles[0]!.thumbnail} alt="" width={battles[0]!.thumbnail.width} loading="eager" />
+      </div>
+      <div class="picker-battles">
+        <span class="picker-label" id="picker-battle">{t.battleLabel}</span>
+        <div class="picker-carousel">
+          <button type="button" class="picker-arrow" data-previous aria-label={t.previous}>‹</button>
+          <div class="picker-row" data-battles role="group" aria-labelledby="picker-battle">
+            {battles.map(({ name, url, thumbnail }, index) => (
+              <button type="button" class="picker-battle" data-battle-url={url} aria-pressed={index === 0 ? 'true' : 'false'}>
+                <Image src={thumbnail} alt="" width={200} densities={[1, 2]} loading="lazy" />
+                <span>{name}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" class="picker-arrow" data-next aria-label={t.next}>›</button>
+        </div>
+      </div>
+      <div class="picker-names">
+        <div class="picker-label">
+          <label for="picker-names">{t.namesLabel}</label>
+          <span data-count data-one={t.countOne} data-many={t.count} aria-live="polite"></span>
+        </div>
+        <textarea id="picker-names" data-names rows="9" placeholder={t.namesPlaceholder} spellcheck="false"></textarea>
+        <p class="picker-note">{t.privacy}</p>
+      </div>
+      <div class="picker-go">
+        <p class="picker-warning" data-warning hidden role="alert">{t.needTwo}</p>
+        <button type="button" class="btn btn-big btn-primary" data-fight>{t.fight}</button>
+        <p class="picker-note">{t.stream} <a href="#app">{t.streamLink}</a></p>
+      </div>
+    </div>
+
+    <div class="picker-stage" data-stage hidden>
+      <div class="picker-screen" data-box></div>
+      <p class="picker-rotate picker-note">{t.rotate}</p>
+      <div class="picker-controls">
+        <button type="button" class="btn btn-ghost" data-back={t.back} data-again={t.again}>{t.back}</button>
+        <button type="button" class="btn btn-ghost" data-sound data-on={t.sound} data-off={t.mute}>{t.mute}</button>
+      </div>
+      <div class="picker-result" data-result data-won={t.won} hidden aria-live="polite">
+        <div>
+          <p class="picker-winner" data-winner></p>
+          <h2>{t.ctaTitle}</h2>
+          <p>{t.ctaText}</p>
+        </div>
+        <DownloadButton t={messages.home} />
+      </div>
+    </div>
+
+    <section class="picker-app" id="app">
+      <h2>{t.appTitle}</h2>
+      <ul>
+        {t.appPoints.map(({ lead, text }) => <li><b>{lead}</b> {text}</li>)}
+      </ul>
+      <DownloadButton t={messages.home} />
+      <p><a href={guidePageUrl(locale, 'giveaways')}>{t.appGuide}</a></p>
+      <p class="picker-note">{t.how}</p>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import '../../scripts/picker';
+</script>

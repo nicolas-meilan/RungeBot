@@ -378,6 +378,7 @@ const tick = (dt) => {
   }
   if (S.phase === 'heal' && S.t >= HEAL) {
     go('win');
+    tell({ type: 'RUNGE_BATTLE_WON' });
     Sound.win();
     S.done = 11;
   }

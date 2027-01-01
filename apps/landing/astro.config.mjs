@@ -31,8 +31,18 @@ const overlayPages = {
   },
 };
 
+/** Other addresses people may type or link for the draw of a list of names: they send to the main one of their language. */
+const PICKER_ALIASES = {
+  'es/sorteo-online/': ['es/sorteo', 'es/ruleta-de-nombres', 'es/sorteo-con-batalla'],
+  'random-name-picker/': ['giveaway', 'name-picker', 'giveaway-picker'],
+};
+const redirects = Object.fromEntries(Object.entries(PICKER_ALIASES).flatMap(
+  ([target, aliases]) => aliases.map((alias) => [`/${alias}`, `${LANDING_BASE.replace(/\/$/, '')}/${target}`]),
+));
+
 export default defineConfig({
   site: LANDING_SITE,
+  redirects,
   base: LANDING_BASE,
   trailingSlash: 'ignore',
   i18n: {
