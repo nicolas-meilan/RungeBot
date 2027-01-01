@@ -391,7 +391,6 @@ export const es: Translation = {
       title: 'Así fue el stream',
       channel: 'de {{channel}}',
       activity: '{{messages}} de {{people}}',
-      and: ' y ',
       winner: 'Campeón del sorteo',
       requester: 'DJ del stream',
       messages_one: '{{number}} mensaje',

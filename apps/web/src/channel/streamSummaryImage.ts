@@ -18,6 +18,9 @@ const PODIUM = [
   { column: 2, color: '#7ee2a8', avatar: 52, block: 76 },
 ];
 const ROW_COLORS = { winner: '#fbbf77', requester: '#f28ad0', raids: '#7cc7ff' };
+/** The colors of each number, and of the channel's name from left to right. */
+export const NUMBER_COLORS = { subs: '#fbbf77', followers: '#7ee2a8', messages: '#a98bff', people: '#7cc4ff' };
+export const NAME_COLORS = [NUMBER_COLORS.messages, NUMBER_COLORS.people, NUMBER_COLORS.followers, NUMBER_COLORS.subs];
 /** Where the four-pointed stars are: x, y, and size. */
 const SPARKS = [[930, 120, 18], [820, 300, 11], [1010, 430, 9], [70, 380, 10], [990, 700, 12], [120, 1270, 14]];
 
@@ -44,14 +47,30 @@ export const summarySky = (): { small: Star[]; glowing: Star[] } => {
   return { small: stars(150, 1.6), glowing: stars(34, 2.8) };
 };
 
+/** A piece of a line; the ones with a color are its numbers, drawn bigger. */
+export interface TextPart {
+  text: string;
+  color?: string;
+}
+
+/** Where the channel's name goes, for the panel to write it over with moving colors. */
+export interface NameSpot {
+  text: string;
+  x: number;
+  /** Its baseline. */
+  y: number;
+  size: number;
+}
+
 /** The texts of the image, already in the panel's language. */
 export interface SummaryTexts {
   date: string;
   title: string;
-  channel: string;
-  /** How much the chat wrote, and the new followers and subs; empty when there were none. */
-  activity: string;
-  news: string;
+  /** The line with the channel's name, and what comes before and after the name in it. */
+  channel: { before: string; name: string; after: string };
+  /** The new subs and followers, and how much the chat wrote; empty when there were none. */
+  news: TextPart[];
+  activity: TextPart[];
   messages: (count: number) => string;
   winner: { label: string; detail: string };
   requester: { label: string; detail: string };
@@ -91,12 +110,12 @@ export const loadSummaryImages = async (photos: Record<string, string>) => {
 export const drawStreamSummary = (
   canvas: HTMLCanvasElement, summary: StreamSummary, texts: SummaryTexts,
   { logo, pictures }: Awaited<ReturnType<typeof loadSummaryImages>>, layer: 'all' | 'sky' | 'front' = 'all',
-): Sprite[] => {
+): { sprites: Sprite[]; name: NameSpot | null } => {
   const sprites: Sprite[] = [];
   canvas.width = IMAGE_WIDTH;
   canvas.height = IMAGE_HEIGHT;
   const context = canvas.getContext('2d');
-  if (!context) return sprites;
+  if (!context) return { sprites, name: null };
 
   const write = (text: string, x: number, y: number, { size, weight = 400, color = COLORS.fg, align = 'left', width = IMAGE_WIDTH - 2 * PADDING }: {
     size: number; weight?: number; color?: string; align?: CanvasRenderingContext2D['textAlign']; width?: number;
@@ -180,12 +199,39 @@ export const drawStreamSummary = (
     context.globalAlpha = 1;
   };
   if (layer !== 'front') sky();
-  if (layer === 'sky') return sprites;
+  if (layer === 'sky') return { sprites, name: null };
 
   write(texts.date, PADDING, 100, { size: 28, weight: 600, color: COLORS.muted });
   write(texts.title, PADDING, 176, { size: 68, weight: 700 });
-  write(texts.channel, PADDING, 250, { size: 68, weight: 700, color: COLORS.accent });
-  [texts.activity, texts.news].filter(Boolean).forEach((line, index) => write(line, PADDING, 312 + index * 44, { size: 32, weight: 600 }));
+  // The channel's name, as big as the title unless it does not fit, with its colors.
+  const { before, name: channelName, after } = texts.channel;
+  context.textAlign = 'left';
+  let size = 68;
+  do context.font = `700 ${size}px ${FONT}`;
+  while (context.measureText(before + channelName + after).width > IMAGE_WIDTH - 2 * PADDING && --size > 34);
+  context.fillStyle = COLORS.fg;
+  context.fillText(before, PADDING, 250);
+  const name: NameSpot = { text: channelName, x: PADDING + context.measureText(before).width, y: 250, size };
+  const nameWidth = context.measureText(channelName).width;
+  context.fillText(after, name.x + nameWidth, 250);
+  if (layer === 'all') {
+    const colors = context.createLinearGradient(name.x, 0, name.x + nameWidth, 0);
+    NAME_COLORS.forEach((color, index) => colors.addColorStop(index / (NAME_COLORS.length - 1), color));
+    context.fillStyle = colors;
+    context.fillText(channelName, name.x, name.y);
+  }
+
+  const writeParts = (parts: TextPart[], y: number) => {
+    let x = PADDING;
+    context.textAlign = 'left';
+    for (const { text, color } of parts) {
+      context.font = color ? `800 48px ${FONT}` : `600 32px ${FONT}`;
+      context.fillStyle = color ?? COLORS.fg;
+      context.fillText(text, x, y);
+      x += context.measureText(text).width;
+    }
+  };
+  [texts.news, texts.activity].filter((parts) => parts.length).forEach((parts, index) => writeParts(parts, 324 + index * 60));
 
   const { winner, requester, raids, chatters } = summary;
   const rows = [
@@ -217,7 +263,7 @@ export const drawStreamSummary = (
   if (chatters.length) {
     const bottom = rows.length ? listTop - 30 : 1130;
     // The podium takes the room the list leaves: bigger on a day of only chat.
-    const scale = Math.min(1.4, Math.max(0.4, (bottom - 430 - 120) / 340));
+    const scale = Math.min(1.4, Math.max(0.4, (bottom - 475 - 120) / 340));
     chatters.forEach(({ twitchId, name, messages }, place) => {
       const { column, color, avatar: size, block } = PODIUM[place];
       const width = 298;
@@ -241,5 +287,5 @@ export const drawStreamSummary = (
 
   write('rungebot.app', IMAGE_WIDTH - PADDING, 1290, { size: 26, color: COLORS.muted, align: 'right' });
   if (logo) context.drawImage(logo, IMAGE_WIDTH - PADDING - context.measureText('rungebot.app').width - 64, 1255, 52, 52);
-  return sprites;
+  return { sprites, name };
 };

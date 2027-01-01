@@ -8,6 +8,24 @@
   pointer-events: none;
 }
 
+.summary-name-layer {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+}
+
+/* The channel's name, with its colors running through it. */
+.summary-name {
+  position: absolute;
+  white-space: pre;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1;
+  background-size: 200% 100%;
+  background-clip: text;
+  color: transparent;
+}
+
 .summary-coin,
 .summary-row {
   position: absolute;
@@ -91,6 +109,10 @@
     animation: summary-twinkle 2s ease-in-out infinite alternate;
   }
 
+  .summary-name {
+    animation: summary-name 4s linear infinite;
+  }
+
   .summary-coin-body {
     transition: transform 1.25s cubic-bezier(0.3, 1.25, 0.4, 1);
   }
@@ -129,6 +151,12 @@
     transform: translateY(-3px) scale(1.045);
     box-shadow: 0 10px 26px #000a, 0 0 18px #a98bff44;
     filter: brightness(1.12);
+  }
+}
+
+@keyframes summary-name {
+  to {
+    background-position: -200% 0;
   }
 }
 
