@@ -1,7 +1,7 @@
 // Adds the panel's documentation (/docs) to the landing's build (apps/landing/dist, after `astro build`):
 // builds apps/web/src/docs/site with Vite for the browser and for Node, prerenders every page in English
-// (<base>/docs/) and Spanish (<base>/es/docs/) with the panel's own components, adds them to the sitemap,
-// and checks that every link of those pages reaches a page (and section) of the site.
+// (<base>/docs/) and Spanish (<base>/es/docs/) with the panel's own components, and adds them to the sitemap
+// (check-site.mjs then checks them with the rest of the site).
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -149,7 +149,7 @@ const headOf = (language, page, rendered, pages) => {
   ].filter(Boolean).join('\n    ');
 };
 
-const written = [];
+let written = 0;
 for (const language of server.DOCS_SITE_LANGUAGES) {
   const pages = server.docsSitePages(language);
   for (const page of pages) {
@@ -163,7 +163,7 @@ for (const language of server.DOCS_SITE_LANGUAGES) {
     const file = join(dist, pageAddress(language, page.path).slice(siteBase.length), 'index.html');
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, document);
-    written.push(file);
+    written += 1;
   }
   // <base>/docs/ opens the first page, as /docs does in the panel.
   const start = pageAddress(language, pages[0].path);
@@ -194,37 +194,6 @@ const index = await readFile(sitemapIndex, 'utf8');
 const entry = `<sitemap><loc>${absolute(`${siteBase}sitemap-docs.xml`)}</loc></sitemap>`;
 if (!index.includes(entry)) await writeFile(sitemapIndex, index.replace('</sitemapindex>', `${entry}</sitemapindex>`));
 
-// Every link of the documentation and the home that stays on the site must reach a file, and its #section an id there.
-const htmlCache = new Map();
-const readHtml = async (file) => {
-  if (!htmlCache.has(file)) htmlCache.set(file, await readFile(file, 'utf8'));
-  return htmlCache.get(file);
-};
-const broken = [];
-for (const file of [...written, join(dist, 'index.html'), join(dist, 'es/index.html')]) {
-  const html = await readHtml(file);
-  const folder = relative(dist, dirname(file)).replace(/\\/g, '/');
-  for (const [, raw] of html.matchAll(/\shref="([^"]*)"/g)) {
-    const href = raw.replace(/&amp;/g, '&');
-    if (/^[a-z]+:/i.test(href)) continue;
-    const [path, hash] = href.split('#');
-    const target = path === '' ? `${siteBase}${folder ? `${folder}/` : ''}` : path;
-    if (!target.startsWith(siteBase)) {
-      broken.push(`${relative(dist, file)}: ${href} (outside the site)`);
-      continue;
-    }
-    const inSite = target.slice(siteBase.length);
-    const targetFile = join(dist, inSite.endsWith('/') || inSite === '' ? join(inSite, 'index.html') : inSite);
-    if (!existsSync(targetFile)) {
-      broken.push(`${relative(dist, file)}: ${href}`);
-    } else if (hash && targetFile.endsWith('.html') && !(await readHtml(targetFile)).includes(`id="${hash}"`)) {
-      broken.push(`${relative(dist, file)}: ${href} (no #${hash})`);
-    }
-  }
-}
 await rm(work, { recursive: true, force: true });
-if (broken.length > 0) {
-  throw new Error(`Broken links in the documentation or the home:\n${broken.join('\n')}`);
-}
 const files = await readdir(join(dist, 'docs'));
-console.log(`Documentation: ${written.length} pages in ${relative(repo, dist)} (docs/ holds ${files.length} entries).`);
+console.log(`Documentation: ${written} pages in ${relative(repo, dist)} (docs/ holds ${files.length} entries).`);

@@ -26,8 +26,9 @@ yarn build:web | dev:web         # panel; Vite on 5173 proxies /api (WS too), /a
 yarn build:overlay | dev:overlay # overlay page (apps/overlay/dist)
 yarn build:landing | dev:landing # public site (apps/landing/dist; LANDING_SITE/LANDING_BASE, default rungebot.app), plus the panel's guide prerendered into docs/ and es/docs/ (build only); CLOUDFLARE_ANALYTICS_TOKEN adds Cloudflare Web Analytics (analytics.mjs) to every page
 yarn build:giveaways | dev:giveaways # the battle pages of the giveaways (apps/giveaways/dist)
-yarn build:site                  # what rungebot.app serves: landing + apps/alerts + battles, joined in apps/landing/dist (join-site.mjs); landing.yml publishes it
-yarn indexnow <text>... | --all     # tell the search engines of IndexNow (not Google) which published pages changed; after the deploy
+yarn build:site                  # what rungebot.app serves: landing + apps/alerts + battles, joined in apps/landing/dist (join-site.mjs), then checked for search engines and broken links (check-site.mjs); landing.yml publishes it
+yarn site:changes --dry-run         # after build:site: pages new, changed, or removed since the published site (its pages.json)
+yarn indexnow <text>... | --all     # tell the search engines of IndexNow (not Google) by hand; landing.yml does it after every deploy
 yarn check:music-links              # what music-links.yml runs once a day: whether the links and names of songs still work with the real YouTube and Spotify; fails only when they answer something the readers do not understand
 yarn check:spotify <link>...        # what the bot would play for a song or a playlist of Spotify, with the real Spotify and YouTube; needs `yarn build`
 yarn downloads [--repo o/n] [--json] # download counts of every GitHub release file, totals by kind (public API)
