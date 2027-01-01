@@ -4,7 +4,7 @@ name: winget
 # microsoft/winget-pkgs), so that `winget install Rungekutta.RungeBot` gets that version. release.yml calls it after
 # the Windows packages are up; run it by hand to send an already published release without building it again.
 # Komac opens the pull request from the repository owner's fork with the classic token WINGET_TOKEN (public_repo
-# scope), reusing the previous version's manifest. Stable releases only; without the token it only warns. Komac is
+# and workflow scopes), reusing the previous version's manifest. Stable releases only; without the token it only warns. Komac is
 # pinned and its binary checked: it holds the token.
 
 on:
@@ -48,7 +48,7 @@ jobs:
             echo "::error::The tag must be vMAJOR.MINOR.PATCH (got $TAG)."
             exit 1
           elif [[ -z "$GITHUB_TOKEN" ]]; then
-            echo "::warning::Set the secret WINGET_TOKEN (a classic token with public_repo scope) to propose each release to winget."
+            echo "::warning::Set the secret WINGET_TOKEN (a classic token with the public_repo and workflow scopes) to propose each release to winget."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
