@@ -15,7 +15,7 @@ import { cn } from '../ui/cn';
 import goldLogo from './goldLogo.png';
 import { useChannelStatus } from './useChannelStatus';
 import './streamSummary.css';
-import { drawStreamSummary, IMAGE_HEIGHT, IMAGE_WIDTH, loadSummaryImages, summarySky, type Sprite, type SummaryTexts } from './streamSummaryImage';
+import { drawStreamSummary, IMAGE_HEIGHT, IMAGE_WIDTH, loadSummaryImages, NUMBER_COLORS, summarySky, type NameSpot, type Sprite, type SummaryTexts, type TextPart } from './streamSummaryImage';
 
 /** The end of a stream is noticed within this time while the panel is open. */
 const REFRESH_MS = 30_000;
@@ -34,23 +34,37 @@ const streamLength = (minutes: number): string => (
     : i18n.t('streamSummary.hours', { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
 );
 
+/** A text cut so its numbers, found in this order, get their colors. */
+const colored = (text: string, numbers: [string, string][]): TextPart[] => {
+  const parts: TextPart[] = [];
+  let rest = text;
+  for (const [number, color] of numbers) {
+    const at = rest.indexOf(number);
+    if (at < 0) continue;
+    parts.push({ text: rest.slice(0, at) }, { text: number, color });
+    rest = rest.slice(at + number.length);
+  }
+  return [...parts, { text: rest }].filter((part) => part.text);
+};
+
 const summaryTexts = (summary: StreamSummary, channelName: string): SummaryTexts => {
   const { messages, people, followers, subs, winner, giveaways, requester, raids } = summary;
   const number = (value: number) => value.toLocaleString(i18n.language, { useGrouping: true });
   const messagesText = (count: number) => i18n.t('streamSummary.image.messages', { count, number: number(count) });
   const day = new Date(summary.startedAt).toLocaleDateString(i18n.language, { day: 'numeric', month: 'long' });
+  const [before, after = ''] = i18n.t('streamSummary.image.channel', { channel: '\n' }).split('\n');
   return {
     date: i18n.t('streamSummary.image.date', { day, length: streamLength(minutesOf(summary)) }),
     title: i18n.t('streamSummary.image.title'),
-    channel: i18n.t('streamSummary.image.channel', { channel: channelName }),
-    activity: messages ? i18n.t('streamSummary.image.activity', {
-      messages: messagesText(messages),
-      people: i18n.t('streamSummary.image.people', { count: people }),
-    }) : '',
+    channel: { before, name: channelName, after },
     news: [
-      ...(followers ? [i18n.t('streamSummary.image.followers', { count: followers })] : []),
-      ...(subs ? [i18n.t('streamSummary.image.subs', { count: subs })] : []),
-    ].join(i18n.t('streamSummary.image.and')),
+      ...(subs ? colored(`+${i18n.t('streamSummary.image.subs', { count: subs })}   `, [[`+${subs}`, NUMBER_COLORS.subs]]) : []),
+      ...(followers ? colored(`+${i18n.t('streamSummary.image.followers', { count: followers })}`, [[`+${followers}`, NUMBER_COLORS.followers]]) : []),
+    ],
+    activity: messages ? colored(
+      i18n.t('streamSummary.image.activity', { messages: messagesText(messages), people: i18n.t('streamSummary.image.people', { count: people }) }),
+      [[number(messages), NUMBER_COLORS.messages], [String(people), NUMBER_COLORS.people]],
+    ) : [],
     messages: messagesText,
     winner: {
       label: i18n.t('streamSummary.image.winner'),
@@ -71,6 +85,7 @@ interface Drawn {
   sky: string;
   front: string;
   sprites: (Sprite & { url: string })[];
+  name: NameSpot | null;
   blob: Blob;
 }
 
@@ -79,13 +94,14 @@ const draw = async (summary: StreamSummary, channelName: string, photos: Record<
   const texts = summaryTexts(summary, channelName);
   const images = await loadSummaryImages(photos);
   const [full, sky, front] = [0, 1, 2].map(() => document.createElement('canvas'));
-  const sprites = drawStreamSummary(full, summary, texts, images);
+  const { sprites } = drawStreamSummary(full, summary, texts, images);
   drawStreamSummary(sky, summary, texts, images, 'sky');
-  drawStreamSummary(front, summary, texts, images, 'front');
+  const { name } = drawStreamSummary(front, summary, texts, images, 'front');
   const blob = await new Promise<Blob | null>((resolve) => full.toBlob(resolve, 'image/png'));
   if (!blob) return undefined;
   return {
     blob,
+    name,
     sky: sky.toDataURL('image/png'),
     front: front.toDataURL('image/png'),
     sprites: sprites.map((sprite) => {
@@ -136,6 +152,21 @@ const Picture = ({ drawn }: { drawn: Drawn }) => {
         />
       ))}
       <img src={drawn.front} alt={t('streamSummary.title')} className="absolute inset-0 size-full" />
+      {drawn.name && (
+        <div className="summary-name-layer">
+          <span
+            className="summary-name"
+            style={{
+              left: percent(drawn.name.x, IMAGE_WIDTH),
+              // The top of a line as tall as the letters, from their baseline.
+              top: percent(drawn.name.y - drawn.name.size * 0.86, IMAGE_HEIGHT),
+              fontSize: `${(drawn.name.size / IMAGE_WIDTH) * 100}cqw`,
+            }}
+          >
+            {drawn.name.text}
+          </span>
+        </div>
+      )}
       {drawn.sprites.map((sprite) => (sprite.round
         ? <Coin key={`${sprite.x}:${sprite.y}`} sprite={sprite} picture={sprite.url} />
         : <img key={`${sprite.x}:${sprite.y}`} src={sprite.url} alt="" className="summary-row" style={place(sprite)} />))}

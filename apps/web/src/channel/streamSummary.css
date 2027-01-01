@@ -8,6 +8,25 @@
   pointer-events: none;
 }
 
+.summary-name-layer {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+}
+
+/* The channel's name, violet with a white shine that crosses it, like the titles of the public site. */
+.summary-name {
+  position: absolute;
+  white-space: pre;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1;
+  background: linear-gradient(90deg, var(--color-accent) 20%, #fff 50%, var(--color-accent) 80%);
+  background-size: 200% 100%;
+  background-clip: text;
+  color: transparent;
+}
+
 .summary-coin,
 .summary-row {
   position: absolute;
@@ -86,9 +105,20 @@
   border-radius: 2.6% / 25%;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .summary-name {
+    background: var(--color-accent);
+    background-clip: text;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .summary-star {
     animation: summary-twinkle 2s ease-in-out infinite alternate;
+  }
+
+  .summary-name {
+    animation: summary-name 3s linear infinite;
   }
 
   .summary-coin-body {
@@ -129,6 +159,12 @@
     transform: translateY(-3px) scale(1.045);
     box-shadow: 0 10px 26px #000a, 0 0 18px #a98bff44;
     filter: brightness(1.12);
+  }
+}
+
+@keyframes summary-name {
+  to {
+    background-position: -200% 0;
   }
 }
 

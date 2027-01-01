@@ -389,7 +389,6 @@ export const en = {
       title: 'This was the stream',
       channel: 'of {{channel}}',
       activity: '{{messages}} from {{people}}',
-      and: ' and ',
       winner: 'Giveaway champion',
       requester: 'Stream DJ',
       messages_one: '{{number}} message',
