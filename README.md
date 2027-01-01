@@ -341,7 +341,7 @@ To try it before submitting it:
 3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
 
    ```powershell
-   $version = '0.8.16'   # the package's version
+   $version = '0.8.17'   # the package's version
    Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
    $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -1338,6 +1338,7 @@ erDiagram
     giveaway ||--o{ giveaway_entry : joined_by
     user ||--o| stream_summary : last_stream
     user ||--o{ stream_summary_viewer : counts
+    user ||--o{ stream_summary_history : past_streams
     music_command ||--o{ music_command_role : allows
     chat_permission_role ||--o{ music_command_role : granted_in
     music_settings ||--o{ music_exempt_role : exempts
@@ -1622,6 +1623,17 @@ erDiagram
         int twitch_started_at "milliseconds"
         int seen_at "milliseconds"
         int ended_at "nullable: it goes on"
+        int followers
+        int subs
+        int raids
+        int top_raid_viewers
+        string top_raid_id "nullable"
+        string top_raid_name "nullable"
+    }
+    stream_summary_history {
+        int user_id PK, FK
+        int started_at PK "milliseconds"
+        string data_json "the summary of that stream"
     }
     stream_summary_viewer {
         int user_id PK, FK
@@ -1639,7 +1651,7 @@ erDiagram
 - `overlay` has at most one row per broadcaster user and owns the random URL token and canvas dimensions. Each `overlay_trigger` identifies a command (by `chat_command_value_id`, `ON DELETE CASCADE`: removing the command removes its trigger, and a reused ID inherits nothing), a built-in command, a Twitch event, or a channel reward, and owns ordered `overlay_element` rows. Each element is independent; a media element may reference one library file through `asset_id`, while type-specific settings such as layout, volume, rich text (`content` lines of text and variable pieces, plus a `style`), and HTML/CSS/JS live in `config_json`. Files are stored under `DATA_DIR/overlay-assets` with their metadata in SQLite, deduplicated by SHA-256 per channel.
 - The `music_*` tables hold the [song requests](#song-requests). A channel without rows has the music off and every default; `music_command` only has the commands and shortcuts the channel changed. A song is its `provider` plus its `track_id` there.
 - `giveaway` has the [giveaways](#giveaways) of each channel, with one that is not finished at most. The people of a finished one (`giveaway_entry`) are removed when the next opens; the winner's name stays in its row. They are not part of the export.
-- `stream_summary` and `stream_summary_viewer` keep only the last stream of each channel, for the summary image the panel's home offers when it ends: how much each one wrote and how many songs they asked for, never what they wrote. They are not part of the export.
+- `stream_summary` and `stream_summary_viewer` count the current or last stream of each channel, for the summary image the panel offers when it ends: how much each one wrote and how many songs they asked for, never what they wrote, and the new followers, subs, and raids. `stream_summary_history` keeps the summaries of the 29 streams before it. They are not part of the export.
 - `user_variable` stores each channel's user variables: uppercase names and values encrypted with `ENCRYPTION_KEY`.
 - A reaction (`chat_reaction`) has one or more phrases (`chat_reaction_phrase`), in the order they were written. A phrase is unique per channel, `(user_id, phrase)`, so a message never has two reactions for the same words; removing a reaction removes its phrases.
 - Events are unique per `(user_id, source_type, event_key)` and timers per `(user_id, name)`.

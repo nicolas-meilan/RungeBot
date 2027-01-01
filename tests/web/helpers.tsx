@@ -74,7 +74,7 @@ export const mockSession = (session: Session | null = SESSION, telemetry: PanelT
     ? HttpResponse.json(session)
     : HttpResponse.json({ statusCode: 401, message: 'Log in to the panel.' }, { status: 401 }))),
   // The home's line of the last stream: none unless a test answers its own.
-  http.get('/api/channels/:channelId/stream-summary', () => HttpResponse.json({ summary: null })),
+  http.get('/api/channels/:channelId/stream-summary', () => HttpResponse.json({ summary: null, at: 0, total: 0, photos: {} })),
   // The panel's statistics: off unless a test turns them on.
   http.get('/api/session/telemetry', () => HttpResponse.json(telemetry)),
   // What the editors show under a text; a test that looks at it answers its own.

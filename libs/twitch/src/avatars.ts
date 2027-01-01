@@ -28,7 +28,31 @@ export const fetchAvatars = async (twitchIds: readonly string[], accessToken: st
       return [id, url?.startsWith('https://') ? url : null];
     }));
   } catch (error) {
-    logger.warn(`Could not read the avatars of the giveaway${axios.isAxiosError(error) && error.response ? ` (error ${error.response.status})` : ''}.`);
+    logger.warn(`Could not read avatars${axios.isAxiosError(error) && error.response ? ` (error ${error.response.status})` : ''}.`);
     return undefined;
   }
+};
+
+/** The biggest profile picture that is read. */
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
+/**
+ * The avatars of those accounts as data URLs, by Twitch ID, so the panel can draw them in an image it saves.
+ * The ones that cannot be read are left out; never rejects.
+ */
+export const fetchAvatarImages = async (twitchIds: readonly string[], accessToken: string): Promise<Record<string, string>> => {
+  const urls = twitchIds.length ? await fetchAvatars(twitchIds, accessToken) : undefined;
+  const images = await Promise.all([...urls ?? []].map(async ([id, url]) => {
+    if (!url) return [];
+    try {
+      const { data, headers } = await axios.get<ArrayBuffer>(url, {
+        responseType: 'arraybuffer', timeout: REQUEST_TIMEOUT_MS, maxContentLength: MAX_IMAGE_BYTES,
+      });
+      const type = String(headers['content-type'] ?? '');
+      return type.startsWith('image/') ? [[id, `data:${type};base64,${Buffer.from(data).toString('base64')}`]] : [];
+    } catch {
+      return [];
+    }
+  }));
+  return Object.fromEntries(images.flat());
 };

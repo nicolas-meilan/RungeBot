@@ -22,7 +22,7 @@ import { TwitchLoginAction } from '../session/TwitchLoginAction';
 import { BotStatusPill } from './BotStatusPill';
 import { ChannelIdeas } from './ChannelIdeas';
 import { useCurrentChannel } from './currentChannel';
-import { StreamSummaryNotice } from './StreamSummaryNotice';
+import { StreamSummaryNotice } from './StreamSummary';
 import { FirstRunPack } from './FirstRunPack';
 import { GuideLink, RecipeLink } from '../docs/GuideLink';
 import { trackPanelEvent } from '../telemetry/telemetryClient';
@@ -194,7 +194,7 @@ export const ChannelHome = () => {
         {broadcaster && <BotAccountNotice channel={channel} />}
         {broadcaster && channel.bot && !channel.ready && <FinishSetupCard channel={channel} />}
         {broadcaster && <FirstRunPack key={`pack-${channel.id}`} channel={channel} />}
-        {broadcaster && <StreamSummaryNotice key={`summary-${channel.id}`} channelId={channel.id} channelName={channel.name} />}
+        {broadcaster && <StreamSummaryNotice channelId={channel.id} />}
         <ChannelIdeas key={`ideas-${channel.id}`} channel={channel} />
         <SendMessage channelId={channel.id} channelName={channel.name} />
         <ActivityCard channelId={channel.id} />

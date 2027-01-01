@@ -8,6 +8,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PanelChannel, Session } from '@runge-bot/contracts/session';
 import { AiHelper } from '../aiHelper/AiHelper';
+import { StreamSummaryProvider } from '../channel/StreamSummary';
 import { DesktopUpdateProvider, UpdateBadge } from '../desktop/UpdateNotice';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
 import { LanguageSelect } from '../i18n/LanguageSelect';
@@ -149,6 +150,7 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
   return (
     <DesktopUpdateProvider>
       <ListenProvider channel={channel}>
+        <StreamSummaryProvider channel={channel}>
         {/* The frame is clipped, not hidden: code that brings a field into view (a guide, the focus) also scrolls what is hidden, and nobody could scroll it back. */}
         <div className="relative flex h-dvh w-full overflow-clip bg-bg">
           {menuOpen && (
@@ -304,6 +306,7 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
             {channel?.access === 'broadcaster' && <AiHelper key={channel.id} channelId={channel.id} />}
           </div>
         </div>
+        </StreamSummaryProvider>
       </ListenProvider>
     </DesktopUpdateProvider>
   );

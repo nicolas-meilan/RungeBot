@@ -340,6 +340,19 @@ export interface StreamSummaryTable {
   twitch_started_at: number;
   seen_at: number;
   ended_at: number | null;
+  followers: Generated<number>;
+  subs: Generated<number>;
+  raids: Generated<number>;
+  top_raid_viewers: Generated<number>;
+  top_raid_id: string | null;
+  top_raid_name: string | null;
+}
+
+/** The summaries of the streams before the last one, as JSON. */
+export interface StreamSummaryHistoryTable {
+  user_id: number;
+  started_at: number;
+  data_json: string;
 }
 
 export interface StreamSummaryViewerTable {
@@ -401,6 +414,7 @@ export interface Tables {
   giveaway_entry: GiveawayEntryTable;
   stream_summary: StreamSummaryTable;
   stream_summary_viewer: StreamSummaryViewerTable;
+  stream_summary_history: StreamSummaryHistoryTable;
   oauth_tokens: OauthTokensTable;
   panel_session: PanelSessionTable;
   installation: InstallationTable;
