@@ -335,3 +335,14 @@ jobs:
           msstore reconfigure --tenantId "$MSSTORE_TENANT_ID" --sellerId "$MSSTORE_SELLER_ID" \
             --clientId "$MSSTORE_CLIENT_ID" --clientSecret "$MSSTORE_CLIENT_SECRET"
           msstore publish "RungeBot-Store-$VERSION.msix" --appId "$MSSTORE_APP_ID" --replacePackages
+
+  # Stable releases only (winget.yml skips the others). A job of its own: if it fails, the release keeps its packages.
+  winget:
+    name: winget
+    needs: windows
+    if: ${{ !cancelled() && needs.windows.result == 'success' }}
+    uses: ./.github/workflows/winget.yml
+    with:
+      tag: ${{ github.event.release.tag_name || inputs.tag }}
+    secrets:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
