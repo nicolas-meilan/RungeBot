@@ -12,6 +12,7 @@ import { twitchEventOverlayTriggers } from '../services/overlayTriggers';
 import { CHAT_COMMAND_DATA_KEY, TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import logger from '../utils/logger';
 import { TwitchEvent } from '../domain/twitchEvent';
+import type { StreamEvent } from '../domain/streamSummary';
 
 type TwitchEventData = Record<string, unknown>;
 
@@ -64,6 +65,24 @@ const observeChat = (chat: ChatPort, responses: string[]): ChatPort => ({
   },
 });
 
+/** What happened in Twitch, for the summary of the stream. It never stops the event. */
+const countForSummary = async (channel: ChannelContext, source: string, data: Record<string, unknown>): Promise<void> => {
+  const streamEvent: StreamEvent | null = source === 'channel.follow' ? { type: 'follow' }
+    : source === 'channel.subscribe' ? { type: 'sub' }
+      : source === 'channel.raid' ? {
+        type: 'raid',
+        twitchId: String(data.from_broadcaster_user_id ?? ''),
+        name: String(data.from_broadcaster_user_name ?? ''),
+        viewers: Number(data.viewers) || 0,
+      } : null;
+  if (!streamEvent) return;
+  try {
+    await channel.repos.streamSummary.addEvent(channel.id, streamEvent);
+  } catch (error) {
+    logger.error('Could not count the event for the stream summary:', error);
+  }
+};
+
 const executeTwitchEvent = async (params: {
   chat: ChatPort;
   channel: ChannelContext;
@@ -82,6 +101,7 @@ const executeTwitchEvent = async (params: {
       .catch((error: unknown) => logger.error(`Could not record the activity of ${channel.name}:`, error));
   }
   if (source === 'stream.offline') channel.stream.isOnline = false;
+  await countForSummary(channel, source, event);
 
   const isPowerUp = source === 'channel.channel_points_custom_reward_redemption.add';
   const rewardTitle = sanitizeEventString(params.event.rewardTitle);

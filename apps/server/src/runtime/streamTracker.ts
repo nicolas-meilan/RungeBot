@@ -50,12 +50,12 @@ export class StreamTracker {
   }
 
   private async store(now: number): Promise<void> {
-    const { id, stream, repos } = this.channel;
+    const { id, stream, repos, services } = this.channel;
     const online = stream.isOnline;
     if (online) {
       // Without Twitch's start time, the first one seen is kept for as long as the stream is live.
       stream.startedAt ??= now;
-      await repos.streamSummary.open(id, stream.startedAt, now);
+      await services.streamSummary.open(id, this.channel.broadcaster.twitchId, stream.startedAt, now);
     }
     if (this.pending.size) {
       const viewers = [...this.pending.values()];

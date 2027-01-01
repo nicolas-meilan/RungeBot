@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -331,18 +331,62 @@ describe('bot account notice', () => {
 });
 
 describe('the summary of the last stream', () => {
-  it('offers the image of the stream that ended', async () => {
+  const answer = (endedAt: number) => ({
+    at: 0,
+    total: 2,
+    photos: {},
+    summary: {
+      startedAt: endedAt - (3 * 60 + 12) * 60_000, endedAt, messages: 2, people: 1, followers: 0, subs: 0,
+      chatters: [{ twitchId: '1', name: 'Lola', messages: 2 }], winner: { twitchId: '2', prize: 'Keyboard', name: 'mati', people: 4 },
+      giveaways: 1, requester: null, raids: null,
+    },
+  });
+  const SHOWN = 'runge_bot_stream_summary_shown:';
+  const ended = (endedAt: number, status?: Parameters<typeof mockStatus>[0]) => {
     localStorage.setItem(PROMPTED, '1');
     mockSession();
     mockChannel();
-    network.use(http.get('/api/channels/:channelId/stream-summary', () => HttpResponse.json({
-      summary: { startedAt: 0, endedAt: 3 * 3_600_000 + 12 * 60_000, chatters: [{ name: 'Lola', messages: 2 }], winners: [{ prize: 'Keyboard', name: 'mati', people: 4 }], requester: null },
-    })));
+    mockStatus(status);
+    network.use(http.get('/api/channels/:channelId/stream-summary', () => HttpResponse.json(answer(endedAt))));
     renderApp(HOME);
+  };
+
+  it('offers the image of a stream that just ended, without opening it yet', async () => {
+    ended(Date.now());
     const line = await screen.findByRole('region', { name: 'Stream summary' });
     expect(line.textContent).toContain('Your last stream: 3 h 12 min, mati won.');
+    expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.click(within(line).getByRole('button', { name: 'See summary' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Stream summary' });
+    const dialog = await screen.findByRole('dialog', { name: 'Nice stream! Here is how it went' });
     expect(within(dialog).getByRole('button', { name: 'Save image' })).toBeTruthy();
+    expect((await within(dialog).findByRole('button', { name: 'Older stream' })).hasAttribute('disabled')).toBe(false);
+    // Seen from the home, it will not open by itself later.
+    expect(Object.keys(localStorage).some((key) => key.startsWith(SHOWN))).toBe(true);
+  });
+
+  it('opens by itself, once, some minutes after the stream ended', async () => {
+    ended(Date.now() - 6 * 60_000);
+    const dialog = await screen.findByRole('dialog', { name: 'Nice stream! Here is how it went' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(Object.keys(localStorage).some((key) => key.startsWith(SHOWN))).toBe(true);
+  });
+
+  it('opens when the panel opens long after, but not while live again nor a second time', async () => {
+    const endedAt = Date.now() - 48 * 3_600_000;
+    ended(endedAt, { running: true, online: true, paused: null });
+    await screen.findByRole('region', { name: 'Stream summary' });
+    await screen.findByText('Stream live');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    cleanup();
+
+    ended(endedAt);
+    await screen.findByRole('dialog', { name: 'Nice stream! Here is how it went' });
+    cleanup();
+
+    ended(endedAt);
+    await screen.findByRole('region', { name: 'Stream summary' });
+    await screen.findByText('Stream offline');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

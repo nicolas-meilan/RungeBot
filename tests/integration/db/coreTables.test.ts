@@ -44,6 +44,7 @@ describe('schema', () => {
       'overlay_trigger',
       'panel_session',
       'stream_summary',
+      'stream_summary_history',
       'stream_summary_viewer',
       'telemetry_counter',
       'user',

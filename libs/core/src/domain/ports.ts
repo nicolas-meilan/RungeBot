@@ -1,4 +1,4 @@
-import type { StoredStream, StreamWinner } from './streamSummary';
+import type { StoredStream, StreamEvent, StreamSummary, StreamWinner } from './streamSummary';
 import type { UserRole } from '../actions/userRoles';
 import type { ChatEventSourceType } from '../configuration/chatEvents';
 import type { AccountProfile, ChannelState, ReadyChannel, SetUsernameResult, Tokens, TwitchIdentity, TwitchUser } from './accounts';
@@ -367,18 +367,26 @@ export interface TelemetryRepository {
 
 export interface StreamSummaryRepository {
   /**
-   * The stream that Twitch says started at that time is live. The same one (a restart) or one that
-   * starts shortly after the stored one ended (a dropped connection) goes on; any other starts over.
+   * The stream that Twitch says started at that time is live. It goes on with what the stored one counted,
+   * or starts over.
    */
-  open: (channelId: number, twitchStartedAt: number, now: number) => Promise<void>;
+  open: (channelId: number, twitchStartedAt: number, now: number, goesOn: boolean) => Promise<void>;
   /** Ends the open stream. Without a time, when it was last seen live. */
   close: (channelId: number, endedAt?: number) => Promise<void>;
   addMessages: (channelId: number, viewers: Array<{ twitchId: string; name: string; messages: number }>) => Promise<void>;
   /** Counts a song asked while a stream is open; otherwise nothing. */
   addSong: (channelId: number, viewer: { twitchId: string; name: string }) => Promise<void>;
+  /** Counts a follow, a new sub, or a raid while a stream is open; otherwise nothing. */
+  addEvent: (channelId: number, event: StreamEvent) => Promise<void>;
   get: (channelId: number) => Promise<StoredStream | undefined>;
+  /** Only its times, without reading who was in it: asked every few seconds while live. */
+  getTimes: (channelId: number) => Promise<Pick<StoredStream, 'twitchStartedAt' | 'seenAt' | 'endedAt'> | undefined>;
   /** The giveaways won between those times, oldest first. */
   getWinners: (channelId: number, from: number, to: number) => Promise<StreamWinner[]>;
+  /** Keeps the summary of a stream that is about to be replaced, and only the newest ones. */
+  archive: (channelId: number, summary: StreamSummary) => Promise<void>;
+  /** The archived summaries, newest first. */
+  getHistory: (channelId: number) => Promise<StreamSummary[]>;
 }
 
 export interface Repositories {
