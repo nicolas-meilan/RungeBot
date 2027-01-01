@@ -48,7 +48,7 @@ const mockChannel = ({ commands = [] as Command[], actions = {} as Record<string
     http.get('/api/channels/:channelId/timers', () => HttpResponse.json([])),
     http.get('/api/channels/:channelId/lists', () => HttpResponse.json([])),
     http.get('/api/channels/:channelId/overlay/catalog', () => HttpResponse.json([])),
-    http.get('/api/channels/:channelId/overlay/connections', () => HttpResponse.json({ alerts: false, music: null })),
+    http.get('/api/channels/:channelId/overlay/connections', () => HttpResponse.json({ alerts: false, music: null, used: false })),
     http.get('/api/channels/:channelId/overlay/settings', () => HttpResponse.json({ width: 1920, height: 1080 })),
     http.get('/api/channels/:channelId/overlay', () => HttpResponse.json({ url: 'http://localhost:3000/overlay/secret-token' })),
     http.post('/api/channels/:channelId/commands', async ({ request }) => {
@@ -435,5 +435,52 @@ describe('the summary of the last stream', () => {
     await screen.findByRole('region', { name: 'Stream summary' });
     await screen.findByText('Stream offline');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('ready line', () => {
+  const ready = () => screen.queryByText('Ready for your stream');
+  const connections = (used: boolean) => network.use(
+    http.get('/api/channels/:channelId/overlay/connections', () => HttpResponse.json({ alerts: false, music: null, used })),
+  );
+
+  beforeEach(() => {
+    localStorage.setItem(PROMPTED, '1');
+    mockSession();
+  });
+
+  it('says so once something is loaded, and suggests the source until a page of the overlay connected', async () => {
+    mockStatus();
+    mockChannel({ commands: [storedCommand(1, 'hi')] });
+    renderApp(HOME);
+    expect(await screen.findByText('Ready for your stream')).toBeTruthy();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add alerts and music to your stream' }));
+    expect(await screen.findByTestId('overlay-browser-source')).toBeTruthy();
+  });
+
+  it('suggests nothing once the source was used', async () => {
+    mockStatus();
+    mockChannel({ actions: { onfollow: 'Thanks' } });
+    connections(true);
+    renderApp(HOME);
+    expect(await screen.findByText('Ready for your stream')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add alerts and music to your stream' })).toBeNull();
+  });
+
+  it.each([
+    ['nothing is loaded', { running: true, online: false, paused: null }, []],
+    ['the bot is paused', { running: false, online: false, paused: 'manual' as const }, [storedCommand(1, 'hi')]],
+  ])('is not there, and warns of nothing, while %s', async (_, status, commands) => {
+    mockStatus(status);
+    mockChannel({ commands });
+    const music = vi.fn();
+    network.use(http.get('/api/channels/:channelId/music', () => {
+      music();
+      return HttpResponse.json({ message: 'No music.' }, { status: 404 });
+    }));
+    renderApp(HOME);
+    expect(await screen.findByRole('region', { name: 'Ideas for your channel' })).toBeTruthy();
+    if (status.running) await waitFor(() => expect(music).toHaveBeenCalled());
+    expect(ready()).toBeNull();
   });
 });

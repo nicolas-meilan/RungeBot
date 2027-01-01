@@ -172,6 +172,15 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
     return row?.token;
   };
 
+  const hasUsedOverlay = async (broadcasterUserId: number): Promise<boolean> => {
+    const row = await kysely.selectFrom('overlay').select('used').where('user_id', '=', broadcasterUserId).executeTakeFirst();
+    return !!row?.used;
+  };
+
+  const markOverlayUsed = async (broadcasterUserId: number): Promise<void> => {
+    await kysely.updateTable('overlay').set({ used: 1 }).where('user_id', '=', broadcasterUserId).where('used', '=', 0).execute();
+  };
+
   const regenerateOverlayToken = async (broadcasterUserId: number): Promise<string> => {
     const token = createOverlayToken();
     const { numUpdatedRows } = await kysely.updateTable('overlay')
@@ -193,6 +202,8 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
     getChannelIdByOverlayToken,
     getOverlayToken,
     regenerateOverlayToken,
+    hasUsedOverlay,
+    markOverlayUsed,
     getChannelState,
     recordChannelActivity,
     setChannelPause,

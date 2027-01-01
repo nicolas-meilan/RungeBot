@@ -27,7 +27,7 @@ const mockGiveaways = (initial: GiveawayState, { fail, failed = false }: { fail?
   const writes: { method: string; path: string; body: unknown }[] = [];
   network.use(
     http.get('/api/channels/:id/overlay', () => HttpResponse.json({ url: 'http://localhost:6789/overlay/token' })),
-    http.get('/api/channels/:id/overlay/connections', () => HttpResponse.json({ alerts: initial.overlayConnected, music: null })),
+    http.get('/api/channels/:id/overlay/connections', () => HttpResponse.json({ alerts: initial.overlayConnected, music: null, used: false })),
     http.get('/api/channels/:id/giveaways', () => HttpResponse.json(initial)),
     http.get('/api/channels/:id/giveaways/battles', () => HttpResponse.json({ battles: failed ? [] : BATTLES, failed })),
     http.all(/\/giveaways(?:\/.*)?$/, async ({ request }) => {

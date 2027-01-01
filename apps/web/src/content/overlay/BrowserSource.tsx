@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { Copy, Eye, EyeOff, MonitorPlay, TriangleAlert, X } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OVERLAY_SOURCE_PARAM } from '@runge-bot/contracts/overlay';
 import { Button } from '../../ui/Button';
@@ -47,7 +47,7 @@ const SourceUrl = ({ label, copyLabel, url, connected, off }: { label: string; c
 };
 
 /** The overlay URL for OBS, in a dialog opened from the page header: hidden until shown, copied, or regenerated after confirming. */
-export const BrowserSource = ({ channelId, url, pending, guideTarget = 'overlay-source', subtle = false, outlined = !subtle, onOpenChange }: {
+export const BrowserSource = ({ channelId, url, pending, guideTarget = 'overlay-source', subtle = false, outlined = !subtle, trigger, onOpenChange }: {
   channelId: string; url: string | undefined; pending: boolean;
   /** Its name for the step-by-step guide of the page. */
   guideTarget?: string;
@@ -55,6 +55,8 @@ export const BrowserSource = ({ channelId, url, pending, guideTarget = 'overlay-
   subtle?: boolean;
   /** With the border of a button: the subtle one has none unless asked for. */
   outlined?: boolean;
+  /** What opens it, instead of its button. */
+  trigger?: ReactElement;
   onOpenChange?: (open: boolean) => void;
 }) => {
   const { t } = useTranslation();
@@ -66,7 +68,7 @@ export const BrowserSource = ({ channelId, url, pending, guideTarget = 'overlay-
   return (
     <Dialog.Root onOpenChange={onOpenChange}>
       <Dialog.Trigger asChild>
-        <Button variant={outlined ? 'secondary' : 'ghost'} size={subtle ? 'sm' : undefined} data-first-create={guideTarget}><MonitorPlay aria-hidden />{t('overlay.sourceTitle')}</Button>
+        {trigger ?? <Button variant={outlined ? 'secondary' : 'ghost'} size={subtle ? 'sm' : undefined} data-first-create={guideTarget}><MonitorPlay aria-hidden />{t('overlay.sourceTitle')}</Button>}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />

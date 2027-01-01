@@ -414,6 +414,7 @@ export const en = {
     },
   },
   home: {
+    ready: { title: 'Ready for your stream', addToStream: 'Add alerts and music to your stream' },
     broadcaster: 'Your channel at a glance.',
     moderator: 'You manage this channel as a moderator.',
     status: {
@@ -1367,7 +1368,7 @@ export const en = {
     title: 'Alerts',
     description: 'Set up the canvas and what OBS shows when a command or event runs.',
     sourceTitle: 'Browser source',
-    sourceDescription: 'Add this URL in OBS as a browser source: it shows what the bot sends to the overlay. Keep it private, because anyone with it sees the overlay.',
+    sourceDescription: 'Add this URL in your streaming program as a browser source: it shows what the bot sends to the overlay. Keep it private, because anyone with it sees the overlay.',
     url: 'Overlay URL',
     obsPermissionsWarning: 'For safety, set this source\'s Page permissions to "No access to OBS".',
     show: 'Show',

@@ -121,6 +121,8 @@ export interface OverlayTable {
   token: string;
   width: Generated<number>;
   height: Generated<number>;
+  /** 1 once a page of the overlay connected. */
+  used: Generated<number>;
 }
 
 export interface OverlayTriggerTable {

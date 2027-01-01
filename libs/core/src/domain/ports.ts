@@ -63,6 +63,9 @@ export interface ChannelRepository {
   getOverlayToken: (broadcasterUserId: number) => Promise<string | undefined>;
   /** Replaces the overlay token of a broadcaster's channel and returns the new one. */
   regenerateOverlayToken: (broadcasterUserId: number) => Promise<string>;
+  /** Whether a page of the overlay ever connected. */
+  hasUsedOverlay: (broadcasterUserId: number) => Promise<boolean>;
+  markOverlayUsed: (broadcasterUserId: number) => Promise<void>;
   /** Whether the bot runs a channel; undefined for a channel that does not exist. */
   getChannelState: (broadcasterUserId: number) => Promise<ChannelState | undefined>;
   /** Moves the channel's last activity to `at` (never back). */

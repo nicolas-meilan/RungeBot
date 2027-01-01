@@ -150,6 +150,8 @@ export interface BotEventsServerOptions {
   onCommandExecuted?: (channelId: number, event: { command: string | null; source: CommandExecutedEvent['source']; response: string }) => void;
   /** Told when a page of the overlay opens or closes. */
   onConnectionsChange?: (channelId: number) => void;
+  /** Told when a page of the overlay connects. */
+  onOverlayOpened?: (channelId: number) => void;
   /** Told when an alert reached at least one overlay of the channel. */
   onOverlayAlert?: (channelId: number) => void;
   /** Whether this key opens the player of RungeBot (`source=panel`), which nobody else may be. */
@@ -330,6 +332,8 @@ export class BotEventsServer implements ChannelOverlays {
     overlays.set(ws, { token, source });
     this.overlays.set(channelId, overlays);
     logger.info('Overlay connected.');
+    // The panel's player is not the person's OBS.
+    if (source !== 'panel') this.options.onOverlayOpened?.(channelId);
     this.options.onConnectionsChange?.(channelId);
     const { listeners = [] } = this.options;
     const connection: OverlayConnection = {

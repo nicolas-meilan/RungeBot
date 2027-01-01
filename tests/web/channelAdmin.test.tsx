@@ -95,7 +95,7 @@ const mockOverlayEditor = () => {
   ];
   network.use(
     http.get(`${channelApi}`, () => HttpResponse.json({ url: OVERLAY_URL })),
-    http.get(`${channelApi}/connections`, () => HttpResponse.json({ alerts: false, music: null })),
+    http.get(`${channelApi}/connections`, () => HttpResponse.json({ alerts: false, music: null, used: false })),
     http.post(`${channelApi}/token`, () => HttpResponse.json({ url: NEW_OVERLAY_URL })),
     http.get(`${channelApi}/settings`, () => HttpResponse.json(canvas)),
     http.put(`${channelApi}/settings`, async ({ request }) => {
@@ -391,7 +391,7 @@ describe('settings', () => {
     mockSession();
     mockOverlayEditor();
     let alerts = false;
-    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/connections', () => HttpResponse.json({ alerts, music: null })));
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/connections', () => HttpResponse.json({ alerts, music: null, used: alerts })));
     const events = mockPanelEvents();
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
     expect(await screen.findByText('Not connected')).toBeTruthy();

@@ -40,6 +40,7 @@ const repos = {
   channels: {
     getChannelIdByOverlayToken: async (token: string) => (token === OVERLAY_TOKEN ? 1 : undefined),
     getOverlayToken: async () => OVERLAY_TOKEN,
+    markOverlayUsed: async () => undefined,
     getChannels: async () => [{ id: 1, publicId: 'p1', twitchId: '1001', username: 'streamer', twitchUsername: 'streamer' }],
   },
   music: { pauseAll: async () => undefined },

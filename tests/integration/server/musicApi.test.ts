@@ -261,7 +261,7 @@ describe('the overlay that plays', () => {
   it('is the one of the music while it has its own source, and the alerts never reach it', async () => {
     await turnOn();
     const connections = async () => (await request(url, base.replace(/music$/, 'overlay/connections'), { cookie })).body;
-    await expect(connections()).resolves.toEqual({ alerts: false, music: null });
+    await expect(connections()).resolves.toEqual({ alerts: false, music: null, used: false });
     const alerts = await openOverlay();
     await add(1);
     await alerts.plays(1);
@@ -270,7 +270,7 @@ describe('the overlay that plays', () => {
     // Turned on without its source: nothing plays, and the panel can say which of the two is missing.
     await api('/settings', { method: 'PUT', body: { separateSource: true } });
     await alerts.plays(null);
-    await expect(connections()).resolves.toEqual({ alerts: true, music: false });
+    await expect(connections()).resolves.toEqual({ alerts: true, music: false, used: true });
     await expect(state()).resolves.toMatchObject({ playerConnected: false, overlayConnected: true });
 
     const music = await openOverlay(true, '?source=music');
@@ -280,7 +280,7 @@ describe('the overlay that plays', () => {
     alerts.socket.on('message', (data) => { if (String(data).includes('RUNGE_OVERLAY_PREVIEW')) shown(); });
     await music.plays(1);
     expect(music.last().song).toMatchObject({ startSeconds: 30 });
-    await expect(connections()).resolves.toEqual({ alerts: true, music: true });
+    await expect(connections()).resolves.toEqual({ alerts: true, music: true, used: true });
     await expect(state()).resolves.toMatchObject({ playerConnected: true, overlayConnected: true });
     await expect(request(url, base.replace(/music$/, 'overlay/preview'), {
       cookie, method: 'POST', body: { type: 'RUNGE_OVERLAY_PREVIEW', config: { width: 1920, height: 1080, triggers: [{ key: 'builtin:help', trigger: { sourceType: 'builtin', command: 'help' }, enabled: true, elements: [] }] }, event: { type: 'COMMAND_EXECUTED', key: null, value: { overlayTriggers: [], data: {}, response: '' } } },
@@ -296,7 +296,7 @@ describe('the overlay that plays', () => {
     await api('/settings', { method: 'PUT', body: { separateSource: false } });
     await alerts.plays(1);
     await forgotten.plays(null);
-    await expect(connections()).resolves.toEqual({ alerts: true, music: null });
+    await expect(connections()).resolves.toEqual({ alerts: true, music: null, used: true });
   });
 
   it('leaves its place when the browser does not let it play sound', async () => {

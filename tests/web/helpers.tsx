@@ -36,7 +36,7 @@ export const network = setupServer(
   http.get('/api/channels/:channelId/variables', () => HttpResponse.json({ names: [] })),
   http.get('/api/channels/:channelId/status', () => HttpResponse.json({ running: true, online: false, paused: null })),
   http.get('/api/channels/:channelId/overlay/settings', () => HttpResponse.json({ width: 1920, height: 1080 })),
-  http.get('/api/channels/:channelId/overlay/connections', () => HttpResponse.json({ alerts: false, music: null })),
+  http.get('/api/channels/:channelId/overlay/connections', () => HttpResponse.json({ alerts: false, music: null, used: false })),
 );
 
 /** Lets a test push events to the panels connected to /api/events (and close them). */
