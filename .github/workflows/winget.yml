@@ -1,0 +1,77 @@
+name: winget
+
+# Proposes a release's Windows installer to winget (the Windows Package Manager community repository,
+# microsoft/winget-pkgs), so that `winget install Rungekutta.RungeBot` gets that version. release.yml calls it after
+# the Windows packages are up; run it by hand to send an already published release without building it again.
+# Komac opens the pull request from the repository owner's fork with the classic token WINGET_TOKEN (public_repo
+# scope), reusing the previous version's manifest. Stable releases only; without the token it only warns. Komac is
+# pinned and its binary checked: it holds the token.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to propose
+        required: true
+        type: string
+    secrets:
+      WINGET_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag to propose (v1.2.3)
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  winget:
+    name: Propose the installer to winget
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+      WINGET_ID: Rungekutta.RungeBot
+      KOMAC_VERSION: 2.17.2
+      KOMAC_SHA256: b03b020eec98acfb0b53e284a6e21815b884be33de6785b97e7a120f0e748966
+      GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      KOMAC_FORK_OWNER: ${{ github.repository_owner }}
+    steps:
+      - name: Check the release and the token
+        id: check
+        run: |
+          if [[ "$TAG" == *-* ]]; then
+            echo "$TAG is a pre-release: winget gets stable versions only."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag must be vMAJOR.MINOR.PATCH (got $TAG)."
+            exit 1
+          elif [[ -z "$GITHUB_TOKEN" ]]; then
+            echo "::warning::Set the secret WINGET_TOKEN (a classic token with public_repo scope) to propose each release to winget."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install Komac
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          file="komac-$KOMAC_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL -o "$file" "https://github.com/russellbanks/Komac/releases/download/v$KOMAC_VERSION/$file"
+          echo "$KOMAC_SHA256  $file" | sha256sum -c -
+          mkdir -p komac && tar -xzf "$file" -C komac
+          chmod +x komac/komac
+          echo "$PWD/komac" >> "$GITHUB_PATH"
+
+      - name: Propose the installer to winget
+        if: steps.check.outputs.skip != 'true'
+        env:
+          FORCE_HYPERLINK: '0'
+        run: |
+          komac update "$WINGET_ID" --version "$VERSION" \
+            --urls "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/RungeBot-Setup-$VERSION.exe" \
+            --release-notes-url "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+            --submit
+          # Tidying the fork never fails a proposal that already went out.
+          komac cleanup --only-merged --all || echo "::warning::Could not delete the merged branches of the winget-pkgs fork."
