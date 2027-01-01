@@ -1,3 +1,4 @@
+import logger from '@runge-bot/core/utils/logger';
 import { DynamicModule, Global, Module } from '@nestjs/common';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { CommandExecutedEvent } from '@runge-bot/core/domain/channel';
@@ -98,6 +99,9 @@ export class SharedModule {
         {
           provide: BotEventsServer,
           useFactory: (events: EventBus, players: MusicPlayers, stage: GiveawayStage) => new BotEventsServer(repos.channels, repos.overlay, {
+            onOverlayOpened: (channelId) => {
+              repos.channels.markOverlayUsed(channelId).catch((error: unknown) => logger.error('Could not remember the overlay:', error));
+            },
             listeners: [players, stage],
             onConnectionsChange: (channelId) => {
               events.publish({ type: 'channel.changed', channelId, resource: 'overlay-connections' });

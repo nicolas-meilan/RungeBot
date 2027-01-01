@@ -24,6 +24,7 @@ import { ChannelIdeas } from './ChannelIdeas';
 import { useCurrentChannel } from './currentChannel';
 import { StreamSummaryNotice } from './StreamSummary';
 import { FirstRunPack } from './FirstRunPack';
+import { ReadyLine } from './ReadyLine';
 import { GuideLink, RecipeLink } from '../docs/GuideLink';
 import { trackPanelEvent } from '../telemetry/telemetryClient';
 
@@ -193,6 +194,7 @@ export const ChannelHome = () => {
       <div className="flex flex-1 flex-col gap-5">
         {broadcaster && <BotAccountNotice channel={channel} />}
         {broadcaster && channel.bot && !channel.ready && <FinishSetupCard channel={channel} />}
+        {broadcaster && <ReadyLine key={`ready-${channel.id}`} channel={channel} />}
         {broadcaster && <FirstRunPack key={`pack-${channel.id}`} channel={channel} />}
         {broadcaster && <StreamSummaryNotice channelId={channel.id} />}
         <ChannelIdeas key={`ideas-${channel.id}`} channel={channel} />

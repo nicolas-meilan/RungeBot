@@ -416,6 +416,7 @@ export const es: Translation = {
     },
   },
   home: {
+    ready: { title: 'Listo para tu stream', addToStream: 'Suma alertas y música a tu stream' },
     broadcaster: 'Tu canal de un vistazo.',
     moderator: 'Administras este canal como moderador.',
     status: {
@@ -1370,7 +1371,7 @@ export const es: Translation = {
     description: 'Configura el lienzo y qué muestra OBS cuando se ejecuta un comando o evento.',
     sourceTitle: 'Fuente de navegador',
     obsPermissionsWarning: 'Por seguridad, en OBS usa Permisos de página: "Sin acceso a OBS".',
-    sourceDescription: 'Agrega esta URL en OBS como fuente de navegador: muestra lo que el bot manda al overlay. Mantenla privada, porque cualquiera que la tenga ve el overlay.',
+    sourceDescription: 'Agrega esta URL en tu programa de streaming como fuente de navegador: muestra lo que el bot manda al overlay. Mantenla privada, porque cualquiera que la tenga ve el overlay.',
     url: 'URL del overlay',
     show: 'Mostrar',
     hide: 'Ocultar',

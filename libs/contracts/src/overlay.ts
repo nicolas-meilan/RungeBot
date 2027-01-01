@@ -34,7 +34,8 @@ export const OVERLAY_SOURCE_PARAM = 'source';
 export const OVERLAY_KEY_PARAM = 'key';
 
 /** GET /overlay/connections: which pages are open now, in any program or browser. `music` is null while it has no source of its own. */
-export const overlayConnectionsSchema = z.object({ alerts: z.boolean(), music: z.boolean().nullable() });
+/** `used`: whether a page of the overlay ever connected. */
+export const overlayConnectionsSchema = z.object({ alerts: z.boolean(), music: z.boolean().nullable(), used: z.boolean() });
 export type OverlayConnections = z.infer<typeof overlayConnectionsSchema>;
 
 export const overlayElementTypeSchema = z.enum(['media', 'html', 'iframe', 'text']);

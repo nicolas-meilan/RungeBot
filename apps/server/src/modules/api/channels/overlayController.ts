@@ -90,7 +90,8 @@ export class OverlayPanelController {
   async connections(@CurrentChannel() channel: PanelChannel): Promise<OverlayConnections> {
     const { separateSource } = await this.services.music.getSettings(channel.databaseId);
     const { alerts, music } = this.overlays.getConnections(channel.databaseId);
-    return { alerts, music: separateSource ? music : null };
+    const used = alerts || music || await this.repos.channels.hasUsedOverlay(channel.databaseId);
+    return { alerts, music: separateSource ? music : null, used };
   }
 
   /** A one-off editor preview; PanelGuard requires the panel session cookie and broadcaster access. */
