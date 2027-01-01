@@ -4,7 +4,8 @@ name: winget
 # microsoft/winget-pkgs), so that `winget install Rungekutta.RungeBot` gets that version. release.yml calls it after
 # the Windows packages are up; run it by hand to send an already published release without building it again.
 # Komac opens the pull request from the repository owner's fork with the classic token WINGET_TOKEN (public_repo
-# and workflow scopes), reusing the previous version's manifest. Stable releases only; without the token it only warns. Komac is
+# and workflow scopes), reusing the previous version's manifest, then closes the ones of older versions still open, so only
+# the newest waits for review. Stable releases only; without the token it only warns. Komac is
 # pinned and its binary checked: it holds the token.
 
 on:
@@ -69,9 +70,32 @@ jobs:
         env:
           FORCE_HYPERLINK: '0'
         run: |
+          set -o pipefail
           komac update "$WINGET_ID" --version "$VERSION" \
             --urls "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/RungeBot-Setup-$VERSION.exe" \
             --release-notes-url "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" \
-            --submit
+            --submit | tee komac.log
           # Tidying the fork never fails a proposal that already went out.
+          # Only once the new proposal exists (Komac opens none when this version already has one), close the ones of
+          # older versions still waiting for review. Only the owner's own version proposals of this package.
+          if grep -q 'Successfully created' komac.log; then
+            export GH_TOKEN="$GITHUB_TOKEN"
+            query="repo:microsoft/winget-pkgs is:pr is:open author:$KOMAC_FORK_OWNER in:title $WINGET_ID"
+            title="^(New|Add) version: ${WINGET_ID//./\\.} version ([0-9]+\\.[0-9]+\\.[0-9]+)$"
+            if open="$(gh api -X GET search/issues -f q="$query" -f per_page=100 --jq '.items[] | [.number, .title] | @tsv')"; then
+              while IFS=$'\t' read -r number name; do
+                [[ "$name" =~ $title ]] || continue
+                old="${BASH_REMATCH[2]}"
+                # A run for an older tag never closes a newer version's proposal.
+                [[ "$old" != "$VERSION" && "$(printf '%s\n' "$old" "$VERSION" | sort -V | head -n 1)" == "$old" ]] || continue
+                if gh api -X PATCH "repos/microsoft/winget-pkgs/pulls/$number" -f state=closed > /dev/null; then
+                  echo "Closed the pull request of $old (#$number)."
+                else
+                  echo "::warning::Could not close the pull request of $old (#$number)."
+                fi
+              done <<< "$open"
+            else
+              echo "::warning::Could not look for older pull requests in winget-pkgs."
+            fi
+          fi
           komac cleanup --only-merged --all || echo "::warning::Could not delete the merged branches of the winget-pkgs fork."
