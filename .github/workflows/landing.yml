@@ -16,6 +16,9 @@ on:
       - libs/contracts/**
       - scripts/build-docs-site.mjs
       - scripts/join-site.mjs
+      - scripts/check-site.mjs
+      - scripts/site-pages.mjs
+      - scripts/site-changes.mjs
       - tests/pictures/**
       - .github/workflows/landing.yml
   workflow_dispatch:
@@ -34,6 +37,9 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
+    outputs:
+      site: ${{ steps.pages.outputs.origin }}
+      base: ${{ steps.pages.outputs.base_path || '/' }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -57,6 +63,15 @@ jobs:
           LANDING_BASE: ${{ steps.pages.outputs.base_path || '/' }}
           # Cloudflare Web Analytics (visits, no cookies): without the variable the site counts nothing.
           CLOUDFLARE_ANALYTICS_TOKEN: ${{ vars.CLOUDFLARE_ANALYTICS_TOKEN }}
+      # What changed since the published site: its record (pages.json) and the dates of the sitemaps go out with this one.
+      - run: yarn site:changes --out "$RUNNER_TEMP/site-changes.json"
+        env:
+          LANDING_SITE: ${{ steps.pages.outputs.origin }}
+          LANDING_BASE: ${{ steps.pages.outputs.base_path || '/' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-changes
+          path: ${{ runner.temp }}/site-changes.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/landing/dist
@@ -71,3 +86,28 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Tells Bing and the other engines of IndexNow the pages that changed (Google reads the dates of the sitemaps). The
+  # site is already published: a failure only leaves a warning, and this job can be run again.
+  notify:
+    name: Tell the search engines
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          name: site-changes
+          path: ${{ runner.temp }}
+      - id: tell
+        continue-on-error: true
+        run: node scripts/indexnow.mjs --changes "$RUNNER_TEMP/site-changes.json"
+        env:
+          LANDING_SITE: ${{ needs.build.outputs.site }}
+          LANDING_BASE: ${{ needs.build.outputs.base }}
+      - if: steps.tell.outcome == 'failure'
+        run: echo "::warning title=IndexNow::The search engines were not told about every page; see the step above."

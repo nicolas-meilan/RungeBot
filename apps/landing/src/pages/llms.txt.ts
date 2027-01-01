@@ -37,6 +37,12 @@ Like cloud chat bots (Nightbot, Moobot, Fossabot), it has commands, timers, and 
 - [Download](${RELEASES_URL}): the latest release for Windows and Linux
 - [User guide](${absolute(guideUrl('en'))}): every screen of the panel, with examples
 - [Recipes](${absolute(guidePageUrl('en', 'recipes'))}): Twitch commands and alerts ready to copy
+- [Giveaway battles](${absolute(guidePageUrl('en', 'giveaways'))}): how a giveaway with a boss fight works
+- [Music](${absolute(guidePageUrl('en', 'music'))}): song requests from the chat, with YouTube or Spotify links
+- [User guide in Spanish](${absolute(guideUrl('es'))})
+- [Recipes in Spanish](${absolute(guidePageUrl('es', 'recipes'))})
+- [Giveaway battles in Spanish](${absolute(guidePageUrl('es', 'giveaways'))})
+- [Music in Spanish](${absolute(guidePageUrl('es', 'music'))})
 ${Object.entries(en.home.compare.pages).map(([page, label]) => `- [${label}](${absolute(guidePageUrl('en', page))}): with the date of its facts and their sources`).join('\n')}
 - [AI setup](${absolute(guidePageUrl('en', 'ai'))}): connect Groq, OpenAI, or a local model
 - [AI configuration guide](${absolute(`${guideUrl('en').replace(/start\/$/, '')}ai.md`)}): instructions for agents helping create RungeBot commands and settings; paste this URL into an agent chat
