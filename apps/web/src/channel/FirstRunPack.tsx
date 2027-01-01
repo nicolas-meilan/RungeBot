@@ -28,7 +28,7 @@ const EVENTS = ['onfollow', 'onsub', 'onresub', 'ongift', 'onbits', 'onraid'] as
 /** The clip's goes after its command, which it needs. */
 const ALERTS = [...EVENTS, 'clip'] as const;
 
-export const PACK: Idea[] = [
+export const PACK: Exclude<Idea, { kind: 'reaction' }>[] = [
   ...COMMANDS.map((id) => ({ kind: 'command', id }) as const),
   ...EVENTS.map((id) => ({ kind: 'event', id }) as const),
   ...ALERTS.map((id) => ({ kind: 'alert', id }) as const),

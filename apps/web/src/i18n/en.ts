@@ -459,14 +459,15 @@ export const en = {
   },
   ideas: {
     title: 'Ideas for your channel',
-    description: 'Commands, events, and alerts you do not have yet. Add them with a click and edit them whenever you want.',
+    description: 'Commands, events, greetings, and alerts you do not have yet. Add them with a click and edit them whenever you want.',
     previous: 'Previous ideas',
     next: 'More ideas',
     add: 'Add',
     adding: 'Adding…',
     added: '{{name}} added.',
     failed: 'Could not add {{name}}.',
-    kinds: { command: 'Command', event: 'Event', alert: 'Alert' },
+    kinds: { command: 'Command', event: 'Event', alert: 'Alert', reaction: 'Reaction' },
+    greeting: { title: 'Chat greeting', description: 'When someone writes “hi”, the bot welcomes them.' },
     obsTitle: 'Show your alerts on stream',
     obsText: 'Add the overlay to OBS as a Browser source: copy its link from here.',
     alerts: {
