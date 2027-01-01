@@ -51,6 +51,7 @@ export const es: Messages = {
       mobile: 'RungeBot corre en una computadora: abre esta página en tu PC para descargarlo.',
       smartScreen: '¿Windows dice que protegió tu PC?',
       smartScreenLink: 'Qué hacer',
+      winget: 'O desde la terminal:',
       storeRequirements: 'Microsoft Store · Windows 10 / 11 · 64 bits',
       installer: 'Instalador (.exe)',
     },

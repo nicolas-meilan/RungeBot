@@ -93,6 +93,7 @@ export interface Messages {
       mobile: string;
       smartScreen: string;
       smartScreenLink: string;
+      winget: string;
       /** The Store's line in the button, instead of the requirements. */
       storeRequirements: string;
       /** The link to GitHub's installer in the version line, when the button opens the Store. */

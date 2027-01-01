@@ -5,9 +5,11 @@ import { MICROSOFT_STORE_URL, RELEASES_URL } from '../../links';
 
 interface Props {
   t: Messages['home'];
+  /** Also the winget command: only under the last button, not on the cover. */
+  winget?: boolean;
 }
 
-const { t } = Astro.props;
+const { t, winget = false } = Astro.props;
 const texts = t.download;
 ---
 
@@ -39,6 +41,11 @@ const texts = t.download;
     data-unsupported={texts.unsupported}
     data-mobile={texts.mobile}
   ></p>
+  {winget && (
+    <p class="download-meta text-center" data-download-hint="windows">
+      {texts.winget} <code class="select-all">winget install Rungekutta.RungeBot</code>
+    </p>
+  )}
   {!MICROSOFT_STORE_URL && (
     <p class="download-meta" data-download-hint="windows">
       {texts.smartScreen} <a href="#faq-install">{texts.smartScreenLink}</a>
