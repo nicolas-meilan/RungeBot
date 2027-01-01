@@ -2,6 +2,8 @@ import type { Repositories } from '../domain/ports';
 import type { StoredStream, StreamSummary } from '../domain/streamSummary';
 
 const PODIUM = 3;
+/** With fewer songs nobody is the DJ of the stream. */
+const DJ_SONGS = 2;
 /** The streams the panel can go through. */
 export const MAX_STREAM_SUMMARIES = 30;
 /** A stream that starts this soon after the last one ended is the same one, after a dropped connection. */
@@ -22,7 +24,8 @@ export const createStreamSummaryService = ({ streamSummary }: Pick<Repositories,
     const { startedAt, followers, subs, raids } = stream;
     const viewers = stream.viewers.filter(({ twitchId }) => twitchId !== broadcasterTwitchId);
     const writers = viewers.filter(({ messages }) => messages > 0).sort((a, b) => b.messages - a.messages);
-    const [top] = viewers.filter(({ songs }) => songs > 0).sort((a, b) => b.songs - a.songs);
+    // Tied in songs, who wrote the most; tied in both, the first by name (how they are stored).
+    const [top] = viewers.filter(({ songs }) => songs >= DJ_SONGS).sort((a, b) => b.songs - a.songs || b.messages - a.messages);
     const winners = await streamSummary.getWinners(channelId, startedAt, endedAt);
     if (!writers.length && !winners.length && !top && !raids && !followers && !subs) return null;
     return {

@@ -24,7 +24,10 @@ describe('stream summary', () => {
     tracker.noteMessage(viewer(OWNER_ID, 'streamer'));
     tracker.noteMessage(viewer('3', 'Nightbot'));
     await tracker.sync(3000);
-    await streamSummary.addSong(channel.id, { twitchId: '2', name: 'Juan' });
+    // Both ask for two songs (Lola wrote more); someone else asks for only one.
+    for (const [twitchId, name] of [['2', 'Juan'], ['2', 'Juan'], ['1', 'Lola'], ['1', 'Lola'], ['4', 'Ana']]) {
+      await streamSummary.addSong(channel.id, { twitchId, name });
+    }
     await expect(last()).resolves.toBeNull();
 
     channel.stream.isOnline = false;
@@ -39,7 +42,7 @@ describe('stream summary', () => {
       chatters: [{ twitchId: '1', name: 'Lola', messages: 2 }, { twitchId: '2', name: 'Juan', messages: 1 }],
       winner: null,
       giveaways: 0,
-      requester: { twitchId: '2', name: 'Juan', songs: 1 },
+      requester: { twitchId: '1', name: 'Lola', songs: 2 },
       raids: null,
     });
   });
