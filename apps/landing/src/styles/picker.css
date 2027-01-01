@@ -1,0 +1,189 @@
+/* The battle giveaway (components/pages/Picker.astro): the form with the battle beside it, then the fight. */
+@reference './global.css';
+
+.picker {
+  @apply py-8 md:py-12;
+}
+
+/* Phone: title, battle, list, button. Wide: the form on the left and the battle on the right. */
+.picker-setup {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'head' 'preview' 'battles' 'names' 'go';
+
+  @variant lg {
+    column-gap: 36px;
+    grid-template-columns: 380px minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: 'head preview' 'names preview' 'battles preview' 'go preview';
+  }
+}
+
+.picker [hidden] {
+  display: none !important;
+}
+
+.picker-head {
+  grid-area: head;
+
+  h1 {
+    @apply m-0 text-3xl font-extrabold tracking-tight md:text-4xl;
+  }
+
+  p {
+    @apply m-0 mt-1 text-sm text-fg-muted;
+  }
+}
+
+.picker-screen {
+  @apply relative aspect-video overflow-hidden rounded-2xl border border-line-strong bg-black;
+
+  img,
+  iframe {
+    @apply absolute inset-0 size-full border-0 object-cover;
+  }
+}
+
+.picker-preview {
+  grid-area: preview;
+  align-self: center;
+  pointer-events: none;
+}
+
+.picker-label {
+  @apply mb-2 flex justify-between gap-3 text-[13px] font-semibold text-fg-soft;
+
+  span[data-count] {
+    @apply font-medium text-fg-muted;
+  }
+}
+
+.picker-battles {
+  grid-area: battles;
+  min-width: 0;
+}
+
+.picker-carousel {
+  @apply flex items-center gap-1.5;
+}
+
+.picker-arrow {
+  @apply cursor-pointer px-1 text-2xl text-fg-muted hover:text-fg;
+}
+
+.picker-row {
+  @apply relative flex min-w-0 flex-1 gap-2 overflow-x-auto scroll-smooth p-1;
+  scrollbar-width: none;
+}
+
+.picker-battle {
+  @apply shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 border-line bg-surface text-xs font-semibold;
+  width: calc((100% - 16px) / 3);
+
+  img {
+    @apply block aspect-video w-full object-cover;
+  }
+
+  span {
+    @apply block px-1 py-1.5 leading-tight;
+  }
+
+  &[aria-pressed='true'] {
+    @apply border-accent;
+  }
+}
+
+.picker-names {
+  grid-area: names;
+
+  textarea {
+    @apply block w-full resize-y rounded-xl border border-line-strong bg-surface px-3.5 py-3 text-[15px] leading-6 text-fg placeholder:text-fg-muted/60;
+  }
+}
+
+.picker-note {
+  @apply m-0 mt-2 text-[13px] text-fg-muted;
+}
+
+.picker-go {
+  grid-area: go;
+
+  .btn {
+    @apply w-full cursor-pointer justify-center;
+  }
+}
+
+.picker-warning {
+  @apply m-0 mb-2 text-sm text-error;
+}
+
+.picker-stage {
+  @apply mx-auto flex scroll-mt-20 flex-col gap-4;
+  /* Never taller than the window, so the whole fight is seen. */
+  max-width: max(320px, calc((100svh - 170px) * 16 / 9));
+
+  .picker-screen {
+    @variant max-md {
+      @media (orientation: portrait) {
+        aspect-ratio: 4 / 5;
+      }
+    }
+  }
+}
+
+.picker-rotate {
+  @apply hidden text-center;
+
+  @media (orientation: portrait) and (max-width: 767px) {
+    display: block;
+  }
+}
+
+.picker-controls {
+  @apply flex flex-wrap justify-center gap-3;
+
+  .btn {
+    @apply cursor-pointer;
+  }
+}
+
+.picker-result {
+  @apply flex flex-col items-center gap-5 rounded-2xl border border-accent/40 bg-surface p-6 text-center md:flex-row md:text-left;
+
+  > div:first-child {
+    @apply flex-1;
+  }
+
+  h2 {
+    @apply m-0 text-2xl font-extrabold tracking-tight;
+  }
+
+  p {
+    @apply m-0 mt-1 text-fg-soft;
+  }
+
+  .picker-winner {
+    @apply mt-0 mb-3 text-sm font-semibold text-accent;
+  }
+}
+
+.picker-app {
+  @apply mx-auto mt-16 flex max-w-2xl scroll-mt-20 flex-col items-center gap-4 text-center;
+
+  h2 {
+    @apply m-0 text-2xl font-extrabold tracking-tight;
+  }
+
+  ul {
+    @apply m-0 flex list-none flex-col gap-2 p-0 text-left text-fg-soft;
+  }
+
+  li b {
+    @apply text-fg;
+  }
+
+  p {
+    @apply m-0;
+  }
+}

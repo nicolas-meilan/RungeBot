@@ -46,6 +46,8 @@ Like cloud chat bots (Nightbot, Moobot, Fossabot), it has commands, timers, and 
 ${Object.entries(en.home.compare.pages).map(([page, label]) => `- [${label}](${absolute(guidePageUrl('en', page))}): with the date of its facts and their sources`).join('\n')}
 - [AI setup](${absolute(guidePageUrl('en', 'ai'))}): connect Groq, OpenAI, or a local model
 - [AI configuration guide](${absolute(`${guideUrl('en').replace(/start\/$/, '')}ai.md`)}): instructions for agents helping create RungeBot commands and settings; paste this URL into an agent chat
+- [Random name picker with a battle](${absolute(pageUrl('en', 'picker'))}): draw a list of names in the browser, with no account
+- [Sorteo online con batalla](${absolute(pageUrl('es', 'picker'))}): the same in Spanish
 - [Source code](${ABOUT.repositoryUrl})
 - [Discord community](${ABOUT.discordUrl})
 - [Privacy](${absolute(pageUrl('en', 'privacy'))})

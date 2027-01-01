@@ -66,6 +66,7 @@ export interface Messages {
     notAffiliated: string;
     madeIn: string;
     comparisons: string;
+    picker: string;
   };
   home: {
     nav: {
@@ -220,6 +221,43 @@ export interface Messages {
       copy: string;
       copied: string;
     };
+  };
+  /** The battle giveaway that plays on the site, from a pasted list of names. */
+  picker: {
+    /** The <title>, before the site's name, and the meta description: what people search for. */
+    seoTitle: string;
+    description: string;
+    title: string;
+    lead: string;
+    namesLabel: string;
+    namesPlaceholder: string;
+    /** With {count}. */
+    count: string;
+    countOne: string;
+    privacy: string;
+    battleLabel: string;
+    previous: string;
+    next: string;
+    fight: string;
+    needTwo: string;
+    /** The line by the form about the app. */
+    stream: string;
+    streamLink: string;
+    back: string;
+    again: string;
+    sound: string;
+    mute: string;
+    rotate: string;
+    /** With {name}. */
+    won: string;
+    ctaTitle: string;
+    ctaText: string;
+    appTitle: string;
+    appPoints: readonly Point[];
+    appGuide: string;
+    /** The link to this page from the giveaways of the home. */
+    tryIt: string;
+    how: string;
   };
   notFound: {
     title: string;

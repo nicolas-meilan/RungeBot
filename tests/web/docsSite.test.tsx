@@ -39,6 +39,15 @@ describe('documentation on the public site', () => {
     expect(docsSitePage('en', '/docs/recipes/nothing/')).toBeUndefined();
   });
 
+  it('links the giveaway guide to the list draw of the website, in a window apart', async () => {
+    for (const [language, address] of [['es', 'https://rungebot.app/es/sorteo-online/'], ['en', 'https://rungebot.app/random-name-picker/']] as const) {
+      const page = docsSitePage(language, '/docs/giveaways/')!;
+      const { html } = await renderDocsPage(language, SITE_BASE, page);
+      // The same link shows inside the app: a new window is what makes the desktop open it in the browser.
+      expect(html).toMatch(new RegExp(`<a href="${address}" target="_blank"`));
+    }
+  });
+
   it('gives search engines a title and a description of its own for every page, short enough to show whole', () => {
     for (const language of ['en', 'es'] as const) {
       const pages = docsSitePages(language);
