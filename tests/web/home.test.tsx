@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PanelTelemetry, Session } from '@runge-bot/contracts/session';
-import type { Command, CreateCommand } from '@runge-bot/contracts/channels';
+import type { Command, CreateCommand, Reaction, SaveReaction } from '@runge-bot/contracts/channels';
 import { orderedIdeas, ideaKey } from '../../apps/web/src/channel/ideas';
 import { twitchPreset } from '../../apps/web/src/content/commands/twitchPresets';
 import { BASE_ALERT_EVENTS } from '../../apps/web/src/content/overlay/baseAlerts';
@@ -28,17 +28,23 @@ const CHANNEL = '00000000-0000-4000-8000-000000000001';
 const HOME = `/channels/${CHANNEL}`;
 const PROMPTED = `runge_bot_starter_pack_prompted:${CHANNEL}`;
 
-type Writes = { commands: CreateCommand[]; events: { key: string; action: string }[]; alerts: { key: string }[]; clipId?: number };
+type Writes = { commands: CreateCommand[]; events: { key: string; action: string }[]; alerts: { key: string }[]; reactions: SaveReaction[]; clipId?: number };
 
 /** A channel with these commands and events, an overlay without alerts, and writes that answer as the server. */
-const mockChannel = ({ commands = [] as Command[], actions = {} as Record<string, string> } = {}): Writes => {
-  const writes: Writes = { commands: [], events: [], alerts: [] };
+const mockChannel = ({ commands = [] as Command[], actions = {} as Record<string, string>, reactions = [] as Reaction[] } = {}): Writes => {
+  const writes: Writes = { commands: [], events: [], alerts: [], reactions: [] };
   let nextId = 100;
   network.use(
     http.get('/api/channels/:channelId/commands', () => HttpResponse.json(commands)),
     http.get('/api/channels/:channelId/events', () => HttpResponse.json(
       Object.entries(actions).map(([eventKey, action]) => ({ sourceType: 'eventsub', eventKey, action, description: '' })),
     )),
+    http.get('/api/channels/:channelId/reactions', () => HttpResponse.json(reactions)),
+    http.post('/api/channels/:channelId/reactions', async ({ request }) => {
+      const body = await request.json() as SaveReaction;
+      writes.reactions.push(body);
+      return HttpResponse.json({ id: nextId++, description: '', cooldownSeconds: 30, ...body });
+    }),
     http.get('/api/channels/:channelId/timers', () => HttpResponse.json([])),
     http.get('/api/channels/:channelId/lists', () => HttpResponse.json([])),
     http.get('/api/channels/:channelId/overlay/catalog', () => HttpResponse.json([])),
@@ -72,6 +78,17 @@ const mockChannel = ({ commands = [] as Command[], actions = {} as Record<string
 const storedCommand = (id: number, alias: string): Command => ({
   id, aliases: [alias], definition: { response: 'x' }, description: '', allowedRoles: ['BASIC'], isSubcommand: false, counter: 0,
 });
+
+/** The names of every idea on offer, going around with the arrow. */
+const allIdeas = async (region: HTMLElement): Promise<string[]> => {
+  const names = new Set<string>();
+  for (let page = 0; page < 20; page += 1) {
+    within(region).getAllByRole('button', { name: /^Add: / }).forEach((button) => names.add(button.getAttribute('aria-label')!));
+    const next = within(region).queryByRole('button', { name: 'More ideas' });
+    if (next) await userEvent.click(next);
+  }
+  return [...names];
+};
 
 beforeEach(() => {
   localStorage.clear();
@@ -226,6 +243,32 @@ describe('ideas for the channel', () => {
     expect(tracked).toHaveBeenCalledWith('home_idea_added', { kind: 'event', id: 'onsub' });
   });
 
+  it('offers a greeting, which creates a reaction, and never the end of the stream', async () => {
+    mockSession();
+    mockStatus();
+    localStorage.setItem(PROMPTED, '1');
+    const writes = mockChannel({ commands: [storedCommand(1, 'followage')], actions: { onfollow: 'Thanks!' } });
+    const page = renderApp(HOME);
+    const ideas = await screen.findByRole('region', { name: 'Ideas for your channel' });
+    expect(await allIdeas(ideas)).not.toContain('Add: The stream ended');
+    page.unmount();
+
+    renderApp(HOME);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add: Chat greeting' }));
+    expect(await screen.findByText('Chat greeting added.')).toBeTruthy();
+    expect(writes.reactions).toEqual([{ phrases: ['hi', 'hello', 'good evening'], action: 'Hi, {USER.displayName}! Welcome to the stream 💜' }]);
+  });
+
+  it('does not offer the greeting to a channel that already answers one', async () => {
+    mockSession();
+    mockStatus();
+    localStorage.setItem(PROMPTED, '1');
+    mockChannel({ commands: [storedCommand(1, 'hola')], reactions: [{ id: 1, phrases: ['hola'], action: 'x', description: '', cooldownSeconds: 30 }] });
+    renderApp(HOME);
+    const ideas = await screen.findByRole('region', { name: 'Ideas for your channel' });
+    expect(await allIdeas(ideas)).not.toContain('Add: Chat greeting');
+  });
+
   it('shows the OBS link after the first alert', async () => {
     mockSession();
     mockStatus();
@@ -246,14 +289,18 @@ describe('ideas for the channel', () => {
     const { command } = twitchPreset('en', 'clip');
     const writes = mockChannel({ commands: [{ ...storedCommand(7, 'clip'), definition: command.definition }] });
     const page = renderApp(HOME);
-    await userEvent.click(await screen.findByRole('button', { name: 'Add: Clip on screen' }));
+    const clip = await screen.findByRole('region', { name: 'Ideas for your channel' });
+    for (let more = 0; more < 20 && !within(clip).queryByRole('button', { name: 'Add: Clip on screen' }); more += 1) {
+      await userEvent.click(within(clip).getByRole('button', { name: 'More ideas' }));
+    }
+    await userEvent.click(within(clip).getByRole('button', { name: 'Add: Clip on screen' }));
     await waitFor(() => expect(writes.alerts).toEqual([{ key: 'command:7' }]));
     page.unmount();
 
     mockChannel({ commands: [storedCommand(7, 'clip')] });
     renderApp(HOME);
     await screen.findByRole('button', { name: 'Add: Follow alert' });
-    expect(screen.queryByRole('button', { name: 'Add: Clip on screen' })).toBeNull();
+    expect(await allIdeas(screen.getByRole('region', { name: 'Ideas for your channel' }))).not.toContain('Add: Clip on screen');
   });
 
   it('gives a moderator no alerts', async () => {
@@ -263,7 +310,7 @@ describe('ideas for the channel', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000007');
     const ideas = await screen.findByRole('region', { name: 'Ideas for your channel' });
     expect(within(ideas).getByRole('button', { name: 'Add: !followage' })).toBeTruthy();
-    expect(within(ideas).queryByRole('button', { name: /alert$/ })).toBeNull();
+    expect((await allIdeas(ideas)).filter((name) => name.endsWith('alert'))).toEqual([]);
   });
 
   it('orders the most useful first and the rest the same way for the same seed', () => {

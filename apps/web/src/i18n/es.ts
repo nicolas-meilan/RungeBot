@@ -460,14 +460,15 @@ export const es: Translation = {
   },
   ideas: {
     title: 'Ideas para tu canal',
-    description: 'Comandos, eventos y alertas que todavía no tienes. Agrégalos con un clic y edítalos cuando quieras.',
+    description: 'Comandos, eventos, saludos y alertas que todavía no tienes. Agrégalos con un clic y edítalos cuando quieras.',
     previous: 'Ideas anteriores',
     next: 'Más ideas',
     add: 'Agregar',
     adding: 'Agregando…',
     added: '{{name}} agregado.',
     failed: 'No se pudo agregar {{name}}.',
-    kinds: { command: 'Comando', event: 'Evento', alert: 'Alerta' },
+    kinds: { command: 'Comando', event: 'Evento', alert: 'Alerta', reaction: 'Reacción' },
+    greeting: { title: 'Saludo en el chat', description: 'Cuando alguien escribe “hola”, el bot le da la bienvenida.' },
     obsTitle: 'Muestra tus alertas en el stream',
     obsText: 'Agrega el overlay en OBS como Fuente de navegador: copia su enlace desde aquí.',
     alerts: {

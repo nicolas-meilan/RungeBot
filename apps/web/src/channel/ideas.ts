@@ -1,18 +1,21 @@
-import { commandSchema, eventSchema, timerSchema, type Command, type CreateCommand, type Event } from '@runge-bot/contracts/channels';
+import { commandSchema, eventSchema, reactionSchema, timerSchema, type Command, type CreateCommand, type Event, type Reaction } from '@runge-bot/contracts/channels';
 import { overlayCatalogSchema, overlaySettingsSchema, overlayTriggerSchema, type OverlayCatalogItem } from '@runge-bot/contracts/overlay';
 import { z } from 'zod';
 import type { Language } from '../i18n';
 import { fitSubcommands, twitchPreset } from '../content/commands/twitchPresets';
 import { EVENT_PRESET_KEYS, eventPresetAction, type EventPresetKey } from '../content/events/eventPresets';
 import { eventListSchema } from '../content/events/events';
+import { firstCreateAction, firstReactionPhrases } from '../content/FirstCreateGuide';
 import { listListSchema } from '../content/lists/lists';
 import { BASE_ALERT_EVENTS, baseAlertMessage, baseAlertTrigger, newClipTrigger, type BaseAlertEvent } from '../content/overlay/baseAlerts';
+import { parsePhrases } from '../content/reactions/phrases';
+import { reactionListSchema } from '../content/reactions/ReactionsPage';
 import { channelPath, useChannelQuery, useChannelWrite } from '../content/resources';
 
 /*
  * What a channel can add with a click: ready-made commands (the panel's Twitch presets), what the bot says
- * for an event (eventPresets.ts), and on-screen alerts (the base alerts). The first-run pack offers some of
- * them; the home offers the rest, one by one, while the channel lacks them.
+ * for an event (eventPresets.ts), on-screen alerts (the base alerts), and a reaction that greets. The
+ * first-run pack offers some of them; the home offers the rest, one by one, while the channel lacks them.
  */
 
 /** The Twitch presets the home and the first-run pack offer, by ID (twitchPresets.ts). */
@@ -23,22 +26,25 @@ export const COMMAND_IDEAS = [
 export type Idea =
   | { kind: 'command'; id: typeof COMMAND_IDEAS[number] }
   | { kind: 'event'; id: EventPresetKey }
-  | { kind: 'alert'; id: BaseAlertEvent | 'clip' };
+  | { kind: 'alert'; id: BaseAlertEvent | 'clip' }
+  | { kind: 'reaction'; id: 'greeting' };
 
 export const ideaKey = ({ kind, id }: Idea): string => `${kind}:${id}`;
 
 /** The most useful first, mixing kinds; the rest follow in an order that changes once a day. */
 const FIRST: Idea[] = [
   { kind: 'event', id: 'onfollow' }, { kind: 'command', id: 'followage' }, { kind: 'alert', id: 'onfollow' },
-  { kind: 'event', id: 'onsub' }, { kind: 'command', id: 'uptime' }, { kind: 'alert', id: 'onsub' },
+  { kind: 'reaction', id: 'greeting' }, { kind: 'event', id: 'onsub' }, { kind: 'command', id: 'uptime' }, { kind: 'alert', id: 'onsub' },
   { kind: 'event', id: 'onraid' }, { kind: 'command', id: 'clip' }, { kind: 'alert', id: 'onraid' },
 ];
 
 const ALL_IDEAS: Idea[] = [
   ...COMMAND_IDEAS.map((id) => ({ kind: 'command', id }) as const),
-  ...EVENT_PRESET_KEYS.map((id) => ({ kind: 'event', id }) as const),
+  // Nobody is left to read it once the stream ended: its preset stays in Events, but it is not suggested.
+  ...EVENT_PRESET_KEYS.filter((id) => id !== 'onstreamoffline').map((id) => ({ kind: 'event', id }) as const),
   ...BASE_ALERT_EVENTS.map((id) => ({ kind: 'alert', id }) as const),
   { kind: 'alert', id: 'clip' },
+  { kind: 'reaction', id: 'greeting' },
 ];
 
 /** A small seeded generator (mulberry32): the same seed gives the same order. */
@@ -73,6 +79,12 @@ export const hasEvent = (stored: Event[], key: string): boolean => (
   stored.some((event) => event.sourceType === 'eventsub' && event.eventKey === key && event.action.length > 0)
 );
 
+/** Whether a reaction already answers one of the greetings, in either language: a phrase belongs to one reaction. */
+const hasGreeting = (stored: Reaction[]): boolean => {
+  const greetings = new Set((['en', 'es'] as const).flatMap((language) => parsePhrases(firstReactionPhrases(language))));
+  return stored.some(({ phrases }) => phrases.some((phrase) => greetings.has(phrase.toLowerCase())));
+};
+
 /** The Twitch events that already show something on screen. */
 export const alertEvents = (catalog: OverlayCatalogItem[]): Set<string> => new Set(catalog.flatMap(({ trigger, configured }) => (
   configured && 'eventKey' in trigger && trigger.sourceType === 'eventsub' ? [trigger.eventKey] : []
@@ -99,18 +111,21 @@ const timerListSchema = z.array(timerSchema);
 export const useChannelIdeas = (channelId: string, broadcaster: boolean) => {
   const commands = useChannelQuery(channelId, 'commands', channelPath(channelId, 'commands'), commandListSchema);
   const events = useChannelQuery(channelId, 'events', channelPath(channelId, 'events'), eventListSchema);
+  const reactions = useChannelQuery(channelId, 'reactions', channelPath(channelId, 'reactions'), reactionListSchema);
   const overlayPath = channelPath(channelId, 'overlay');
   const catalog = useChannelQuery(channelId, 'overlay', `${overlayPath}/catalog`, overlayCatalogSchema, { enabled: broadcaster });
   const canvas = useChannelQuery(channelId, 'overlay', `${overlayPath}/settings`, overlaySettingsSchema, { enabled: broadcaster });
   const saveCommand = useChannelWrite(channelId, 'commands', commandSchema);
   const saveEvent = useChannelWrite(channelId, 'events', eventSchema);
+  const saveReaction = useChannelWrite(channelId, 'reactions', reactionSchema);
   const saveAlert = useChannelWrite(channelId, 'overlay', overlayTriggerSchema);
-  const loaded = commands.isSuccess && events.isSuccess && (!broadcaster || (catalog.isSuccess && canvas.isSuccess));
+  const loaded = commands.isSuccess && events.isSuccess && reactions.isSuccess && (!broadcaster || (catalog.isSuccess && canvas.isSuccess));
   const alerts = alertEvents(catalog.data ?? []);
 
   const has = (idea: Idea): boolean => {
     if (idea.kind === 'command') return hasCommand(commands.data ?? [], twitchPreset('en', idea.id).command) || hasCommand(commands.data ?? [], twitchPreset('es', idea.id).command);
     if (idea.kind === 'event') return hasEvent(events.data ?? [], idea.id);
+    if (idea.kind === 'reaction') return hasGreeting(reactions.data ?? []);
     if (idea.id !== 'clip') return alerts.has(idea.id);
     // Without the command there is nothing to show yet, so its alert is not offered.
     const command = clipCommand(commands.data ?? []);
@@ -129,6 +144,9 @@ export const useChannelIdeas = (channelId: string, broadcaster: boolean) => {
       }
     } else if (idea.kind === 'event') {
       await saveEvent.mutateAsync({ path: channelPath(channelId, 'events', 'eventsub', idea.id), method: 'PUT', body: { action: eventPresetAction(language, idea.id) } });
+    } else if (idea.kind === 'reaction') {
+      const body = { phrases: parsePhrases(firstReactionPhrases(language)), action: firstCreateAction('reactions', language) };
+      await saveReaction.mutateAsync({ path: channelPath(channelId, 'reactions'), method: 'POST', body });
     } else {
       let trigger;
       if (idea.id === 'clip') {
@@ -143,7 +161,7 @@ export const useChannelIdeas = (channelId: string, broadcaster: boolean) => {
 
   return {
     loaded,
-    error: commands.error ?? events.error ?? catalog.error ?? canvas.error,
+    error: commands.error ?? events.error ?? reactions.error ?? catalog.error ?? canvas.error,
     commands: commands.data ?? [],
     events: events.data ?? [],
     /** Whether the channel has any alert on screen yet. */
