@@ -103,9 +103,6 @@ export const es: Messages = {
         guide: 'Cómo conectarlo con Discord',
         text: 'Cuando terminas, RungeBot publica en tu Discord una imagen con cómo te fue: el podio del chat, los subs y seguidores nuevos, el campeón del sorteo y tus raids. También avisa cuando empiezas y publica tus clips y lo que elijas de comandos y eventos. Sin invitar ningún bot: pegas un enlace de tu canal.',
         ticks: ['El resumen sale solo cuando terminas, o lo compartes con un botón', 'Cualquier comando o evento puede publicar ahí, con su propio mensaje'],
-        channel: 'stream',
-        live: '@everyone 🔴 ¡Estoy en vivo! Subiendo a Diamante (VALORANT)',
-        summary: '📊 Así fue el stream',
         summaryAlt: 'Imagen de ejemplo del resumen de un stream: subs y seguidores nuevos, mensajes, el podio del chat, el campeón del sorteo, el DJ y la raid',
       },
       lists: {

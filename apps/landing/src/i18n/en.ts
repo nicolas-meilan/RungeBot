@@ -103,9 +103,6 @@ export const en: Messages = {
         guide: 'How to connect it to Discord',
         text: 'When you finish, RungeBot posts in your Discord a picture of how it went: the chat podium, your new subs and followers, the giveaway champion, and your raids. It also says when you go live and posts your clips and whatever you choose from your commands and events. No bot to invite: you paste a link from your channel.',
         ticks: ['The summary goes out by itself when you finish, or you share it with a button', 'Any command or event can post there, with its own message'],
-        channel: 'stream',
-        live: '@everyone 🔴 I am live! Road to Diamond (VALORANT)',
-        summary: '📊 That was the stream',
         summaryAlt: 'Sample picture of a stream summary: new subs and followers, messages, the chat podium, the giveaway champion, the DJ, and the raid',
       },
       lists: {

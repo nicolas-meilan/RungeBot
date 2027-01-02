@@ -123,7 +123,7 @@ export interface Messages {
       events: Feature & { follow: string; sub: string; raid: string };
       botName: Feature & { weather: string; join: string; joined: string; caption: string };
       lists: Feature & { playing: string };
-      discord: Feature & { channel: string; live: string; summary: string; summaryAlt: string };
+      discord: Feature & { summaryAlt: string };
       /** The panel's form of a new giveaway and what the bot says in chat, word for word (a test keeps them equal). */
       giveaways: Feature & {
         page: string;

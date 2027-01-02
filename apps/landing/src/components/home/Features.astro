@@ -111,16 +111,8 @@ const SMALL = new Set(['events', 'lists']);
           </div>
         )}
         {key === 'discord' && (
-          <div class="mock reveal delay-1">
-            <span class="text-[13px] font-semibold text-fg-muted" aria-hidden="true"># {f.discord.channel}</span>
-            <div class="entry entry-bot" aria-hidden="true"><span>R</span><span><b>RungeBot</b><br />{f.discord.live}</span></div>
-            <div class="entry entry-bot entry-picture">
-              <span aria-hidden="true">R</span>
-              <span>
-                <b>RungeBot</b><br />{f.discord.summary}
-                <img src={summaryPicture.src} width={summaryPicture.width} height={summaryPicture.height} alt={f.discord.summaryAlt} loading="lazy" decoding="async" />
-              </span>
-            </div>
+          <div class="summary-float reveal delay-1">
+            <img src={summaryPicture.src} width={summaryPicture.width} height={summaryPicture.height} alt={f.discord.summaryAlt} loading="lazy" decoding="async" />
           </div>
         )}
         {key === 'aiHelper' && (
