@@ -290,7 +290,8 @@ const CommandFormView = ({ commandId, stored, initial, submitLabel, onSave, onEr
             <fieldset className="m-0 flex flex-col gap-4 rounded-xl border border-line bg-bg/40 p-4">
               <legend className="sr-only">{t('commandEditor.requestLegend')}</legend>
               <div className="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)]">
-                <Field label={t('commandEditor.method')} htmlFor={`${id}-method`}>
+                {/* As tall as the URL's label with its button, so both controls stay in one line. */}
+                <Field label={t('commandEditor.method')} htmlFor={`${id}-method`} className="sm:[&>label]:flex sm:[&>label]:h-7 sm:[&>label]:items-center">
                   <Select
                     id={`${id}-method`}
                     className="font-mono"
