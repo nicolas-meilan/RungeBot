@@ -901,6 +901,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
       { type: 'paragraph', text: 'Las menciones que escribes tú (`@everyone`, `@here` o un rol) avisan. Las que llegan en el texto de un viewer no.' },
       { type: 'heading', id: 'summary', text: 'El resumen del stream' },
       { type: 'paragraph', text: 'En el resumen del stream, **Compartir en Discord** publica la imagen. Con **Compartir el resumen del stream** encendido en **Ajustes → Discord**, sale sola unos 15 minutos después de terminar, con la aplicación abierta (también puede estar en la bandeja). Si escribieron menos de 3 personas no se envía sola, salvo que enciendas **Enviar aunque haya poca interacción**.' },
+      { type: 'paragraph', text: 'En **Ajustes → Discord** eliges el **Idioma** de lo que arma RungeBot para Discord: la imagen del resumen, la tarjeta del ganador y los mensajes que trae. Los que escribes tú van tal cual.' },
       { type: 'heading', id: 'giveaways', text: 'Ganadores de sorteos' },
       { type: 'paragraph', text: 'Enciende **Anunciar ganadores de sorteos** y cada ganador sale en Discord con una imagen de la batalla que se jugó, su foto y el premio, apenas el overlay lo muestra. Puedes cambiar el mensaje: `{WINNER}`, `{PRIZE}` y `{PEOPLE}` se reemplazan por quien ganó, el premio y cuántas personas participaron.' },
       { type: 'paragraph', text: 'Con más de un canal conectado, eliges a cuál van el resumen y los ganadores; cada comando y evento elige el suyo al editarlo.' },

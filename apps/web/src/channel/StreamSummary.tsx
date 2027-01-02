@@ -11,7 +11,7 @@ import { channelKey } from '../api/keys';
 import { useDiscord } from '../content/discord/useDiscord';
 import { saveFile } from '../content/exportArchive';
 import { useResultToast } from '../content/resultToast';
-import i18n, { currentLanguage } from '../i18n';
+import i18n, { currentLanguage, type Language } from '../i18n';
 import { trackPanelEvent, usePanelTelemetryActive } from '../telemetry/telemetryClient';
 import { DiscordIcon } from '../ui/DiscordIcon';
 import { Button, buttonVariants } from '../ui/Button';
@@ -50,6 +50,8 @@ interface Drawn {
 }
 
 /** Draws the image to save, the same one without its moving parts, and each of those parts on its own. */
+const toPng = (canvas: HTMLCanvasElement) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+
 const draw = async (summary: StreamSummary, channelName: string, photos: Record<string, string>): Promise<Drawn | undefined> => {
   const texts = summaryTexts(summary, channelName, currentLanguage());
   const images = await loadSummaryImages(photos);
@@ -57,7 +59,7 @@ const draw = async (summary: StreamSummary, channelName: string, photos: Record<
   const { sprites } = drawStreamSummary(full, summary, texts, images);
   drawStreamSummary(sky, summary, texts, images, 'sky');
   const { name } = drawStreamSummary(front, summary, texts, images, 'front');
-  const blob = await new Promise<Blob | null>((resolve) => full.toBlob(resolve, 'image/png'));
+  const blob = await toPng(full);
   if (!blob) return undefined;
   return {
     blob,
@@ -74,11 +76,19 @@ const draw = async (summary: StreamSummary, channelName: string, photos: Record<
   };
 };
 
-/** Posts the picture of a stream in the channel's first Discord channel. */
-const shareToDiscord = (channelId: string, startedAt: number, picture: Blob): Promise<void> => apiSend(
-  `/api/channels/${channelId}/discord/summary?stream=${startedAt}&message=${encodeURIComponent(i18n.t('discord.summaryMessage'))}`,
-  picture,
-);
+/** Posts the picture of a stream in Discord, drawn in the language chosen for it, which may not be the panel's. */
+const shareToDiscord = async (
+  channelId: string, channelName: string, summary: StreamSummary, photos: Record<string, string>, drawn: Blob, language: Language,
+): Promise<void> => {
+  let picture = drawn;
+  if (language !== currentLanguage()) {
+    const canvas = document.createElement('canvas');
+    drawStreamSummary(canvas, summary, summaryTexts(summary, channelName, language), await loadSummaryImages(photos));
+    picture = await toPng(canvas) ?? drawn;
+  }
+  const message = i18n.t('discord.summaryMessage', { lng: language });
+  await apiSend(`/api/channels/${channelId}/discord/summary?stream=${summary.startedAt}&message=${encodeURIComponent(message)}`, picture);
+};
 
 const percent = (value: number, total: number): string => `${(value / total) * 100}%`;
 
@@ -234,7 +244,7 @@ const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; cha
   const share = async () => {
     if (!drawn || !summary) return;
     setSharing(true);
-    await report(shareToDiscord(channelId, summary.startedAt, drawn.blob).then(() => {
+    await report(shareToDiscord(channelId, channelName, summary, query.data?.photos ?? {}, drawn.blob, discord.data?.language ?? currentLanguage()).then(() => {
       setSharedImage(drawn.blob);
       trackPanelEvent('stream_summary_shared');
     }), t('discord.summarySent'));

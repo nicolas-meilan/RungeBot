@@ -43,6 +43,8 @@ export const en = {
     shareSummaryHint: 'About 15 minutes after the stream ends, in #{{name}}. The app must be running.',
     summaryChannel: 'Channel of the summary',
     shareQuiet: 'Send even with little interaction',
+    language: 'Language',
+    languageHint: 'Of the pictures and messages RungeBot writes. Yours go as you wrote them.',
     shareQuietHint: 'When fewer than 3 people wrote and the podium is not full.',
     shareWinners: 'Announce giveaway winners',
     shareWinnersHint: 'With a picture of the battle, in #{{name}}.',

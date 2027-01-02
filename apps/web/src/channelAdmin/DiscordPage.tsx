@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { Hash, Send, SquareTerminal, Zap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { currentLanguage } from '../i18n';
+import { currentLanguage, isLanguage, LANGUAGE_NAMES, LANGUAGES } from '../i18n';
 import { z } from 'zod';
 import { apiRequest } from '../api/apiClient';
 import { useCurrentChannel } from '../channel/currentChannel';
@@ -143,7 +143,7 @@ const Announcements = ({ discord, saving, onSave }: { discord: Discord; saving: 
               id="discord-winner-message"
               value={message}
               maxLength={MAX_WINNER_MESSAGE_LENGTH}
-              placeholder={t('discord.winnerPlaceholder')}
+              placeholder={t('discord.winnerPlaceholder', { lng: discord.language ?? currentLanguage() })}
               onChange={(event) => setMessage(event.target.value)}
               onBlur={() => { if (message !== (winnerMessage ?? '')) onSave({ winnerMessage: message }); }}
             />
@@ -173,11 +173,11 @@ export const DiscordPage = () => {
   const channels = discord.data?.channels ?? [];
 
   const failed = (error: unknown) => showToast({ tone: 'error', title: explainError(error) });
-  const save = (body: SaveDiscord) => write.mutate({ path: channelPath(channel.id, 'discord'), method: 'PUT', body: { ...body, language: currentLanguage() } }, { onError: failed });
+  const save = (body: SaveDiscord) => write.mutate({ path: channelPath(channel.id, 'discord'), method: 'PUT', body }, { onError: failed });
   const test = async () => {
     try {
       for (const { id } of channels) {
-        await apiRequest(channelPath(channel.id, 'discord', 'test'), undefined, { method: 'POST', body: { channelId: id, message: t('discord.testMessage') } });
+        await apiRequest(channelPath(channel.id, 'discord', 'test'), undefined, { method: 'POST', body: { channelId: id, message: t('discord.testMessage', { lng: discord.data?.language ?? currentLanguage() }) } });
       }
       showToast({ tone: 'success', title: t('discord.testSent') });
     } catch (error) {
@@ -239,6 +239,21 @@ export const DiscordPage = () => {
                     ))}
                   </ul>
                   <AddDiscordChannel channelId={channel.id} label={t('discord.newChannel')} />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <label htmlFor="discord-language" className="text-sm font-semibold text-fg">{t('discord.language')}</label>
+                    <p className="mt-0.5 mb-0 text-xs text-fg-muted">{t('discord.languageHint')}</p>
+                  </div>
+                  <div className="w-44">
+                    <Select
+                      id="discord-language"
+                      value={discord.data.language ?? currentLanguage()}
+                      disabled={write.isPending}
+                      onValueChange={(language) => { if (isLanguage(language)) save({ language }); }}
+                      options={LANGUAGES.map((language) => ({ value: language, label: LANGUAGE_NAMES[language] }))}
+                    />
+                  </div>
                 </div>
                 <Announcements discord={discord.data} saving={write.isPending} onSave={save} />
                 <Uses channelId={channel.id} channels={channels} />

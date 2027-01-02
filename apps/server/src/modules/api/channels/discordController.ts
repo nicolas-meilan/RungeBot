@@ -25,10 +25,10 @@ export class DiscordController {
 
   @Get()
   async read(@CurrentChannel() channel: PanelChannel): Promise<Discord> {
-    const [channels, { shareSummary, shareQuiet, summaryChannelId, shareWinners, winnerMessage, winnerChannelId }] = await Promise.all([
+    const [channels, { shareSummary, shareQuiet, summaryChannelId, shareWinners, winnerMessage, winnerChannelId, language }] = await Promise.all([
       this.repos.discord.getChannels(channel.databaseId), this.repos.discord.getSettings(channel.databaseId),
     ]);
-    return { channels, shareSummary, shareQuiet, summaryChannelId, shareWinners, winnerMessage, winnerChannelId };
+    return { channels, shareSummary, shareQuiet, summaryChannelId, shareWinners, winnerMessage, winnerChannelId, language };
   }
 
   @Put()
@@ -45,6 +45,9 @@ export class DiscordController {
       throw new BadRequestException('There are too many Discord channels. Remove one first.');
     }
     await this.repos.discord.addChannel(channel.databaseId, body.name.replace(/^#\s*/, ''), body.url);
+    if (body.language && !(await this.repos.discord.getSettings(channel.databaseId)).language) {
+      await this.repos.discord.saveSettings(channel.databaseId, { language: body.language });
+    }
     return this.read(channel);
   }
 

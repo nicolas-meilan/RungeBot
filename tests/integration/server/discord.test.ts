@@ -45,6 +45,14 @@ const api = (path = '', options: TestRequest = {}) => request(url, `${base}${pat
 const add = async (name: string, webhook: string) => (await api('/channels', { method: 'POST', body: { name, url: webhook } })).body as { channels: { id: number; name: string }[] };
 
 describe('Discord API', () => {
+  it('takes the language of the panel with the first channel, and keeps it', async () => {
+    await api('/channels', { method: 'POST', body: { name: 'stream', url: WEBHOOK, language: 'es' } });
+    await api('/channels', { method: 'POST', body: { name: 'clips', url: OTHER, language: 'en' } });
+    await expect(api()).resolves.toMatchObject({ body: { language: 'es' } });
+    await api('', { method: 'PUT', body: { language: 'en' } });
+    await expect(api()).resolves.toMatchObject({ body: { language: 'en' } });
+  });
+
   it('saves channels without ever giving their address, and settings one by one', async () => {
     await expect(api('/channels', { method: 'POST', body: { name: 'x', url: 'https://example.com/hook' } })).resolves.toMatchObject({ status: 400 });
     await add('# stream', WEBHOOK);

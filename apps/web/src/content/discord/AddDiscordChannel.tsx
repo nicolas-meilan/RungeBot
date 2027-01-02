@@ -3,6 +3,7 @@ import { addDiscordChannelSchema, discordSchema, type Discord } from '@runge-bot
 import { Plus, X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { currentLanguage } from '../../i18n';
 import { Button } from '../../ui/Button';
 import { cn } from '../../ui/cn';
 import { Field, Input } from '../../ui/form';
@@ -25,7 +26,7 @@ export const ConnectDiscordForm = ({ channelId, onConnected }: { channelId: stri
     setWrongUrl(wrong);
     if (wrong) return;
     add.mutate(
-      { path: channelPath(channelId, 'discord', 'channels'), method: 'POST', body: { name, url } },
+      { path: channelPath(channelId, 'discord', 'channels'), method: 'POST', body: { name, url, language: currentLanguage() } },
       { onSuccess: (discord) => { setName(''); setUrl(''); onConnected?.(discord); } },
     );
   };

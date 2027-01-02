@@ -900,6 +900,7 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
       { type: 'paragraph', text: 'Mentions you write (`@everyone`, `@here`, or a role) notify. Those that arrive in a viewer\u2019s text do not.' },
       { type: 'heading', id: 'summary', text: 'The stream summary' },
       { type: 'paragraph', text: 'In the stream summary, **Share on Discord** posts the picture. With **Share the stream summary** on in **Settings → Discord**, it goes out by itself about 15 minutes after the stream ends, with the app open (it can be in the tray). When fewer than 3 people wrote, it does not go out by itself unless you turn on **Send even with little interaction**.' },
+      { type: 'paragraph', text: 'In **Settings → Discord** you choose the **Language** of what RungeBot writes for Discord: the summary picture, the winner card, and the messages it comes with. Your own messages go as you write them.' },
       { type: 'heading', id: 'giveaways', text: 'Giveaway winners' },
       { type: 'paragraph', text: 'Turn on **Announce giveaway winners** and each winner is posted in Discord with a picture of the battle that was fought, their avatar, and the prize, as soon as the overlay shows it. You can change the message: `{WINNER}`, `{PRIZE}`, and `{PEOPLE}` are replaced with who won, the prize, and how many took part.' },
       { type: 'paragraph', text: 'With more than one channel connected, you choose where the summary and the winners go; each command and event picks its own when you edit it.' },

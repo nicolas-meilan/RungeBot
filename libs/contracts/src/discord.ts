@@ -11,6 +11,8 @@ export type DiscordConfig = z.infer<typeof discordConfigSchema>;
 export const discordSchema = z.object({
   channels: z.array(z.object({ id: z.number().int(), name: z.string() })),
   shareSummary: z.boolean(),
+  /** Of what RungeBot writes for Discord; none until a channel is connected. */
+  language: z.enum(['en', 'es']).optional(),
   summaryChannelId: z.number().int().optional(),
   shareWinners: z.boolean(),
   shareQuiet: z.boolean(),
@@ -25,6 +27,8 @@ const WEBHOOK = /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/webh
 export const addDiscordChannelSchema = z.object({
   name: z.string().trim().min(1).max(100),
   url: z.string().trim().regex(WEBHOOK, 'Paste the webhook URL that Discord gives for a channel.'),
+  /** The panel's: the language of Discord until another one is chosen. */
+  language: z.enum(['en', 'es']).optional(),
 });
 export type AddDiscordChannel = z.infer<typeof addDiscordChannelSchema>;
 
@@ -33,7 +37,7 @@ export const MAX_WINNER_MESSAGE_LENGTH = 500;
 /** PUT /discord: only what changes. */
 export const saveDiscordSchema = z.object({
   shareSummary: z.boolean().optional(),
-  /** Of the picture that is posted on its own. */
+  /** Of what RungeBot writes for Discord: pictures and default messages. */
   language: z.enum(['en', 'es']).optional(),
   summaryChannelId: z.number().int().positive().optional(),
   shareWinners: z.boolean().optional(),

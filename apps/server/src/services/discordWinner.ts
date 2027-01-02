@@ -43,11 +43,13 @@ export const createWinnerAnnouncer = ({ repos, battles, countPeople }: {
   countPeople: (giveaway: Giveaway) => Promise<number>;
 }) => async (channelId: number, giveaway: Giveaway): Promise<void> => {
   try {
-    const { finalist, prize, language, battle } = giveaway;
+    const { finalist, prize, battle } = giveaway;
     const settings = await repos.discord.getSettings(channelId);
     if (!settings.shareWinners || !finalist) return;
     const webhook = await repos.discord.getWebhook(channelId, settings.winnerChannelId);
     if (!webhook) return;
+    // What RungeBot writes goes in the language chosen for Discord.
+    const language = settings.language ?? giveaway.language;
     const text = winnerMessage(settings.winnerMessage ?? TEXTS[language].message, { winner: finalist.name, prize, people: await countPeople(giveaway) });
     // Without the picture of the battle, or when it cannot be drawn, the message goes alone.
     const thumbnail = battle && (await battles.find(battle.id))?.thumbnail;
