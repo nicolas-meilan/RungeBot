@@ -200,14 +200,19 @@ const CommandRow = ({ channelId, canExport, command }: { channelId: string; canE
       <tr>
         <td data-label={t('commands.columns.command')}>
           <span className="flex flex-wrap items-center gap-1.5">
-            {command.aliases.map((each, index) => (
+            {command.aliases.slice(0, -1).map((each, index) => (
               <Fragment key={each}>
                 {index > 0 && <span className="sr-only">, </span>}
                 <CommandAliasBadge>{aliasLabel(each)}</CommandAliasBadge>
               </Fragment>
             ))}
-            {command.isSubcommand && <> <Badge>{t('commands.subcommand')}</Badge></>}
-            <DiscordWarning config={command.definition.discord} />
+            {/* The last one and what follows it wrap together, so the warning is never alone on its line. */}
+            <span className="inline-flex max-w-full items-center gap-1.5">
+              {command.aliases.length > 1 && <span className="sr-only">, </span>}
+              <CommandAliasBadge>{aliasLabel(command.aliases.at(-1)!)}</CommandAliasBadge>
+              {command.isSubcommand && <> <Badge>{t('commands.subcommand')}</Badge></>}
+              <DiscordWarning config={command.definition.discord} />
+            </span>
           </span>
         </td>
         <td data-label={t('commands.columns.response')}>

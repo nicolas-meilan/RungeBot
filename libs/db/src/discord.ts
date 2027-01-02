@@ -42,6 +42,14 @@ export const createDiscordRepository = (db: Database): DiscordRepository => {
       const row = rows.find(({ id }) => id === discordChannelId) ?? rows[0];
       return row && decrypt(row.webhook);
     },
+    getWebhooks: async (channelId) => {
+      const rows = await kysely.selectFrom('discord_channel').select(['id', 'webhook']).where('user_id', '=', channelId).orderBy('id').execute();
+      return rows.map(({ id, webhook }) => ({ id, url: decrypt(webhook) }));
+    },
+    setWebhook: async (channelId, discordChannelId, webhookUrl) => {
+      await kysely.updateTable('discord_channel').set({ webhook: encrypt(webhookUrl) })
+        .where('user_id', '=', channelId).where('id', '=', discordChannelId).execute();
+    },
     getPostWebhook: async (channelId, { channelId: discordChannelId, channelName }) => {
       const rows = await kysely.selectFrom('discord_channel').select(['id', 'name', 'webhook'])
         .where('user_id', '=', channelId).orderBy('id').execute();

@@ -38,6 +38,7 @@ import { timerMinChatLinesMigration } from './036_timer_min_chat_lines';
 import { streamSummaryMigration } from './037_stream_summary';
 import { streamHistoryMigration } from './038_stream_history';
 import { discordMigration } from './040_discord';
+import { eventCooldownMigration } from './041_event_cooldown';
 import { overlayUsedMigration } from './039_overlay_used';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
@@ -88,4 +89,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '038_stream_history': streamHistoryMigration,
   '039_overlay_used': overlayUsedMigration,
   '040_discord': discordMigration,
+  '041_event_cooldown': eventCooldownMigration,
 };

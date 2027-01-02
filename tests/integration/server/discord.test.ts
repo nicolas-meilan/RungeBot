@@ -28,6 +28,8 @@ beforeEach(async () => {
     posts.push({ to: sent.url, content: body.content, picture: !!form });
     return new HttpResponse(null, { status: 204 });
   }));
+  // Every webhook exists unless a test says otherwise.
+  network.use(http.get('https://discord.com/api/webhooks/:id/:token', () => HttpResponse.json({ type: 1 })));
   stubServerEnv();
   await bootApp();
   base = `/api/channels/${(await getBootedRepos().users.getUserByTwitchId('1001'))!.publicId}/discord`;
@@ -126,5 +128,21 @@ describe('the winner of a giveaway', () => {
     const battle = await createCanvas(480, 270).encode('png');
     const picture = await drawWinnerPicture({ battle, avatar: null, name: 'Viewer', heading: 'Winner', logo: 'nowhere.png', prize: 'Key' });
     expect(picture.subarray(1, 4).toString()).toBe('PNG');
+  });
+});
+
+describe('a deleted webhook', () => {
+  const answer = (webhook: string, response: () => Response) => network.use(http.get(webhook, response));
+
+  it('is the one Discord does not know; a failure says nothing, and its channel takes a new address', async () => {
+    const [stream] = (await add('stream', WEBHOOK)).channels;
+    await add('clips', OTHER);
+    answer(WEBHOOK, () => HttpResponse.json({ message: 'Unknown Webhook', code: 10015 }, { status: 404 }));
+    answer(OTHER, () => new HttpResponse(null, { status: 500 }));
+    await expect(api('/deleted')).resolves.toMatchObject({ body: { deleted: [stream!.id] } });
+    await expect(add('Stream', 'https://discord.com/api/webhooks/3/new-token')).resolves.toMatchObject({
+      channels: [{ id: stream!.id, name: 'stream' }, { name: 'clips' }],
+    });
+    await expect(getBootedRepos().discord.getWebhook(OWNER_USER_ID, stream!.id)).resolves.toBe('https://discord.com/api/webhooks/3/new-token');
   });
 });

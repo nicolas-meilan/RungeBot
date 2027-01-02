@@ -786,6 +786,7 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
       { type: 'heading', id: 'variables', text: 'Event variables' },
       { type: 'paragraph', text: '`{USER.username}` and `{USER.displayName}` are the name Twitch sends (who followed, the raider, who redeemed). `{MESSAGE}` is the event\'s text, `{VALUE}` the text or, when there is none, the name, `{EVENT_NAME}` the key, and `{EVENT_TYPE}` the Twitch type.' },
       { type: 'heading', id: 'commands', text: 'Calling a command' },
+      { type: 'paragraph', text: '**Wait (seconds)**: after an event or a reward runs, it does nothing more in the chat or in Discord until that time passes. In **Stream online** it counts from when the stream drops, so a cut does not announce it again. Its alert has its own wait.' },
       { type: 'paragraph', text: 'An action that is only `{command=(!alias)}` passes the event data to the command in `{DATA...}`: that way one command serves several events. Actions run with the broadcaster\'s permission, so they can call subcommands and built-in commands.' },
       {
         type: 'example',

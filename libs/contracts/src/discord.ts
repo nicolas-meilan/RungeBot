@@ -21,6 +21,10 @@ export const discordSchema = z.object({
   winnerMessage: z.string().optional(),
   winnerChannelId: z.number().int().optional(),
 });
+/** GET /discord/deleted: the saved channels whose webhook Discord says does not exist anymore. */
+export const deletedDiscordSchema = z.object({ deleted: z.array(z.number().int()) });
+export type DeletedDiscord = z.infer<typeof deletedDiscordSchema>;
+
 export type Discord = z.infer<typeof discordSchema>;
 
 const WEBHOOK = /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;

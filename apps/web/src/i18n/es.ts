@@ -49,6 +49,7 @@ export const es: Translation = {
     languageHint: 'De las imágenes y los mensajes que arma RungeBot. Los tuyos van como los escribiste.',
     notConnected: 'El canal #{{name}} no está conectado: no se publica en Discord.',
     notConnectedAny: 'Discord no está conectado: no se publica ahí.',
+    deleted: 'El webhook de #{{name}} se borró en Discord: no se publica ahí.',
     chooseAnother: 'Elegí otro canal',
     connectNamed: 'Conectar #{{name}}',
     missing: 'Falta conectar en Discord: {{names}}.',
@@ -1193,6 +1194,9 @@ export const es: Translation = {
     },
   },
   eventEditor: {
+    cooldown: 'Espera (segundos)',
+    cooldownHint: 'Entre una vez y la siguiente. Vacío: sin espera.',
+    cooldownStartHint: 'Cuenta desde que se corta el stream. Vacío: sin espera.',
     back: 'Eventos',
     newTitle: 'Nueva acción de recompensa',
     newDescription: 'Lo que hace el bot cuando alguien canjea una recompensa de puntos del canal.',

@@ -787,6 +787,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
       { type: 'heading', id: 'variables', text: 'Variables de los eventos' },
       { type: 'paragraph', text: '`{USER.username}` y `{USER.displayName}` son el nombre que manda Twitch (quien siguió, el que raidea, quien canjeó). `{MESSAGE}` es el texto del evento, `{VALUE}` el texto o, si no hay, el nombre, `{EVENT_NAME}` la clave y `{EVENT_TYPE}` el tipo de Twitch.' },
       { type: 'heading', id: 'commands', text: 'Llamar a un comando' },
+      { type: 'paragraph', text: '**Espera (segundos)**: después de que un evento o una recompensa corre, no vuelve a hacer nada en el chat ni en Discord hasta que pasa ese tiempo. En **Stream online** cuenta desde que se corta el stream, así un corte no lo vuelve a anunciar. Su alerta tiene su propia espera.' },
       { type: 'paragraph', text: 'Una acción que es solo `{command=(!alias)}` le pasa al comando los datos del evento en `{DATA...}`: así un mismo comando sirve para varios eventos. Las acciones corren con el permiso del broadcaster, así que pueden llamar a subcomandos y a comandos integrados.' },
       {
         type: 'example',

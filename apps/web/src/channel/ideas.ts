@@ -159,10 +159,12 @@ export const useChannelIdeas = (channelId: string, broadcaster: boolean) => {
     } else if (idea.kind === 'discord') {
       if (idea.id === 'summary') await saveDiscord.mutateAsync({ path: channelPath(channelId, 'discord'), method: 'PUT', body: { shareSummary: true } });
       else {
-        const action = events.data?.find((event) => event.eventKey === 'onstreamonline')?.action ?? '';
+        const start = events.data?.find((event) => event.eventKey === 'onstreamonline');
+        const action = start?.action ?? '';
         await saveEvent.mutateAsync({
           path: channelPath(channelId, 'events', 'eventsub', 'onstreamonline'), method: 'PUT',
-          body: { action, discord: { message: i18n.t('discord.startMessage', { lng: discord.data?.language ?? language }) } },
+          // 15 minutes: coming back from a cut does not announce the stream again.
+          body: { action, discord: { message: i18n.t('discord.startMessage', { lng: discord.data?.language ?? language }) }, cooldownSeconds: start?.cooldownSeconds ?? 900 },
         });
       }
     } else if (idea.kind === 'reaction') {

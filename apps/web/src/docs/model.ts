@@ -70,6 +70,8 @@ export interface EventStep {
   reward?: boolean;
   action: string;
   discord?: DiscordStep;
+  /** Seconds until it can run again. */
+  cooldown?: number;
 }
 
 /** What the bot does when a message starts with one of the phrases. */

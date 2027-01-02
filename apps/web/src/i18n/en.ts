@@ -47,6 +47,7 @@ export const en = {
     languageHint: 'Of the pictures and messages RungeBot writes. Yours go as you wrote them.',
     notConnected: 'The #{{name}} channel is not connected: nothing is posted in Discord.',
     notConnectedAny: 'Discord is not connected: nothing is posted there.',
+    deleted: 'The webhook of #{{name}} was deleted in Discord: nothing is posted there.',
     chooseAnother: 'Choose another channel',
     connectNamed: 'Connect #{{name}}',
     missing: 'Still to connect in Discord: {{names}}.',
@@ -1191,6 +1192,9 @@ export const en = {
     },
   },
   eventEditor: {
+    cooldown: 'Wait (seconds)',
+    cooldownHint: 'Between one time and the next. Empty: no wait.',
+    cooldownStartHint: 'Counts from when the stream drops. Empty: no wait.',
     back: 'Events',
     newTitle: 'New reward action',
     newDescription: 'What the bot does when someone redeems a channel point reward.',

@@ -48,15 +48,15 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   const isAdding = !event;
   // Closing the guide keeps the text it started with; opened later, only the fields nobody touched take it.
   const firstAction = firstCreate.opened ? firstCreateAction('events', currentLanguage()) : '';
-  const { form, dirty, set, markSaved } = useItemForm({ reward: '', action: event?.action ?? firstAction, description: event?.description ?? '', ...toDiscordForm(event?.discord) });
-  const { reward, action, description } = form;
+  const { form, dirty, set, markSaved } = useItemForm({ reward: '', action: event?.action ?? firstAction, description: event?.description ?? '', cooldownSeconds: event?.cooldownSeconds ? String(event.cooldownSeconds) : '', ...toDiscordForm(event?.discord) });
+  const { reward, action, description, cooldownSeconds } = form;
   const { field: actionField, target: actionTarget } = useTemplateField();
   const eventVariables = useMemo(() => eventVariablesFor(sourceType, eventKey ?? ''), [sourceType, eventKey]);
 
   const submit = (formEvent: FormEvent) => {
     formEvent.preventDefault();
     save.mutate(
-      { path: channelPath(channelId, 'events', sourceType, eventKey ?? reward.trim()), method: 'PUT', body: { action, description, discord: toDiscordConfig(form) ?? (event?.discord ? null : undefined) } },
+      { path: channelPath(channelId, 'events', sourceType, eventKey ?? reward.trim()), method: 'PUT', body: { action, description, discord: toDiscordConfig(form) ?? (event?.discord ? null : undefined), cooldownSeconds: Number(cooldownSeconds) || (event?.cooldownSeconds ? null : undefined) } },
       {
         onSuccess: (saved) => {
           markSaved(form);
@@ -115,6 +115,9 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
           <DiscordFields form={form} onChange={(field, value) => set(field, value as never)} contexts={['event']} eventVariables={eventVariables} preview={{ kind: 'event', text: form.discordMessage, eventKey: (eventKey ?? reward.trim().toLowerCase()) || 'onpowerup' }} />
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
             <Input id={`${id}-description`} value={description} onChange={(change) => set('description', change.target.value)} />
+          </Field>
+          <Field label={t('eventEditor.cooldown')} htmlFor={`${id}-cooldown`} hint={t(eventKey === 'onstreamonline' ? 'eventEditor.cooldownStartHint' : 'eventEditor.cooldownHint')}>
+            <Input className="max-w-32" id={`${id}-cooldown`} type="number" min={0} max={86400} step={1} placeholder="0" value={cooldownSeconds} onChange={(change) => set('cooldownSeconds', change.target.value)} />
           </Field>
           <FormActions>
             <Button type="submit" variant="primary" disabled={save.isPending} data-first-create={firstCreate.active ? 'events-save' : undefined}>{t('common.save')}</Button>
