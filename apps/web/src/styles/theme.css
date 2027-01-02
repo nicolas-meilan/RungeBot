@@ -27,6 +27,8 @@
   --color-error-soft: #ff6b6b1a;
   --color-chat: #7cc7ff;
   --color-chat-soft: #7cc7ff1f;
+  /* Commands among the other kinds of idea of the home: apart from the accent, which is the background's. */
+  --color-command: #f472b6;
   --color-twitch: #9146ff;
   --color-twitch-hover: #7a2ff0;
 

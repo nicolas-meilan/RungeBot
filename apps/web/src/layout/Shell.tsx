@@ -294,7 +294,7 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
                 onScroll={wide ? undefined : (event) => event.currentTarget.style.setProperty('--scroll', `${event.currentTarget.scrollTop}px`)}
                 className={cn(
                   // Relative, so what is placed inside (the inputs of the switches) scrolls with it and does not make the frame taller.
-                  'relative min-h-0 flex-1 overscroll-contain',
+                  'relative min-h-0 flex-1 overscroll-contain has-[[data-save-bar]]:scroll-pb-24',
                   wide ? 'overflow-clip' : 'overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(6)_+_var(--scroll,0px)),--spacing(9)))] lg:[mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(9)_+_var(--scroll,0px)),--spacing(13)))]',
                 )}
               >

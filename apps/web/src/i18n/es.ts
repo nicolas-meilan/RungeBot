@@ -8,6 +8,7 @@ export const es: Translation = {
     confirm: 'Confirmar',
     cancel: 'Cancelar',
     save: 'Guardar',
+    unsaved: 'Cambios sin guardar',
     edit: 'Editar',
     saved: 'Guardado.',
     clearSearch: 'Limpiar búsqueda',
@@ -62,8 +63,8 @@ export const es: Translation = {
     summaryPlaceholder: 'Por ejemplo: ¡Gracias por acompañar el stream! 💜',
     messageSaved: 'Mensaje guardado',
     winnerMessage: 'Mensaje',
-    winnerMessageHint: 'Se reemplazan {WINNER}, {PRIZE} y {PEOPLE}.',
-    winnerPlaceholder: '🏆 ¡{WINNER} ganó el sorteo de {PRIZE} entre {PEOPLE} personas!',
+    winnerMessageHint: 'Se reemplazan {WINNER}, {PRIZE} y {PEOPLE}. Vacío, va solo la imagen.',
+    winnerDefault: '🏆 ¡{WINNER} ganó el sorteo de {PRIZE} entre {PEOPLE} personas!',
     uses: 'Qué publica en Discord',
     noUses: 'Todavía ningún comando ni evento publica en Discord.',
     kinds: {

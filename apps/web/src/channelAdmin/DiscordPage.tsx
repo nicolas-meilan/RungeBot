@@ -122,22 +122,36 @@ const Row = ({ id, label, hint, checked, disabled, onChange, children }: {
   </div>
 );
 
-/** A message of the streamer's: saved on leaving the field, only when it changed. */
-const Message = ({ id, label, hint, placeholder, stored, onSave }: {
-  id: string; label: string; hint: string; placeholder: string; stored: string; onSave: (message: string) => void;
+/** A message of the streamer's, saved with its button. Until they write one, the field follows `stored`. */
+const Message = ({ id, label, hint, placeholder, stored, saving, onSave }: {
+  id: string; label: string; hint: string; placeholder?: string; stored: string; saving: boolean; onSave: (message: string) => void;
 }) => {
-  const [message, setMessage] = useState(stored);
+  const { t } = useTranslation();
+  const [written, setWritten] = useState<string | null>(null);
+  const message = written ?? stored;
+  const changed = message.trim() !== stored;
   return (
-    <Field label={label} htmlFor={id} hint={hint}>
-      <Input
-        id={id}
-        value={message}
-        maxLength={MAX_DISCORD_MESSAGE_LENGTH}
-        placeholder={placeholder}
-        onChange={(event) => setMessage(event.target.value)}
-        onBlur={() => { if (message.trim() !== stored) onSave(message.trim()); }}
-      />
-    </Field>
+    <form
+      className="flex flex-col"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (changed && !saving) onSave(message.trim());
+      }}
+    >
+      <Field label={label} htmlFor={id} hint={hint}>
+        <div className="flex gap-2">
+          <Input
+            id={id}
+            className="min-w-0 flex-1"
+            value={message}
+            maxLength={MAX_DISCORD_MESSAGE_LENGTH}
+            placeholder={placeholder}
+            onChange={(event) => setWritten(event.target.value === stored ? null : event.target.value)}
+          />
+          <Button type="submit" variant="primary" disabled={!changed || saving}>{t('common.save')}</Button>
+        </div>
+      </Field>
+    </form>
   );
 };
 
@@ -167,6 +181,7 @@ const Announcements = ({ discord, saving, onSave }: { discord: Discord; saving: 
           hint={t('discord.summaryMessageHint')}
           placeholder={t('discord.summaryPlaceholder', { lng: language })}
           stored={summaryMessage ?? ''}
+          saving={saving}
           onSave={(message) => onSave({ summaryMessage: message }, t('discord.messageSaved'))}
         />
       </div>
@@ -179,8 +194,8 @@ const Announcements = ({ discord, saving, onSave }: { discord: Discord; saving: 
             id="discord-winner-message"
             label={t('discord.winnerMessage')}
             hint={t('discord.winnerMessageHint')}
-            placeholder={t('discord.winnerPlaceholder', { lng: language })}
-            stored={winnerMessage ?? ''}
+            stored={winnerMessage ?? t('discord.winnerDefault', { lng: language })}
+            saving={saving}
             onSave={(message) => onSave({ winnerMessage: message }, t('discord.messageSaved'))}
           />
         )}

@@ -158,6 +158,8 @@ const TemplateEditor = ({ id, label, value, onChange, completions, json = false,
           Prec.high(keymap.of([{ key: 'Tab', run: acceptCompletion }])),
           keymap.of([...closeBracketsKeymap, ...completionKeymap]),
           singleLine ? oneLine : EditorView.lineWrapping,
+          // So the line being written is never left behind the bar that saves (ui/SaveBar), at the bottom of the page.
+          EditorView.scrollMargins.of(() => ({ bottom: 96 })),
           // Undo and the usual keys, after the field's own.
           minimalSetup,
           placeholder ? placeholderText(placeholder) : [],

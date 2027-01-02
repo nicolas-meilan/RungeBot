@@ -3,10 +3,11 @@ import { useId, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { eventSchema, type Event } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
+import { SaveBar } from '../../ui/SaveBar';
 import { Button } from '../../ui/Button';
 import { allowNextUnsavedNavigation, UnsavedChangesGuard } from '../../ui/UnsavedChangesGuard';
 import { Card } from '../../ui/Card';
-import { Field, FormActions, Input } from '../../ui/form';
+import { Field, Input } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
 import { Alert, ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
@@ -119,10 +120,10 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
           <Field label={t('eventEditor.cooldown')} htmlFor={`${id}-cooldown`} hint={t(eventKey === 'onstreamonline' ? 'eventEditor.cooldownStartHint' : 'eventEditor.cooldownHint')}>
             <Input className="max-w-32" id={`${id}-cooldown`} type="number" min={0} max={86400} step={1} placeholder="0" value={cooldownSeconds} onChange={(change) => set('cooldownSeconds', change.target.value)} />
           </Field>
-          <FormActions>
-            <Button type="submit" variant="primary" disabled={save.isPending} data-first-create={firstCreate.active ? 'events-save' : undefined}>{t('common.save')}</Button>
-          </FormActions>
         </Card>
+        <SaveBar dirty={dirty}>
+          <Button type="submit" variant="primary" disabled={save.isPending} data-first-create={firstCreate.active ? 'events-save' : undefined}>{t('common.save')}</Button>
+        </SaveBar>
       </form>
     </div>
   );

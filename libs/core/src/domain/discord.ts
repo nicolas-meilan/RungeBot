@@ -30,6 +30,7 @@ export type DiscordSettings = {
   /** Whether a summary goes on its own even when too few wrote to fill the podium. */
   shareQuiet: boolean;
   /** With {WINNER}, {PRIZE}, and {PEOPLE}; without it, the bot's own. */
+  /** Without one, RungeBot's; empty, the picture goes alone. */
   winnerMessage?: string;
   /** Goes with the picture of each stream; without one, the picture goes alone. */
   summaryMessage?: string;
