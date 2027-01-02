@@ -86,8 +86,7 @@ const shareToDiscord = async (
     drawStreamSummary(canvas, summary, summaryTexts(summary, channelName, language), await loadSummaryImages(photos));
     picture = await toPng(canvas) ?? drawn;
   }
-  const message = i18n.t('discord.summaryMessage', { lng: language });
-  await apiSend(`/api/channels/${channelId}/discord/summary?stream=${summary.startedAt}&message=${encodeURIComponent(message)}`, picture);
+  await apiSend(`/api/channels/${channelId}/discord/summary?stream=${summary.startedAt}`, picture);
 };
 
 const percent = (value: number, total: number): string => `${(value / total) * 100}%`;

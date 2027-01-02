@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { discordSchema, MAX_WINNER_MESSAGE_LENGTH, type Discord, type SaveDiscord } from '@runge-bot/contracts/discord';
+import { discordSchema, MAX_DISCORD_MESSAGE_LENGTH, type Discord, type SaveDiscord } from '@runge-bot/contracts/discord';
 import { commandSchema } from '@runge-bot/contracts/channels';
 import { Link } from '@tanstack/react-router';
 import { Hash, Send, SquareTerminal, TriangleAlert, Zap } from 'lucide-react';
@@ -25,6 +25,7 @@ import { Toggle } from '../ui/Switch';
 import { Checkbox, Field, Input } from '../ui/form';
 import { Select } from '../ui/Select';
 import { GuideLink } from '../docs/GuideLink';
+import { useResultToast } from '../content/resultToast';
 import { useToast } from '../ui/Toast';
 import { changedQueriesKey } from '../api/keys';
 import { SettingsTabs } from './SettingsTabs';
@@ -121,11 +122,30 @@ const Row = ({ id, label, hint, checked, disabled, onChange, children }: {
   </div>
 );
 
+/** A message of the streamer's: saved on leaving the field, only when it changed. */
+const Message = ({ id, label, hint, placeholder, stored, onSave }: {
+  id: string; label: string; hint: string; placeholder: string; stored: string; onSave: (message: string) => void;
+}) => {
+  const [message, setMessage] = useState(stored);
+  return (
+    <Field label={label} htmlFor={id} hint={hint}>
+      <Input
+        id={id}
+        value={message}
+        maxLength={MAX_DISCORD_MESSAGE_LENGTH}
+        placeholder={placeholder}
+        onChange={(event) => setMessage(event.target.value)}
+        onBlur={() => { if (message.trim() !== stored) onSave(message.trim()); }}
+      />
+    </Field>
+  );
+};
+
 /** What is posted on its own: the summary of each stream and the winner of each giveaway, each in its channel. */
-const Announcements = ({ discord, saving, onSave }: { discord: Discord; saving: boolean; onSave: (body: SaveDiscord) => void }) => {
+const Announcements = ({ discord, saving, onSave }: { discord: Discord; saving: boolean; onSave: (body: SaveDiscord, done?: string) => void }) => {
   const { t } = useTranslation();
-  const { channels, shareSummary, shareQuiet, summaryChannelId, shareWinners, winnerMessage, winnerChannelId } = discord;
-  const [message, setMessage] = useState(winnerMessage ?? '');
+  const { channels, shareSummary, shareQuiet, summaryChannelId, summaryMessage, shareWinners, winnerMessage, winnerChannelId } = discord;
+  const language = discord.language ?? currentLanguage();
   const nameOf = (id?: number) => (channels.find((each) => each.id === id) ?? channels[0])?.name ?? '';
   return (
     <div className="flex flex-col divide-y divide-line rounded-xl border border-line">
@@ -141,22 +161,28 @@ const Announcements = ({ discord, saving, onSave }: { discord: Discord; saving: 
             <span id="discord-quiet-hint" className="pl-[30px] text-xs leading-relaxed text-fg-muted">{t('discord.shareQuietHint')}</span>
           </div>
         )}
+        <Message
+          id="discord-summary-message"
+          label={t('discord.summaryMessage')}
+          hint={t('discord.summaryMessageHint')}
+          placeholder={t('discord.summaryPlaceholder', { lng: language })}
+          stored={summaryMessage ?? ''}
+          onSave={(message) => onSave({ summaryMessage: message }, t('discord.messageSaved'))}
+        />
       </div>
       <div className="flex flex-col gap-3 p-4">
         <Row id="discord-winners" label={t('discord.shareWinners')} hint={t('discord.shareWinnersHint', { name: nameOf(winnerChannelId) })} checked={shareWinners} disabled={saving} onChange={(checked) => onSave({ shareWinners: checked })}>
           <ChannelChoice channels={channels} value={winnerChannelId} label={t('discord.winnerChannel')} onChange={(id) => onSave({ winnerChannelId: id })} />
         </Row>
         {shareWinners && (
-          <Field label={t('discord.winnerMessage')} htmlFor="discord-winner-message" hint={t('discord.winnerMessageHint')}>
-            <Input
-              id="discord-winner-message"
-              value={message}
-              maxLength={MAX_WINNER_MESSAGE_LENGTH}
-              placeholder={t('discord.winnerPlaceholder', { lng: discord.language ?? currentLanguage() })}
-              onChange={(event) => setMessage(event.target.value)}
-              onBlur={() => { if (message !== (winnerMessage ?? '')) onSave({ winnerMessage: message }); }}
-            />
-          </Field>
+          <Message
+            id="discord-winner-message"
+            label={t('discord.winnerMessage')}
+            hint={t('discord.winnerMessageHint')}
+            placeholder={t('discord.winnerPlaceholder', { lng: language })}
+            stored={winnerMessage ?? ''}
+            onSave={(message) => onSave({ winnerMessage: message }, t('discord.messageSaved'))}
+          />
         )}
       </div>
     </div>
@@ -184,7 +210,9 @@ export const DiscordPage = () => {
   const channels = discord.data?.channels ?? [];
 
   const failed = (error: unknown) => showToast({ tone: 'error', title: explainError(error) });
-  const save = (body: SaveDiscord) => write.mutate({ path: channelPath(channel.id, 'discord'), method: 'PUT', body }, { onError: failed });
+  const { report } = useResultToast();
+  // Only a message says that it was saved: a switch or a selector already shows it.
+  const save = (body: SaveDiscord, done?: string) => { void report(write.mutateAsync({ path: channelPath(channel.id, 'discord'), method: 'PUT', body }), done); };
   const test = async () => {
     try {
       for (const { id } of channels) {

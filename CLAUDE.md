@@ -10,6 +10,7 @@ RungeBot: a chat bot (Twitch today, other platforms later) that runs every ready
 - Standing approval from the user: when a change is done and `yarn verify` passes, commit it and push it to the working branch without asking (never to `main`, never force-push).
 - Never commit, push, or change `.env`, `database.db`, or `backup/` without separate, explicit approval.
 - Channel content lives only in `database.db` (the repo ships none). After changing it (with a backup in `backup/` first), run `yarn export <broadcaster>` so `backup/<broadcaster>.zip` matches.
+- Design every feature for a web server with many channels at once, besides the desktop app: weigh its requests, CPU, memory, and per-channel passes as if the number of channels multiplied them.
 - Fix the root cause with the smallest coherent change: no unrelated refactors, silenced errors, or disabled validations.
 - Run `yarn verify` (and `yarn build:overlay` when `apps/overlay` changed) before calling a change done; report what changed, what was verified, and what remains.
 

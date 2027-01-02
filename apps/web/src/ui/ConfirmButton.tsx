@@ -3,19 +3,17 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from './Button';
-import { cn } from './cn';
 
 /** The question and its two answers. */
-const Confirmation = ({ question, onConfirm, onCancel, className }: {
+const Confirmation = ({ question, onConfirm, onCancel }: {
   question: string;
   onConfirm: () => void;
   onCancel: () => void;
-  className?: string;
 }) => {
   const { t } = useTranslation();
   return (
     <span
-      className={cn('inline-flex flex-wrap items-center gap-2 rounded-lg border border-error/30 bg-error-soft px-2.5 py-1.5 text-xs text-fg-soft', className)}
+      className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-error/30 bg-error-soft px-2.5 py-1.5 text-xs text-fg-soft"
       role="group"
       aria-label={question}
     >
@@ -39,9 +37,9 @@ export const ConfirmButton = ({ children, label, question, onConfirm, pending = 
   size?: 'sm' | 'md';
   /** The trash icon before the text. */
   icon?: boolean;
-  /** Only the trash icon, named by `label`; the question opens under it (rows of a table). */
+  /** Only the trash icon, named by `label` (rows of a table). Its question opens in the dialog, which nothing cuts off. */
   iconOnly?: boolean;
-  /** The question opens in a centered dialog. Without `iconOnly` the button is only its text, quieter than the ones of each row. */
+  /** A button of only its text, quieter than the ones of each row, that asks in a centered dialog. */
   modal?: boolean;
 }) => {
   const { t } = useTranslation();
@@ -52,7 +50,7 @@ export const ConfirmButton = ({ children, label, question, onConfirm, pending = 
   };
   const cancel = () => setAsking(false);
 
-  if (modal) {
+  if (modal || iconOnly) {
     return (
       <Dialog.Root>
         <Dialog.Trigger asChild>
@@ -71,32 +69,6 @@ export const ConfirmButton = ({ children, label, question, onConfirm, pending = 
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-    );
-  }
-  if (iconOnly) {
-    return (
-      <span className="relative inline-flex">
-        <Button
-          variant="danger"
-          size="iconSm"
-          className={cn(asking && 'border-error/60 bg-error-soft')}
-          aria-label={label}
-          aria-expanded={asking}
-          title={label}
-          onClick={() => setAsking(!asking)}
-          disabled={pending}
-        >
-          <Trash2 aria-hidden />
-        </Button>
-        {asking && (
-          <Confirmation
-            question={question}
-            onConfirm={confirm}
-            onCancel={cancel}
-            className="absolute top-full right-0 z-20 mt-1.5 w-max max-w-[min(22rem,80vw)] bg-raised shadow-pop"
-          />
-        )}
-      </span>
     );
   }
   if (!asking) {
