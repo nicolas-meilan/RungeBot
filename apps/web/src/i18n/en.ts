@@ -6,6 +6,7 @@ export const en = {
     confirm: 'Confirm',
     cancel: 'Cancel',
     save: 'Save',
+    unsaved: 'Unsaved changes',
     edit: 'Edit',
     saved: 'Saved.',
     clearSearch: 'Clear search',
@@ -60,8 +61,8 @@ export const en = {
     summaryPlaceholder: 'For example: Thanks for joining the stream! 💜',
     messageSaved: 'Message saved',
     winnerMessage: 'Message',
-    winnerMessageHint: '{WINNER}, {PRIZE}, and {PEOPLE} are replaced.',
-    winnerPlaceholder: '🏆 {WINNER} won the giveaway of {PRIZE} among {PEOPLE} people!',
+    winnerMessageHint: '{WINNER}, {PRIZE}, and {PEOPLE} are replaced. Empty, the picture goes alone.',
+    winnerDefault: '🏆 {WINNER} won the giveaway of {PRIZE} among {PEOPLE} people!',
     uses: 'What posts in Discord',
     noUses: 'No command or event posts in Discord yet.',
     kinds: {

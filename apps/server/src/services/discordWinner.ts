@@ -50,7 +50,9 @@ export const createWinnerAnnouncer = ({ repos, battles, countPeople }: {
     if (!webhook) return;
     // What RungeBot writes goes in the language chosen for Discord.
     const language = settings.language ?? giveaway.language;
-    const text = winnerMessage(settings.winnerMessage ?? TEXTS[language].message, { winner: finalist.name, prize, people: await countPeople(giveaway) });
+    const values = { winner: finalist.name, prize, people: await countPeople(giveaway) };
+    const say = (template: string) => winnerMessage(template, values);
+    const text = say(settings.winnerMessage ?? TEXTS[language].message);
     // Without the picture of the battle, or when it cannot be drawn, the message goes alone.
     const thumbnail = battle && (await battles.find(battle.id))?.thumbnail;
     const background = thumbnail ? await download(thumbnail) : null;
@@ -61,7 +63,8 @@ export const createWinnerAnnouncer = ({ repos, battles, countPeople }: {
       logger.warn(`Could not draw the winner of a giveaway: ${error instanceof Error ? error.message : 'unknown error'}`);
       return null;
     });
-    await (picture ? postDiscordPicture(webhook, text, picture, 'winner.png') : postDiscordMessage(webhook, text));
+    // With an empty message and no picture there would be nothing to post: RungeBot's says it.
+    await (picture ? postDiscordPicture(webhook, text, picture, 'winner.png') : postDiscordMessage(webhook, text || say(TEXTS[language].message)));
   } catch (error) {
     logger.error('Could not announce the winner in Discord:', error instanceof Error ? error.message : error);
   }

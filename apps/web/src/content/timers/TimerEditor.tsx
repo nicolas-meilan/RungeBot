@@ -3,10 +3,11 @@ import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { timerSchema, type Timer } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
+import { SaveBar } from '../../ui/SaveBar';
 import { Button } from '../../ui/Button';
 import { allowNextUnsavedNavigation, UnsavedChangesGuard } from '../../ui/UnsavedChangesGuard';
 import { Card } from '../../ui/Card';
-import { Field, FormActions, FormRow, Input } from '../../ui/form';
+import { Field, FormRow, Input } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
 import { Alert, ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
@@ -136,10 +137,10 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
             <Input id={`${id}-description`} value={description} onChange={(event) => set('description', event.target.value)} />
           </Field>
-          <FormActions>
-            <Button type="submit" variant="primary" disabled={save.isPending} data-first-create={firstCreate.active ? 'timers-save' : undefined}>{timer ? t('common.save') : t('timerEditor.create')}</Button>
-          </FormActions>
         </Card>
+        <SaveBar dirty={dirty}>
+          <Button type="submit" variant="primary" disabled={save.isPending} data-first-create={firstCreate.active ? 'timers-save' : undefined}>{timer ? t('common.save') : t('timerEditor.create')}</Button>
+        </SaveBar>
       </form>
     </div>
   );

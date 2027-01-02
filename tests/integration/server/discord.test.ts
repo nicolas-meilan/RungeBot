@@ -85,7 +85,7 @@ describe('Discord API', () => {
     await api('', { method: 'PUT', body: { shareSummary: true } });
     await api('', { method: 'PUT', body: { summaryChannelId: channels[1]!.id, shareWinners: true, winnerMessage: '  ', summaryMessage: ' Thanks ' } });
     const saved = await api();
-    expect(saved.body).toEqual({ channels, shareSummary: true, shareQuiet: false, summaryChannelId: channels[1]!.id, shareWinners: true, summaryMessage: 'Thanks' });
+    expect(saved.body).toEqual({ channels, shareSummary: true, shareQuiet: false, summaryChannelId: channels[1]!.id, shareWinners: true, summaryMessage: 'Thanks', winnerMessage: '' });
     expect(JSON.stringify(saved.body)).not.toContain('token');
 
     await expect(api('/test', { method: 'POST', body: { channelId: channels[1]!.id, message: 'Hi' } })).resolves.toMatchObject({ status: 204 });
