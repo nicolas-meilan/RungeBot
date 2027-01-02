@@ -654,7 +654,7 @@ describe('commands', () => {
     const api = mockCommands();
     renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
     await userEvent.click(await screen.findByRole('button', { name: 'Delete !hola' }));
-    expect(screen.getByRole('group', { name: 'Delete !hola, !hi?' })).toBeTruthy();
+    expect(screen.getByRole('alertdialog', { name: 'Delete !hola, !hi?' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(api.received).toEqual([]);
 
@@ -846,7 +846,7 @@ describe('command defaults', () => {
     expect(await findToast('Default value saved')).toBeTruthy();
 
     await userEvent.click(within(section).getByRole('button', { name: 'Delete the $result values of pepe' }));
-    await userEvent.click(within(section).getByRole('button', { name: 'Confirm' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(within(section).queryByText('{"$result":"Oro"}')).toBeNull());
     expect(received).toEqual([
       { targetField: '$result', lookupValue: 'juan', values: { $result: 'Plata' } },

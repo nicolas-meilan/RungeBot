@@ -39,6 +39,7 @@ import { streamSummaryMigration } from './037_stream_summary';
 import { streamHistoryMigration } from './038_stream_history';
 import { discordMigration } from './040_discord';
 import { eventCooldownMigration } from './041_event_cooldown';
+import { discordSummaryMessageMigration } from './042_discord_summary_message';
 import { overlayUsedMigration } from './039_overlay_used';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
@@ -90,4 +91,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '039_overlay_used': overlayUsedMigration,
   '040_discord': discordMigration,
   '041_event_cooldown': eventCooldownMigration,
+  '042_discord_summary_message': discordSummaryMessageMigration,
 };

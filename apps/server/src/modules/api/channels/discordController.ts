@@ -26,10 +26,10 @@ export class DiscordController {
 
   @Get()
   async read(@CurrentChannel() channel: PanelChannel): Promise<Discord> {
-    const [channels, { shareSummary, shareQuiet, summaryChannelId, shareWinners, winnerMessage, winnerChannelId, language }] = await Promise.all([
+    const [channels, { shareSummary, shareQuiet, summaryChannelId, summaryMessage, shareWinners, winnerMessage, winnerChannelId, language }] = await Promise.all([
       this.repos.discord.getChannels(channel.databaseId), this.repos.discord.getSettings(channel.databaseId),
     ]);
-    return { channels, shareSummary, shareQuiet, summaryChannelId, shareWinners, winnerMessage, winnerChannelId, language };
+    return { channels, shareSummary, shareQuiet, summaryChannelId, summaryMessage, shareWinners, winnerMessage, winnerChannelId, language };
   }
 
   /** Asks Discord about each webhook, without posting anything. */
@@ -95,14 +95,14 @@ export class DiscordController {
     @CurrentChannel() channel: PanelChannel,
     @Req() request: IncomingMessage,
     @Query('stream') stream?: string,
-    @Query('message') message?: string,
   ): Promise<void> {
     const startedAt = Number(stream);
     if (!Number.isSafeInteger(startedAt) || startedAt <= 0) throw new BadRequestException('Which stream is it?');
     const picture = await readRequestBody(request, MAX_PICTURE_BYTES);
     if (!picture.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) throw new BadRequestException('The picture must be a PNG.');
-    const webhook = await this.webhook(channel, (await this.repos.discord.getSettings(channel.databaseId)).summaryChannelId);
-    if (!await postDiscordPicture(webhook, String(message ?? '').slice(0, 500), picture, 'stream.png')) this.rejected();
+    const { summaryChannelId, summaryMessage = '' } = await this.repos.discord.getSettings(channel.databaseId);
+    const webhook = await this.webhook(channel, summaryChannelId);
+    if (!await postDiscordPicture(webhook, summaryMessage, picture, 'stream.png')) this.rejected();
     // What was posted by hand is not posted again on its own.
     const { sharedStream = 0 } = await this.repos.discord.getSettings(channel.databaseId);
     await this.repos.discord.saveSettings(channel.databaseId, { sharedStream: Math.max(sharedStream, startedAt) });

@@ -196,6 +196,7 @@ export interface DiscordSettingsTable {
   share_winners: number;
   share_quiet: Generated<number>;
   winner_message: string | null;
+  summary_message: string | null;
   winner_channel: number | null;
   shared_stream: number | null;
 }
