@@ -99,6 +99,12 @@ Steps:
 3. **F3. Split processes**: a bus over Postgres `LISTEN/NOTIFY` (or Redis), ECS (the API with N replicas, the bot with one task), RDS, and Secrets Manager. Panel sessions are already in the database (`panel_session`).
 4. **F4. Multi-tenant**: EventSub chat with a shared bot (`user:bot` / `channel:bot`) instead of tmi.js; endpoint commands with an allowlist or blocked private and metadata addresses, timeouts, a size limit, and quotas; sharding by channel.
 5. Review YouTube and Spotify for the web version: quotas, caching of found songs, and a queue per channel.
+6. Discord with many channels (from reading the code, not measured):
+   - Consider a RungeBot Discord app (bot) instead of one webhook per channel.
+   - Opening Settings > Discord checks up to 20 webhooks each time.
+   - Sending stream summaries goes through every channel each minute.
+   - Pictures are drawn in the bot's process.
+   - Every channel shares the server's IP for Discord's rate limits.
 
 ## Known limitations
 
