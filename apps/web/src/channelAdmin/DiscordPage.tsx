@@ -195,25 +195,20 @@ export const DiscordPage = () => {
       {discord.data && (
         <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
           {channels.length === 0 ? (
-            <div className="grid md:grid-cols-2">
-              <div className="flex flex-col justify-center gap-4 border-b border-line bg-linear-to-br from-accent/25 to-sky-400/10 p-5 sm:p-6 md:border-r md:border-b-0">
-                <div>
-                  <h2 className="m-0 text-lg font-semibold text-fg">{t('discord.title')}</h2>
-                  <p className="mt-1 mb-0 text-sm text-fg-soft">{t('discord.intro')}</p>
-                </div>
-                <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
+            <>
+              <Banner title={t('discord.title')} text={t('discord.intro')} />
+              <div className="flex flex-col gap-4 p-5 sm:px-6">
+                <ol className="m-0 grid list-none gap-3 p-0 lg:grid-cols-3">
                   {(['open', 'copy', 'paste'] as const).map((step, index) => (
-                    <li key={step} className="flex items-start gap-3 text-sm text-fg-soft">
+                    <li key={step} className="flex items-start gap-2.5 text-sm text-fg-soft">
                       <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent">{index + 1}</span>
                       <span className="pt-0.5">{t(`discord.steps.${step}`)}</span>
                     </li>
                   ))}
                 </ol>
+                <ConnectDiscordForm channelId={channel.id} inline />
               </div>
-              <div className="p-5 sm:p-6">
-                <ConnectDiscordForm channelId={channel.id} />
-              </div>
-            </div>
+            </>
           ) : (
             <>
               <Banner

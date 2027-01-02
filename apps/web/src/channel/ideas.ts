@@ -157,12 +157,12 @@ export const useChannelIdeas = (channelId: string, broadcaster: boolean) => {
     } else if (idea.kind === 'event') {
       await saveEvent.mutateAsync({ path: channelPath(channelId, 'events', 'eventsub', idea.id), method: 'PUT', body: { action: eventPresetAction(language, idea.id) } });
     } else if (idea.kind === 'discord') {
-      if (idea.id === 'summary') await saveDiscord.mutateAsync({ path: channelPath(channelId, 'discord'), method: 'PUT', body: { shareSummary: true, language } });
+      if (idea.id === 'summary') await saveDiscord.mutateAsync({ path: channelPath(channelId, 'discord'), method: 'PUT', body: { shareSummary: true } });
       else {
         const action = events.data?.find((event) => event.eventKey === 'onstreamonline')?.action ?? '';
         await saveEvent.mutateAsync({
           path: channelPath(channelId, 'events', 'eventsub', 'onstreamonline'), method: 'PUT',
-          body: { action, discord: { message: i18n.t('discord.startMessage', { lng: language }) } },
+          body: { action, discord: { message: i18n.t('discord.startMessage', { lng: discord.data?.language ?? language }) } },
         });
       }
     } else if (idea.kind === 'reaction') {

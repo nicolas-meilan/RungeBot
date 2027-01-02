@@ -10,8 +10,10 @@ import { Field, Input } from '../../ui/form';
 import { Alert, ErrorMessage } from '../../ui/messages';
 import { channelPath, useChannelWrite } from '../resources';
 
-/** The name and the webhook address of a Discord channel. */
-export const ConnectDiscordForm = ({ channelId, onConnected }: { channelId: string; onConnected?: (discord: Discord) => void }) => {
+/** The name and the webhook address of a Discord channel; in one line where there is room, if asked. */
+export const ConnectDiscordForm = ({ channelId, inline = false, onConnected }: {
+  channelId: string; inline?: boolean; onConnected?: (discord: Discord) => void;
+}) => {
   const { t } = useTranslation();
   const id = useId();
   const [name, setName] = useState('');
@@ -31,13 +33,14 @@ export const ConnectDiscordForm = ({ channelId, onConnected }: { channelId: stri
     );
   };
   return (
-    <form className="flex flex-col gap-4" onSubmit={submit}>
+    <form className={cn('grid gap-4', inline && 'items-end gap-x-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]')} onSubmit={submit}>
       <Field label={t('discord.name')} htmlFor={`${id}-name`}>
         <Input id={`${id}-name`} value={name} placeholder={t('discord.namePlaceholder')} maxLength={100} onChange={(event) => setName(event.target.value)} required />
       </Field>
-      <Field label={t('discord.url')} htmlFor={`${id}-url`} hint={t('discord.urlHint')}>
+      <Field label={t('discord.url')} htmlFor={`${id}-url`} >
         <Input id={`${id}-url`} type="password" autoComplete="off" value={url} placeholder="https://discord.com/api/webhooks/…" onChange={(event) => setUrl(event.target.value)} required />
       </Field>
+      <p className={cn('m-0 -mt-2 text-xs text-fg-muted', inline && 'lg:col-span-3 lg:row-start-2')}>{t('discord.urlHint')}</p>
       {wrongUrl && <Alert>{t('discord.wrongUrl')}</Alert>}
       <ErrorMessage error={add.error} />
       <Button type="submit" variant="primary" disabled={add.isPending}>{t('discord.connect')}</Button>
