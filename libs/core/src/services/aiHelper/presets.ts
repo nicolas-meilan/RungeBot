@@ -97,7 +97,7 @@ export const presetChanges = (commands: CommandService, channelId: number, { id,
       item,
       change: 'replace',
       apply: async () => {
-        await commands.updateCommand(channelId, owner.aliases[0], body);
+        await commands.updateCommand(channelId, owner.aliases[0], { ...body, definition: { ...body.definition, discord: owner.definition.discord } });
         return { ...item, action: 'updated' };
       },
     };

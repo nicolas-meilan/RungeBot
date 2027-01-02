@@ -11,6 +11,7 @@ import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { twitchEventOverlayTriggers } from '../services/overlayTriggers';
 import { CHAT_COMMAND_DATA_KEY, TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import logger from '../utils/logger';
+import type { ChatEvent } from '../domain/events';
 import { TwitchEvent } from '../domain/twitchEvent';
 import type { StreamEvent } from '../domain/streamSummary';
 
@@ -83,6 +84,41 @@ const countForSummary = async (channel: ChannelContext, source: string, data: Re
   }
 };
 
+/** An event does something when it answers in the chat or posts in Discord. */
+const isSet = (event: ChatEvent | undefined): boolean => !!(event?.action || event?.discord?.message);
+
+/**
+ * Twitch does not say the title and the category with the start of a stream or a raid: they are asked for only
+ * when a template names them, of this channel or of the one that raids. Without an answer the event goes on.
+ */
+const withChannelInfo = async (
+  channel: ChannelContext,
+  source: string,
+  data: TwitchEventData,
+  templates: string,
+): Promise<TwitchEventData> => {
+  const id = source === 'stream.online' ? channel.broadcaster.twitchId
+    : source === 'channel.raid' ? String(data.from_broadcaster_user_id ?? '') : '';
+  if (!id || !/DATA\.(title|category_name)|\{\s*command\s*=/.test(templates)) return data;
+  try {
+    const token = await channel.accessTokens.get(channel.broadcaster);
+    if (!token) return data;
+    const response = await channel.http.request({
+      method: 'GET',
+      url: `https://api.twitch.tv/helix/channels?broadcaster_id=${encodeURIComponent(id)}`,
+      headers: { Authorization: `Bearer ${token}`, 'Client-Id': channel.twitchClientId },
+      timeoutMs: 5_000,
+      maxBytes: 100_000,
+    });
+    const [info] = (response.data as { data?: Array<{ title?: string; game_name?: string }> })?.data ?? [];
+    if (response.status !== 200 || !info) return data;
+    return { ...data, ...asEventData({ title: info.title ?? '', category_name: info.game_name ?? '' }) };
+  } catch {
+    logger.info(`Could not read the title of the channel for ${source}.`);
+    return data;
+  }
+};
+
 const executeTwitchEvent = async (params: {
   chat: ChatPort;
   channel: ChannelContext;
@@ -113,9 +149,9 @@ const executeTwitchEvent = async (params: {
   const sourceType = isPowerUp ? 'powerup' : 'eventsub';
   const channelId = channel.id;
   let configuredEvent = await channel.repos.chatEvents.getChatEvent(channelId, sourceType, requestedEventKey);
-  if (isPowerUp && !configuredEvent?.action) {
+  if (isPowerUp && !isSet(configuredEvent)) {
     const genericPowerUpEvent = await channel.repos.chatEvents.getChatEvent(channelId, 'eventsub', 'onpowerup');
-    if (genericPowerUpEvent?.action) configuredEvent = genericPowerUpEvent;
+    if (isSet(genericPowerUpEvent)) configuredEvent = genericPowerUpEvent;
   }
 
   const claimEvent = isPowerUp
@@ -126,8 +162,9 @@ const executeTwitchEvent = async (params: {
   const chat = observeChat(params.chat, responses);
 
   const action = configuredEvent?.action || '';
+  const discord = configuredEvent?.discord;
   const runtimeContext: TemplateRuntimeContext = {
-    [CHAT_COMMAND_DATA_KEY]: event,
+    [CHAT_COMMAND_DATA_KEY]: await withChannelInfo(channel, source, event, `${action} ${discord?.message ?? ''} ${claimEvent?.action ?? ''} ${claimEvent?.discord?.message ?? ''}`),
     EVENT_NAME: requestedEventKey,
     EVENT_TYPE: source,
     STREAM_IS_ONLINE: channel.stream.isOnline,
@@ -144,12 +181,13 @@ const executeTwitchEvent = async (params: {
   let sideOutput: Pick<ChatEventActionResult, 'silentResponse' | 'delayedResponses'> = {};
   let actionExecuted = false;
 
-  if (claimEvent?.action) {
+  if (isSet(claimEvent)) {
     try {
       await executeChatEventAction({
         chat,
         channel,
-        action: claimEvent.action,
+        action: claimEvent!.action,
+        discord: claimEvent!.discord,
         runtimeContext,
       });
     } catch (error) {
@@ -159,11 +197,12 @@ const executeTwitchEvent = async (params: {
   }
 
   try {
-    if (action) {
+    if (isSet(configuredEvent)) {
       const result = await executeChatEventAction({
         chat,
         channel,
         action,
+        discord,
         runtimeContext,
       });
       endpointResponse = result.endpointResponse;

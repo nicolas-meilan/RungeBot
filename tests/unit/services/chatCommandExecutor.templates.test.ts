@@ -342,7 +342,7 @@ describe('command references', () => {
     const output = createCommandSideOutput();
     await expect(render('a{silent=(uno)}{silent=( )}b{delay=(10 / x/y {VALUE})}', { VALUE: 'z' }, undefined, output))
       .resolves.toBe('ab');
-    expect(output).toEqual({ silent: ['uno'], delayed: [{ delaySeconds: 10, text: 'x/y z' }] });
+    expect(output).toEqual({ silent: ['uno'], delayed: [{ delaySeconds: 10, text: 'x/y z' }], discord: [] });
   });
 
   it('delay needs an output', async () => {

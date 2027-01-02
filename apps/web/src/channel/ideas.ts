@@ -1,7 +1,10 @@
+import { discordSchema } from '@runge-bot/contracts/discord';
 import { commandSchema, eventSchema, reactionSchema, timerSchema, type Command, type CreateCommand, type Event, type Reaction } from '@runge-bot/contracts/channels';
 import { overlayCatalogSchema, overlaySettingsSchema, overlayTriggerSchema, type OverlayCatalogItem } from '@runge-bot/contracts/overlay';
 import { z } from 'zod';
 import type { Language } from '../i18n';
+import { useDiscord } from '../content/discord/useDiscord';
+import i18n from '../i18n';
 import { fitSubcommands, twitchPreset } from '../content/commands/twitchPresets';
 import { EVENT_PRESET_KEYS, eventPresetAction, type EventPresetKey } from '../content/events/eventPresets';
 import { eventListSchema } from '../content/events/events';
@@ -27,7 +30,8 @@ export type Idea =
   | { kind: 'command'; id: typeof COMMAND_IDEAS[number] }
   | { kind: 'event'; id: EventPresetKey }
   | { kind: 'alert'; id: BaseAlertEvent | 'clip' }
-  | { kind: 'reaction'; id: 'greeting' };
+  | { kind: 'reaction'; id: 'greeting' }
+  | { kind: 'discord'; id: 'start' | 'summary' };
 
 export const ideaKey = ({ kind, id }: Idea): string => `${kind}:${id}`;
 
@@ -35,6 +39,7 @@ export const ideaKey = ({ kind, id }: Idea): string => `${kind}:${id}`;
 const FIRST: Idea[] = [
   { kind: 'event', id: 'onfollow' }, { kind: 'command', id: 'followage' }, { kind: 'alert', id: 'onfollow' },
   { kind: 'reaction', id: 'greeting' }, { kind: 'event', id: 'onsub' }, { kind: 'command', id: 'uptime' }, { kind: 'alert', id: 'onsub' },
+  { kind: 'discord', id: 'start' }, { kind: 'discord', id: 'summary' },
   { kind: 'event', id: 'onraid' }, { kind: 'command', id: 'clip' }, { kind: 'alert', id: 'onraid' },
 ];
 
@@ -45,6 +50,8 @@ const ALL_IDEAS: Idea[] = [
   ...BASE_ALERT_EVENTS.map((id) => ({ kind: 'alert', id }) as const),
   { kind: 'alert', id: 'clip' },
   { kind: 'reaction', id: 'greeting' },
+  { kind: 'discord', id: 'start' },
+  { kind: 'discord', id: 'summary' },
 ];
 
 /** A small seeded generator (mulberry32): the same seed gives the same order. */
@@ -115,17 +122,22 @@ export const useChannelIdeas = (channelId: string, broadcaster: boolean) => {
   const overlayPath = channelPath(channelId, 'overlay');
   const catalog = useChannelQuery(channelId, 'overlay', `${overlayPath}/catalog`, overlayCatalogSchema, { enabled: broadcaster });
   const canvas = useChannelQuery(channelId, 'overlay', `${overlayPath}/settings`, overlaySettingsSchema, { enabled: broadcaster });
+  const discord = useDiscord(channelId, broadcaster);
+  const saveDiscord = useChannelWrite(channelId, 'discord', discordSchema);
   const saveCommand = useChannelWrite(channelId, 'commands', commandSchema);
   const saveEvent = useChannelWrite(channelId, 'events', eventSchema);
   const saveReaction = useChannelWrite(channelId, 'reactions', reactionSchema);
   const saveAlert = useChannelWrite(channelId, 'overlay', overlayTriggerSchema);
-  const loaded = commands.isSuccess && events.isSuccess && reactions.isSuccess && (!broadcaster || (catalog.isSuccess && canvas.isSuccess));
+  const loaded = commands.isSuccess && events.isSuccess && reactions.isSuccess && (!broadcaster || (catalog.isSuccess && canvas.isSuccess && discord.isSuccess));
   const alerts = alertEvents(catalog.data ?? []);
 
   const has = (idea: Idea): boolean => {
     if (idea.kind === 'command') return hasCommand(commands.data ?? [], twitchPreset('en', idea.id).command) || hasCommand(commands.data ?? [], twitchPreset('es', idea.id).command);
     if (idea.kind === 'event') return hasEvent(events.data ?? [], idea.id);
     if (idea.kind === 'reaction') return hasGreeting(reactions.data ?? []);
+    if (idea.kind === 'discord') {
+      return idea.id === 'summary' ? !!discord.data?.shareSummary : !!events.data?.some((event) => event.eventKey === 'onstreamonline' && event.discord);
+    }
     if (idea.id !== 'clip') return alerts.has(idea.id);
     // Without the command there is nothing to show yet, so its alert is not offered.
     const command = clipCommand(commands.data ?? []);
@@ -144,6 +156,15 @@ export const useChannelIdeas = (channelId: string, broadcaster: boolean) => {
       }
     } else if (idea.kind === 'event') {
       await saveEvent.mutateAsync({ path: channelPath(channelId, 'events', 'eventsub', idea.id), method: 'PUT', body: { action: eventPresetAction(language, idea.id) } });
+    } else if (idea.kind === 'discord') {
+      if (idea.id === 'summary') await saveDiscord.mutateAsync({ path: channelPath(channelId, 'discord'), method: 'PUT', body: { shareSummary: true, language } });
+      else {
+        const action = events.data?.find((event) => event.eventKey === 'onstreamonline')?.action ?? '';
+        await saveEvent.mutateAsync({
+          path: channelPath(channelId, 'events', 'eventsub', 'onstreamonline'), method: 'PUT',
+          body: { action, discord: { message: i18n.t('discord.startMessage', { lng: language }) } },
+        });
+      }
     } else if (idea.kind === 'reaction') {
       const body = { phrases: parsePhrases(firstReactionPhrases(language)), action: firstCreateAction('reactions', language) };
       await saveReaction.mutateAsync({ path: channelPath(channelId, 'reactions'), method: 'POST', body });
@@ -164,10 +185,11 @@ export const useChannelIdeas = (channelId: string, broadcaster: boolean) => {
     error: commands.error ?? events.error ?? reactions.error ?? catalog.error ?? canvas.error,
     commands: commands.data ?? [],
     events: events.data ?? [],
+    discordConnected: !!discord.data?.channels.length,
     /** Whether the channel has any alert on screen yet. */
     hasAlerts: alerts.size > 0,
     /** The ideas this person can add: alerts only for the broadcaster. */
-    available: (idea: Idea) => (broadcaster || idea.kind !== 'alert') && !has(idea),
+    available: (idea: Idea) => (broadcaster || (idea.kind !== 'alert' && idea.kind !== 'discord')) && !has(idea),
     add,
   };
 };

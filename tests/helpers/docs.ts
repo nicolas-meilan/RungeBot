@@ -32,6 +32,7 @@ export const toCommandDefinition = (step: CommandStep): ChatCommandDefinition =>
       error: step.request.error ?? '',
     },
   } : {}),
+  ...(step.discord ? { discord: step.discord } : {}),
 } as ChatCommandDefinition);
 
 export const docChatUser = (user: DocUser) => {
@@ -86,7 +87,7 @@ export const applySteps = async (steps: SetupStep[]) => {
       await services.reactions.addReaction(OWNER_USER_ID, { phrases: step.phrases, action: step.action, cooldownSeconds: step.cooldown });
       break;
     case 'event':
-      await services.events.addEvent(OWNER_USER_ID, step.reward ? 'powerup' : 'eventsub', step.key, step.action, '');
+      await services.events.addEvent(OWNER_USER_ID, step.reward ? 'powerup' : 'eventsub', step.key, step.action, '', step.discord);
       break;
     case 'timer':
       await services.timers.addTimer(OWNER_USER_ID, step.name, step.minutes, step.action);
@@ -174,7 +175,9 @@ export const playTurns = async (turns: Turn[], { chat, channel: target }: { chat
     overlay: { commandExecuted: async (event) => { runs.push(event); await target.overlay.commandExecuted(event); } },
   };
   const reactions = new ChatReactions(chat.client, channel);
+  const posted = vi.mocked(channel.discord.post);
   for (const turn of turns) {
+    posted.mockClear();
     chat.clear();
     runs.length = 0;
     switch (turn.kind) {
@@ -232,5 +235,6 @@ export const playTurns = async (turns: Turn[], { chat, channel: target }: { chat
       expectReplies(chat.messages(), turn.replies, `wait ${turn.seconds}s`);
       break;
     }
+    expectReplies(posted.mock.calls.map(([post]) => post.text), ('discord' in turn ? turn.discord : undefined) ?? [], `${turn.kind} in Discord`);
   }
 };

@@ -163,7 +163,7 @@ export const FirstRunPack = ({ channel }: { channel: PanelChannel }) => {
     for (const idea of PACK) {
       try {
         stored = [...stored, ...await ideas.add(idea, language, stored)];
-        added[idea.kind] += 1;
+        added[idea.kind as keyof typeof added] += 1;
       } catch {
         failures += 1;
       }

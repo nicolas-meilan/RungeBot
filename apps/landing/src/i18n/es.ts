@@ -98,6 +98,16 @@ export const es: Messages = {
         joined: 'Listo, @MateoGG, eres el número 4',
         caption: 'Misma app, mismos comandos: solo cambia la cuenta que vinculas.',
       },
+      discord: {
+        title: 'Tu stream de Twitch, también en tu Discord',
+        guide: 'Cómo conectarlo con Discord',
+        text: 'RungeBot publica en tu Discord cuando empiezas stream, tus clips, lo que elijas de tus comandos y eventos, y la imagen con el resumen. Sin invitar ningún bot: pegas un enlace de tu canal.',
+        ticks: ['Cualquier comando o evento puede publicar ahí también, con su propio mensaje', 'El resumen del stream sale solo cuando terminas'],
+        channel: 'stream',
+        live: '@everyone 🔴 ¡Estoy en vivo! Subiendo a Diamante (VALORANT)',
+        clip: '🎬 Clip nuevo de MateoGG: clips.twitch.tv/…',
+        summary: '📊 Así fue el stream',
+      },
       lists: {
         title: 'Colas, contadores y rankings, sin planillas',
         guide: 'Cómo armar un contador de muertes',
@@ -321,7 +331,7 @@ export const es: Messages = {
   privacy: {
     title: 'Política de privacidad',
     description: 'Qué guarda la app de RungeBot, qué manda y a quién, y qué junta este sitio.',
-    updated: 'Última actualización: 27 de diciembre de 2026',
+    updated: 'Última actualización: 2 de enero de 2027',
     intro: 'RungeBot es un bot de chat con overlay para OBS que corre en tu propia computadora. Esta página explica qué guarda la app de escritorio, con quién se conecta y qué junta este sitio. En corto: tus datos quedan en tu computadora. El proyecto RungeBot solo recibe estadísticas anónimas de uso y reportes de errores, que nunca incluyen tus cuentas de Twitch, tu chat ni tu configuración, y que puedes apagar.',
     sections: [
       {
@@ -331,7 +341,7 @@ export const es: Messages = {
         ],
         items: [
           'Tus cuentas de Twitch (la del canal y la del bot): ID, login y sus tokens de acceso. Los tokens van cifrados con AES-256-GCM, y la clave la protege tu sistema operativo.',
-          'Lo que configuras: comandos, eventos, timers, listas, variables (también cifradas), el overlay y los archivos que le subes. Si activas los pedidos de música, también la cola, con quién pidió cada canción, tu playlist y tu clave de YouTube (cifrada). De tus sorteos: el premio, el ganador y cuánta gente participó en los últimos 50, y del último, quién participó (nombre, ID y avatar de Twitch).',
+          'Lo que configuras: comandos, eventos, timers, listas, variables (también cifradas), el overlay y los archivos que le subes. Si activas los pedidos de música, también la cola, con quién pidió cada canción, tu playlist y tu clave de YouTube (cifrada). Si conectas Discord, las direcciones de tus canales (cifradas). De tus sorteos: el premio, el ganador y cuánta gente participó en los últimos 50, y del último, quién participó (nombre, ID y avatar de Twitch).',
           'De tus últimos 30 streams, para armar sus resúmenes: cuándo empezó y terminó cada uno; los nombres e IDs de Twitch de quienes escribieron en el chat, pidieron canciones, ganaron un sorteo o te raidearon, con cuántos mensajes, canciones o personas; y cuántos seguidores y subs nuevos hubo. Nunca lo que escribió alguien.',
           'Las sesiones del panel, un archivo de log y un backup diario de la base (se guardan los últimos 7).',
         ],
@@ -380,6 +390,7 @@ export const es: Messages = {
           'Las direcciones que pongas en tus comandos, eventos y timers, y el servidor de IA que configures, si hay uno. Reciben lo que configures, y rigen sus propias políticas.',
           'YouTube, y Spotify cuando un enlace es de ahí, solo si usas los pedidos de música: mira la sección siguiente.',
           'Este sitio, rungebot.app: de aquí salen la lista de peleas de los sorteos y las páginas que muestran las peleas y las alertas ya hechas. Las peleas se abren en el overlay de tu computadora, que les da ahí mismo los nombres, los avatares y el premio, y no se los mandan a nadie. Los avatares y los clips vienen de Twitch.',
+          'Discord, solo si lo conectas: mira la sección sobre Discord.',
           'OBS, en tu propia computadora, para mostrar el overlay.',
         ],
       },
@@ -388,6 +399,13 @@ export const es: Messages = {
         paragraphs: [
           'Los pedidos de música están apagados hasta que los activas. Usan los Servicios de la API de YouTube: el overlay reproduce cada canción en el reproductor de YouTube, RungeBot le pide a YouTube el título de un enlace y le envía el nombre de una canción, y sus artistas cuando los sabe, para buscarla (con tu clave de YouTube, si guardas una), y el panel le pide a su reproductor los videos de una playlist que importas; si el reproductor no los da, RungeBot le pide esa lista a YouTube, enviándole solo la playlist. Si un enlace es de Spotify, RungeBot le pide a Spotify el título, los artistas y la duración de esa canción o playlist. Ni YouTube ni Spotify reciben quién pidió una canción. El reproductor de YouTube puede usar cookies y recopila datos como en cualquier sitio.',
           'Qué hace YouTube con esos datos está en la Política de Privacidad de Google: https://policies.google.com/privacy. Puedes borrar tu clave en Música y revocarla en tu cuenta de Google.',
+        ],
+      },
+      {
+        title: 'Discord',
+        paragraphs: [
+          'Discord está apagado hasta que pegas la dirección del webhook de un canal. RungeBot le envía solo lo que configures para publicar: los mensajes de los comandos y eventos que marques, que pueden llevar nombres de viewers y lo que escribieron, el anuncio de quien gana un sorteo (nombre, foto y premio) y la imagen del resumen del stream, con los números del stream y los nombres y avatares de los viewers que aparecen. RungeBot no lee nada de Discord.',
+          'Al quitar un canal en Ajustes se borra su dirección; también puedes borrar el webhook en Discord. Lo que Discord hace con los mensajes está en su política de privacidad: https://discord.com/privacy.',
         ],
       },
       {
@@ -436,7 +454,7 @@ export const es: Messages = {
   terms: {
     title: 'Términos de uso',
     description: 'Los términos con los que se ofrece RungeBot.',
-    updated: 'Última actualización: 27 de diciembre de 2026',
+    updated: 'Última actualización: 2 de enero de 2027',
     intro: 'Estos términos cubren la app RungeBot y este sitio. Cada cuenta los acepta, junto con la política de privacidad, la primera vez que abre el panel; al usar RungeBot, los aceptas.',
     sections: [
       {

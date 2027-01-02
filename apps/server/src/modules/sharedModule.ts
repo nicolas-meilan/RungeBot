@@ -6,6 +6,7 @@ import { BotEventsServer } from '../services/botEvents';
 import { EventBus } from '../services/eventBus';
 import { createAxiosHttpClient } from '../services/httpClient';
 import { BattleCatalog } from '../services/battleCatalog';
+import { createWinnerAnnouncer } from '../services/discordWinner';
 import { GiveawayStage } from '../services/giveawayStage';
 import { ChatAnnouncer } from '../services/chatAnnouncer';
 import { MusicPlayers } from '../services/musicPlayers';
@@ -74,8 +75,9 @@ export class SharedModule {
         BattleCatalog,
         {
           provide: GiveawayStage,
-          useFactory: (events: EventBus, announcer: ChatAnnouncer, players: MusicPlayers, tokens: AccountTokenStore) => (
+          useFactory: (events: EventBus, announcer: ChatAnnouncer, players: MusicPlayers, tokens: AccountTokenStore, battles: BattleCatalog) => (
             new GiveawayStage(createServices(repos).giveaways, repos.giveaways, {
+              won: (channelId, giveaway) => { void createWinnerAnnouncer({ repos, battles, countPeople: createServices(repos).giveaways.countPeople })(channelId, giveaway); },
               announce: (channelId, message) => announcer.say(channelId, message),
               onChange: (channelId) => events.publish({ type: 'channel.changed', channelId, resource: 'giveaways' }),
               holdMusic: (channelId, hold) => players.hold(channelId, hold),
@@ -94,7 +96,7 @@ export class SharedModule {
               },
             })
           ),
-          inject: [EventBus, ChatAnnouncer, MusicPlayers, ACCOUNT_TOKENS],
+          inject: [EventBus, ChatAnnouncer, MusicPlayers, ACCOUNT_TOKENS, BattleCatalog],
         },
         {
           provide: BotEventsServer,

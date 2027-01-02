@@ -14,7 +14,7 @@ const f = t.features;
 const locale = toLocale(Astro.currentLocale);
 /** The page of the guide each feature links to. */
 const GUIDES: Record<string, string> = {
-  giveaways: 'giveaways', overlay: 'overlay', aiHelper: 'ai', music: 'music', ai: 'ai', commands: 'commands', events: 'events', lists: 'recipes/death-counter', botName: 'channel',
+  giveaways: 'giveaways', overlay: 'overlay', aiHelper: 'ai', music: 'music', ai: 'ai', commands: 'commands', events: 'events', discord: 'discord', lists: 'recipes/death-counter', botName: 'channel',
 };
 
 // Stored command texts are in Spanish in every language, as in the bot.
@@ -35,6 +35,7 @@ const items: { key: string; feature: Feature }[] = [
   { key: 'aiHelper', feature: f.aiHelper },
   { key: 'commands', feature: f.commands },
   { key: 'overlay', feature: f.overlay },
+  { key: 'discord', feature: f.discord },
   { key: 'ai', feature: f.ai },
   // Two in a row, each with its example below.
   { key: 'events', feature: f.events },
@@ -104,6 +105,14 @@ const SMALL = new Set(['events', 'lists']);
               <div class="live-alert" data-live-alert data-text={f.overlay.subAlert} data-names="gonza_tv,lunaplays,MateoGG"></div>
             </div>
             <span class="text-[13px] text-fg-muted">OBS · Browser source · localhost:6789/overlay/…</span>
+          </div>
+        )}
+        {key === 'discord' && (
+          <div class="mock reveal delay-1" aria-hidden="true">
+            <span class="text-[13px] font-semibold text-fg-muted"># {f.discord.channel}</span>
+            {[f.discord.live, f.discord.clip, f.discord.summary].map((message) => (
+              <div class="entry entry-bot"><span>R</span><span><b>RungeBot</b><br />{message}</span></div>
+            ))}
           </div>
         )}
         {key === 'aiHelper' && (

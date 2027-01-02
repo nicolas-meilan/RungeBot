@@ -1,3 +1,4 @@
+import { normalizeDiscordConfig } from './discord';
 import { UserRole, normalizeAllowedRoles } from '../actions/userRoles';
 import { isChatName } from '../domain/names';
 import { getBuiltinCommands } from '../configuration/builtinCommands';
@@ -171,12 +172,13 @@ export const createCommandService = ({ chatCommands, permissions, music, giveawa
     }
     // The default separator is not stored, so a definition read back with it saves as it was.
     // Likewise no cooldown (0) is not stored.
-    const { argumentSeparator, cooldownSeconds, ...rest } = definition;
+    const { argumentSeparator, cooldownSeconds, discord, ...rest } = definition;
     const normalizedDefinition: ChatCommandDefinition = {
       ...rest,
       ...(argumentSeparator !== undefined && argumentSeparator !== COMMAND_DELIMITER ? { argumentSeparator } : {}),
       ...(cooldownSeconds ? { cooldownSeconds } : {}),
       response: sanitizeChatMessageText(definition.response).trim(),
+      ...(discord ? { discord: normalizeDiscordConfig(discord) } : {}),
     };
     try {
       validateChatCommandDefinition(normalizedDefinition);
@@ -186,7 +188,7 @@ export const createCommandService = ({ chatCommands, permissions, music, giveawa
     if (aliases.length === 0 || new Set(aliases).size !== aliases.length) {
       throw new ChatCommandError('Give unique command aliases.');
     }
-    if (!normalizedDefinition.response) throw new ChatCommandError('The response cannot be empty.');
+    if (!normalizedDefinition.response && !normalizedDefinition.discord?.message) throw new ChatCommandError('The response cannot be empty.');
     const reservedAlias = aliases.find(isBuiltinChatCommandAlias);
     if (reservedAlias) throw new ChatCommandError(`${reservedAlias} is reserved for a built-in command.`);
 

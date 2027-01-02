@@ -4,6 +4,7 @@ import { useCurrentChannel } from '../channel/currentChannel';
 
 const TABS = [
   { to: '/channels/$channelId/settings', labelKey: 'settings.general' },
+  { to: '/channels/$channelId/discord', labelKey: 'settings.discord' },
   { to: '/channels/$channelId/variables', labelKey: 'sections.variables' },
   { to: '/channels/$channelId/data', labelKey: 'sections.data' },
 ] as const;

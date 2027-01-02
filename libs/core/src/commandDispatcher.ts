@@ -53,6 +53,8 @@ import {
   isInfoCommand,
   isListCommand,
 } from './configuration/builtinCommands';
+import type { DiscordConfig } from './domain/discord';
+import { protectMentions } from './services/discordMentions';
 import { commandOverlayTriggers } from './services/overlayTriggers';
 import { showsOwnCounter, type TemplateCounters } from './services/commandCounters';
 import { findMentionedUser } from './utils/mentionedUser';
@@ -389,7 +391,7 @@ const createTemplateCommandResolver = (
       nestedOutput,
       'command',
     );
-    scheduleDelayedResponses(chat, channel, nestedOutput.delayed);
+    scheduleLaterResponses(chat, channel, nestedOutput);
     if (executionMetadata && !executionMetadata.definition && eventMetadata.definition) {
       const { definition, parameters, endpointResponse, endpointError } = eventMetadata;
       Object.assign(executionMetadata, { definition, parameters, endpointResponse, endpointError });
@@ -544,7 +546,7 @@ const executeCommandInternal = async (
     return true;
   }
 
-  scheduleDelayedResponses(chat, channel, output.delayed);
+  scheduleLaterResponses(chat, channel, output);
   if (!formattedResponse) return true;
   const sanitizedResponse = sanitizeChatMessageText(formattedResponse);
   if (!sanitizedResponse) return true;
@@ -642,7 +644,12 @@ const getSideOutputTelemetry = (
   ...(output.delayed.length > 0 ? { delayedResponses: output.delayed } : {}),
 });
 
-const scheduleDelayedResponses = (chat: ChatPort, channel: ChannelContext, delayed: DelayedResponse[]): void => {
+/** The messages that wait, and what goes to Discord. */
+const scheduleLaterResponses = (chat: ChatPort, channel: ChannelContext, { delayed, discord }: CommandSideOutput): void => {
+  for (const { delaySeconds, ...post } of discord) {
+    if (delaySeconds) setTimeout(() => channel.discord.post(post), delaySeconds * 1000).unref();
+    else channel.discord.post(post);
+  }
   for (const { delaySeconds, text } of delayed) {
     setTimeout(() => {
       logger.info(`BOT: ${text}`);
@@ -713,17 +720,40 @@ export const executeChatEventAction = async (params: {
   action: string;
   runtimeContext: Record<string, unknown>;
   sendResponse?: boolean;
+  /** What the event posts in Discord. */
+  discord?: DiscordConfig;
 }): Promise<ChatEventActionResult> => {
   const action = params.action.trim();
-  if (!action) return {};
-  const { channel } = params;
-  const runtimeContext = await withCounters(action, await withChatters(action, params.runtimeContext, channel), channel);
+  const { channel, discord } = params;
+  if (!action && !discord?.message) return {};
+  const templates = `${action} ${discord?.message ?? ''}`;
+  const runtimeContext = await withCounters(templates, await withChatters(templates, params.runtimeContext, channel), channel);
   const user = getEventCommandUser(runtimeContext);
   const executionMetadata: CommandExecutionMetadata = {};
   const output = createCommandSideOutput();
+  /** For an action that is not a definition of its own: the message of Discord, or what the chat got. */
+  const postBeside = async (response: string): Promise<void> => {
+    if (!discord) return;
+    if (discord.message) {
+      await executeDefinition({
+        definition: { response: '', discord },
+        argumentInput: {},
+        allowedRoles: [],
+        commandPath: [],
+        user,
+        channel,
+        runtimeContext,
+        chat: params.chat,
+        output,
+      });
+      return;
+    }
+    const text = protectMentions().forDiscord(response).trim();
+    if (text) output.discord.push({ channelId: discord.channelId, delaySeconds: 0, text });
+  };
   const finish = async (response: string): Promise<ChatEventActionResult> => {
     if (params.sendResponse !== false) sendEventActionResponse(params.chat, channel, response);
-    scheduleDelayedResponses(params.chat, channel, output.delayed);
+    scheduleLaterResponses(params.chat, channel, output);
     return { ...getSideOutputTelemetry(output), ...(await getRequestTelemetry(executionMetadata)), response };
   };
   const runtimeValue = typeof runtimeContext.VALUE === 'string'
@@ -765,10 +795,13 @@ export const executeChatEventAction = async (params: {
         runtimeContext,
         output,
       );
+      await postBeside(response);
       return finish(response);
     } else if (isBuiltinCommand(alias) && !isChannelSettingsCommand(alias)) {
       if (params.sendResponse === false) {
         const response = await runTemplateBuiltinCommand(params.chat, channel, alias, eventValue, user);
+        await postBeside(response);
+        scheduleLaterResponses(params.chat, channel, output);
         return { ...(await getRequestTelemetry(executionMetadata)), response };
       }
       await executeCommandInternal({
@@ -778,13 +811,15 @@ export const executeChatEventAction = async (params: {
         command: alias,
         value: eventValue,
       }, executionMetadata, output);
+      await postBeside('');
+      scheduleLaterResponses(params.chat, channel, output);
     } else {
       throw new Error(`Event action references unknown command "${alias}".`);
     }
     return getRequestTelemetry(executionMetadata);
   }
 
-  const definition = parseActionDefinition(action) || { response: action };
+  const definition = { ...(parseActionDefinition(action) || { response: action }), ...(discord ? { discord } : {}) };
   const response = await executeDefinition({
     definition,
     argumentInput: {},
@@ -841,6 +876,6 @@ export const executeChatReactionAction = async ({ chat, channel, user, action, v
     if (error instanceof ChatCommandPermissionError) return false;
     throw error;
   }
-  scheduleDelayedResponses(chat, channel, output.delayed);
+  scheduleLaterResponses(chat, channel, output);
   return true;
 };

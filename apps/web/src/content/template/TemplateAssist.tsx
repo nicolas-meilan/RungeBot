@@ -31,11 +31,13 @@ const EVENT_PIECES: Record<string, Piece[]> = {
   onraid: [
     fixed('raidChannel', '{DATA.from_broadcaster_user_name}'),
     fixed('raidViewers', '{DATA.viewers}'),
+    fixed('title', '{DATA.title}'),
+    fixed('category', '{DATA.category_name}'),
     fixed('raidLink', 'https://twitch.tv/{DATA.from_broadcaster_user_login}'),
     RANDOM,
   ],
   onchannelupdate: [fixed('title', '{DATA.title}'), fixed('category', '{DATA.category_name}'), RANDOM],
-  onstreamonline: [fixed('raidLink', 'https://twitch.tv/{DATA.broadcaster_user_login}'), RANDOM],
+  onstreamonline: [fixed('title', '{DATA.title}'), fixed('category', '{DATA.category_name}'), fixed('raidLink', 'https://twitch.tv/{DATA.broadcaster_user_login}'), RANDOM],
   onstreamoffline: [RANDOM],
 };
 
@@ -101,13 +103,15 @@ const Line = ({ result, input, onFix }: { result?: TemplatePreview; input: Previ
  * Under a text with variables: buttons that write the common ones, and how the bot would say it, or what is
  * wrong with it. The line keeps its place, so nothing moves while writing.
  */
-export const TemplateAssist = ({ channelId, input, target, onFix, aside, ...data }: {
+export const TemplateAssist = ({ channelId, input, target, onFix, aside, inDiscord = false, ...data }: {
   channelId: string;
   input: PreviewTemplate;
   target: TemplateTarget;
   onFix: (text: string) => void;
   /** At the end of the line: the counter of a command. */
   aside?: ReactNode;
+  /** The text is what Discord gets, not the chat. */
+  inDiscord?: boolean;
   'data-first-create'?: string;
 }) => {
   const { t } = useTranslation();
@@ -123,7 +127,7 @@ export const TemplateAssist = ({ channelId, input, target, onFix, aside, ...data
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line bg-bg/50 px-3 py-2.5 text-[13px]">
-        <span className="inline-flex items-center gap-1.5 text-xs text-fg-muted"><MessageSquare className="size-3.5" aria-hidden />{t('templateAssist.inChat')}</span>
+        <span className="inline-flex items-center gap-1.5 text-xs text-fg-muted"><MessageSquare className="size-3.5" aria-hidden />{t(inDiscord ? 'templateAssist.inDiscord' : 'templateAssist.inChat')}</span>
         <div className="min-w-0 flex-1 leading-6" aria-live="polite"><Line result={result} input={input} onFix={onFix} /></div>
         {aside}
       </div>

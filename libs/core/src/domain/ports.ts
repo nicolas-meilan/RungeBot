@@ -1,3 +1,4 @@
+import type { DiscordRepository } from './discord';
 import type { StoredStream, StreamEvent, StreamSummary, StreamWinner } from './streamSummary';
 import type { UserRole } from '../actions/userRoles';
 import type { ChatEventSourceType } from '../configuration/chatEvents';
@@ -411,4 +412,5 @@ export interface Repositories {
   dataTransfer: DataTransfer;
   telemetry: TelemetryRepository;
   streamSummary: StreamSummaryRepository;
+  discord: DiscordRepository;
 }

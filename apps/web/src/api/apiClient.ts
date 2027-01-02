@@ -94,6 +94,13 @@ export const apiUpload = async <T>(path: string, file: File, schema: z.ZodType<T
   return parsed.data;
 };
 
+/** Sends bytes as the raw body with the panel session; the answer has nothing to read. */
+export const apiSend = async (path: string, body: Blob): Promise<void> => {
+  const response = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream' }, body });
+  if (!response.ok) throw new ApiError(response.status, await readErrorMessage(response));
+  trackApiAction('POST', path.split('?')[0]!);
+};
+
 /** Downloads a file answer (an export archive) with the panel session. */
 export const apiDownload = async (path: string): Promise<Blob> => {
   const response = await fetch(path, { credentials: 'same-origin' });

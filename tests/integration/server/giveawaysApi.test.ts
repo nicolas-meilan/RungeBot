@@ -89,6 +89,17 @@ describe('giveaways API', () => {
 
   it('runs one from the sign-up to the winner, and the overlay and the chat follow it', async () => {
     mockBattleCatalog(network);
+    const { discord } = getBootedRepos();
+    const { id: winners } = await discord.addChannel(OWNER_USER_ID, 'winners', 'https://discord.com/api/webhooks/1/token');
+    await discord.saveSettings(OWNER_USER_ID, { shareWinners: true, winnerChannelId: winners });
+    const posted: string[] = [];
+    network.use(
+      http.get(DRAGON.thumbnail, () => new HttpResponse(null, { status: 404 })),
+      http.post('https://discord.com/api/webhooks/1/token', async ({ request: sent }) => {
+        posted.push(((await sent.json()) as { content: string }).content);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
     const overlay = await openAlerts();
     expect(overlay.received[0]).toEqual({ type: 'GIVEAWAY_STATE', stage: null });
     await expect(open()).resolves.toMatchObject({ status: 204 });
@@ -118,6 +129,8 @@ describe('giveaways API', () => {
     // The battle shows it first.
     expect(said().some((message) => message.includes('wins Key!'))).toBe(false);
     await vi.waitFor(() => expect(said().at(-1)).toBe(`🏆 @${finalist!.name} wins Key!`), { timeout: 7000 });
+    // Without the picture of the battle, the message goes alone.
+    await vi.waitFor(() => expect(posted).toEqual([`🏆 ${finalist!.name} won the giveaway of Key among 3 people!`]));
 
     await act('again', { prize: 'Another' });
     await expect(state()).resolves.toMatchObject({ current: { prize: 'Another', phase: 'open', count: 3 }, past: [{ prize: 'Key', winner: finalist!.name, people: 3 }] });

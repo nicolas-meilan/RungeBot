@@ -173,6 +173,27 @@ export interface ChatEventTable {
   event_key: string;
   action: string;
   description: Generated<string>;
+  /** What it posts in Discord, as JSON; NULL when nothing. */
+  discord: string | null;
+}
+
+export interface DiscordChannelTable {
+  id: Generated<number>;
+  user_id: number;
+  name: string;
+  /** Encrypted. */
+  webhook: string;
+}
+
+export interface DiscordSettingsTable {
+  user_id: number;
+  share_summary: Generated<number>;
+  language: 'en' | 'es' | null;
+  summary_channel: number | null;
+  share_winners: number;
+  winner_message: string | null;
+  winner_channel: number | null;
+  shared_stream: number | null;
 }
 
 export interface ChatReactionTable {
@@ -400,6 +421,8 @@ export interface Tables {
   overlay_asset: OverlayAssetTable;
   user_variable: UserVariableTable;
   chat_event: ChatEventTable;
+  discord_channel: DiscordChannelTable;
+  discord_settings: DiscordSettingsTable;
   chat_reaction: ChatReactionTable;
   chat_reaction_phrase: ChatReactionPhraseTable;
   chat_timer: ChatTimerTable;

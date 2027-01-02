@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { discordConfigSchema } from './discord';
 
 /*
  * The panel API of one channel: /api/channels/:channelId/... Request schemas check the shape; the
@@ -20,6 +21,7 @@ export const commandDefinitionSchema = z.object({
   cooldownSeconds: z.number().int().optional(),
   /** An endpoint request (url, method, headers, body, ...), validated by the template engine. */
   request: z.record(z.string(), z.unknown()).optional(),
+  discord: discordConfigSchema.optional(),
 });
 export type CommandDefinition = z.infer<typeof commandDefinitionSchema>;
 
@@ -132,11 +134,12 @@ export const eventSchema = z.object({
   eventKey: z.string(),
   action: z.string(),
   description: z.string(),
+  discord: discordConfigSchema.optional(),
 });
 export type Event = z.infer<typeof eventSchema>;
 
 /** PUT /events/:sourceType/:eventKey */
-export const saveEventSchema = z.object({ action: text, description: z.string().max(500).optional() });
+export const saveEventSchema = z.object({ action: text, description: z.string().max(500).optional(), discord: discordConfigSchema.nullable().optional() });
 export type SaveEvent = z.infer<typeof saveEventSchema>;
 
 // Timers

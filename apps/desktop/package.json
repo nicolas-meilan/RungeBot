@@ -18,6 +18,7 @@
     "dist:store": "node ../../scripts/dist-desktop.mjs --store"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@runge-bot/contracts": "workspace:*",
     "better-sqlite3": "^13.2.0"
   },
@@ -46,7 +47,8 @@
       "node_modules/better-sqlite3/prebuilds/${platform}-${arch}.node"
     ],
     "asarUnpack": [
-      "node_modules/better-sqlite3/**/*"
+      "node_modules/better-sqlite3/**/*",
+      "node_modules/@napi-rs/**/*"
     ],
     "publish": [
       {

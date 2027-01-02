@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS: ChannelSettings = {
 export const network = setupServer(
   panelEvents.addEventListener('connection', () => undefined),
   http.get('/api/channels/:channelId/settings', () => HttpResponse.json({ settings: DEFAULT_SETTINGS, stored: {}, aiApiKey: false })),
+  http.get('/api/channels/:channelId/discord', () => HttpResponse.json({ channels: [], shareSummary: false, shareWinners: false })),
   http.get('/api/channels/:channelId/login-permissions', () => HttpResponse.json({ missing: [] })),
   ...['commands', 'events', 'lists', 'timers', 'overlay/catalog']
     .map((resource) => http.get(`/api/channels/:channelId/${resource}`, () => HttpResponse.json([]))),

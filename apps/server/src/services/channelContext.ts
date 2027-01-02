@@ -5,6 +5,7 @@ import type { MusicUsageListener } from '@runge-bot/core/domain/music';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import { AccountTokenStore, createAccountTokenStore } from '@runge-bot/twitch/auth';
 import { createChatters } from '@runge-bot/twitch/chatters';
+import { createChannelDiscord } from './discord';
 import { createAxiosHttpClient } from './httpClient';
 import { createServices, type ChannelChangeListener } from '@runge-bot/core/useCases/index';
 import { getAppConfig } from '@runge-bot/config/appConfig';
@@ -110,6 +111,7 @@ export const loadReadyChannelContexts = async (
     overlay: overlays === NO_OVERLAYS
       ? IDLE_CHANNEL_OVERLAY
       : withoutSecrets(overlays.forChannel(broadcaster.id), () => channelSecrets(repos, broadcaster.id, [broadcaster, bot])),
+    discord: createChannelDiscord(repos, broadcaster.id),
     commandCooldowns: new Map(),
     musicCooldowns: new Map(),
   }));

@@ -1,3 +1,5 @@
+import type { DiscordConfig, DiscordPost } from '../domain/discord';
+import { protectMentions } from './discordMentions';
 import { MAX_COMMAND_COOLDOWN_SECONDS } from './commandCooldowns';
 import { CHAT_NAME_SOURCE } from '../domain/names';
 import { randomInt } from 'crypto';
@@ -35,6 +37,8 @@ export type ChatCommandDefinition = {
   request?: ChatCommandRequest;
   /** Seconds after a run from the chat during which the command does not run again (mods and the broadcaster skip it). */
   cooldownSeconds?: number;
+  /** Posts in Discord too. With a message of its own, the response may be empty. */
+  discord?: DiscordConfig;
 };
 export type ChatCommandArguments = Record<string, string | string[]>;
 export type ChatCommandRequestResult = {
@@ -59,8 +63,8 @@ export type TemplateCommandResolver = (
 ) => Promise<unknown>;
 /** Arguments that a person typed wrong, or did not type: its message is for the chat. */
 export class ChatCommandArgumentError extends Error {}
-export type CommandSideOutput = { silent: string[]; delayed: DelayedResponse[] };
-export const createCommandSideOutput = (): CommandSideOutput => ({ silent: [], delayed: [] });
+export type CommandSideOutput = { silent: string[]; delayed: DelayedResponse[]; discord: DiscordPost[] };
+export const createCommandSideOutput = (): CommandSideOutput => ({ silent: [], delayed: [], discord: [] });
 
 /** The parts of a text between slashes. With `spaced`, only a slash with a space (or an end) on each side separates. */
 export const splitTopLevelCommandSections = (value: string, { spaced = false } = {}): string[] => {
@@ -402,7 +406,9 @@ const isValidArgumentSeparator = (value: unknown): value is string => (
 );
 
 const ARGUMENT_PLACEHOLDER_PATTERN = /\{([a-z][a-z0-9_]*)\}/g;
-const DEFINITION_KEYS = new Set(['response', 'argumentSeparator', 'optionalArguments', 'request', 'cooldownSeconds']);
+const MAX_DISCORD_MESSAGE_LENGTH = 2_000;
+const DEFINITION_KEYS = new Set(['response', 'argumentSeparator', 'optionalArguments', 'request', 'cooldownSeconds', 'discord']);
+const DISCORD_KEYS = new Set(['message', 'channelId']);
 const REQUEST_KEYS = new Set(['method', 'url', 'headers', 'body', 'error']);
 
 const isRecord = (value: unknown): value is Record<string, unknown> => (
@@ -425,6 +431,7 @@ export const getChatCommandArgumentNames = (definition: ChatCommandDefinition): 
     definition.request?.url,
     definition.request?.body,
     definition.response,
+    definition.discord?.message,
     definition.request?.error,
   ]),
 )];
@@ -508,13 +515,25 @@ const validateChatCommandRequest = (request: ChatCommandRequest): void => {
   validateCommandReferences(request.body);
 };
 
+export const validateDiscordConfig = (discord: DiscordConfig): void => {
+  if (
+    !isRecord(discord)
+    || Object.keys(discord).some((key) => !DISCORD_KEYS.has(key))
+    || (discord.message !== undefined && typeof discord.message !== 'string')
+    || (discord.channelId !== undefined && !(Number.isInteger(discord.channelId) && discord.channelId > 0))
+  ) {
+    throw new Error('Discord only accepts message and channelId.');
+  }
+  if ((discord.message?.length ?? 0) > MAX_DISCORD_MESSAGE_LENGTH) throw new Error('Discord message is too long.');
+};
+
 export const validateChatCommandDefinition = (definition: ChatCommandDefinition): void => {
   if (
     !isRecord(definition)
     || Object.keys(definition).some((key) => !DEFINITION_KEYS.has(key))
     || typeof definition.response !== 'string'
   ) {
-    throw new Error('Command definition requires a response and only accepts response, argumentSeparator, optionalArguments, request, and cooldownSeconds.');
+    throw new Error('Command definition requires a response and only accepts response, argumentSeparator, optionalArguments, request, cooldownSeconds, and discord.');
   }
   if (definition.response.length > MAX_TEMPLATE_LENGTH) throw new Error('Command template is too long.');
   if (definition.argumentSeparator !== undefined && !isValidArgumentSeparator(definition.argumentSeparator)) {
@@ -527,6 +546,7 @@ export const validateChatCommandDefinition = (definition: ChatCommandDefinition)
   )) {
     throw new Error('Command optional arguments must be unique lowercase argument names.');
   }
+  if (definition.discord !== undefined) validateDiscordConfig(definition.discord);
   if (definition.request !== undefined) validateChatCommandRequest(definition.request);
   if (definition.cooldownSeconds !== undefined && !(
     Number.isInteger(definition.cooldownSeconds) && definition.cooldownSeconds >= 1 && definition.cooldownSeconds <= MAX_COMMAND_COOLDOWN_SECONDS
@@ -2121,8 +2141,32 @@ export const executeChatCommandDefinition = async (
     ENDPOINT_ARGUMENT: argumentsByName,
   };
 
-  const { request } = definition;
-  if (!request) return renderTemplate(definition.response, responseContext, resolveTemplateCommand, output);
+  const { request, discord } = definition;
+  /** The response, and what Discord gets of it. A request that fails posts nothing. */
+  const respond = async (context: Record<string, unknown>): Promise<string> => {
+    if (!discord || !output) return renderTemplate(definition.response, context, resolveTemplateCommand, output);
+    const mentions = protectMentions();
+    const chat = createCommandSideOutput();
+    const text = await renderTemplate(mentions.protect(definition.response), context, resolveTemplateCommand, chat);
+    let posted = { text, delayed: chat.delayed };
+    if (discord.message?.trim()) {
+      const own = createCommandSideOutput();
+      const rendered = await renderTemplateInternal(
+        mentions.protect(discord.message), context, { operations: 0, output: own }, 0, resolveTemplateCommand,
+      );
+      posted = { text: sanitizeText(rendered), delayed: own.delayed };
+      output.silent.push(...own.silent);
+    }
+    output.silent.push(...chat.silent);
+    output.discord.push(...chat.discord);
+    output.delayed.push(...chat.delayed.map((later) => ({ ...later, text: mentions.restore(later.text) })));
+    for (const { delaySeconds, text: line } of [{ delaySeconds: 0, text: posted.text }, ...posted.delayed]) {
+      const content = mentions.forDiscord(line).trim();
+      if (content) output.discord.push({ channelId: discord.channelId, delaySeconds, text: content });
+    }
+    return mentions.restore(text);
+  };
+  if (!request) return respond(responseContext);
   if (!http) throw new Error('Command requests are unavailable here.');
 
   // Arguments used by the request are required unless declared optional; response-only ones may be empty.
@@ -2199,10 +2243,5 @@ export const executeChatCommandDefinition = async (
     return renderTemplate(request.error, { ...responseContext, ENDPOINT_ERROR: requestError }, resolveTemplateCommand, output);
   }
   observeResult?.({ response: responseData });
-  return renderTemplate(
-    definition.response,
-    { ...responseContext, ENDPOINT_RESPONSE: responseData },
-    resolveTemplateCommand,
-    output,
-  );
+  return respond({ ...responseContext, ENDPOINT_RESPONSE: responseData });
 };

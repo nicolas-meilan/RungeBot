@@ -11,6 +11,8 @@ import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
 import { Alert, ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
+import { DiscordFields } from '../discord/DiscordFields';
+import { onlyDiscordAllowed, toDiscordConfig, toDiscordForm } from '../discord/useDiscord';
 import { GuideLink } from '../../docs/GuideLink';
 import { eventVariablesFor } from '../../docs/reference';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
@@ -46,7 +48,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   const isAdding = !event;
   // Closing the guide keeps the text it started with; opened later, only the fields nobody touched take it.
   const firstAction = firstCreate.opened ? firstCreateAction('events', currentLanguage()) : '';
-  const { form, dirty, set, markSaved } = useItemForm({ reward: '', action: event?.action ?? firstAction, description: event?.description ?? '' });
+  const { form, dirty, set, markSaved } = useItemForm({ reward: '', action: event?.action ?? firstAction, description: event?.description ?? '', ...toDiscordForm(event?.discord) });
   const { reward, action, description } = form;
   const { field: actionField, target: actionTarget } = useTemplateField();
   const eventVariables = useMemo(() => eventVariablesFor(sourceType, eventKey ?? ''), [sourceType, eventKey]);
@@ -54,7 +56,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   const submit = (formEvent: FormEvent) => {
     formEvent.preventDefault();
     save.mutate(
-      { path: channelPath(channelId, 'events', sourceType, eventKey ?? reward.trim()), method: 'PUT', body: { action, description } },
+      { path: channelPath(channelId, 'events', sourceType, eventKey ?? reward.trim()), method: 'PUT', body: { action, description, discord: toDiscordConfig(form) ?? (event?.discord ? null : undefined) } },
       {
         onSuccess: (saved) => {
           markSaved(form);
@@ -102,7 +104,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
             </Field>
           )}
           <Field label={t('common.action')} labelAction={<span data-first-create={firstCreate.active ? 'events-variables' : undefined}><TemplateHelp contexts={['event']} eventVariables={eventVariables} target={actionTarget} firstCreatePanelTarget={firstCreate.active ? 'events-variablesPanel' : undefined} onOpenChange={setVariablesOpen} /></span>} htmlFor={`${id}-action`}>
-            <TemplateField ref={actionField} id={`${id}-action`} label={t('common.action')} contexts={['event']} eventVariables={eventVariables} data-first-create={firstCreate.active ? 'events-reply' : undefined} className="min-h-36" value={action} onChange={(value) => set('action', value)} required />
+            <TemplateField ref={actionField} id={`${id}-action`} label={t('common.action')} contexts={['event']} eventVariables={eventVariables} data-first-create={firstCreate.active ? 'events-reply' : undefined} className="min-h-36" value={action} onChange={(value) => set('action', value)} required={!onlyDiscordAllowed(form)} />
           </Field>
           <TemplateAssist
             channelId={channelId}
@@ -110,6 +112,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
             target={actionTarget}
             onFix={(text) => set('action', text)}
           />
+          <DiscordFields form={form} onChange={(field, value) => set(field, value as never)} contexts={['event']} eventVariables={eventVariables} preview={{ kind: 'event', text: form.discordMessage, eventKey: (eventKey ?? reward.trim().toLowerCase()) || 'onpowerup' }} />
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
             <Input id={`${id}-description`} value={description} onChange={(change) => set('description', change.target.value)} />
           </Field>

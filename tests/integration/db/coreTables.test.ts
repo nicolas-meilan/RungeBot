@@ -27,6 +27,8 @@ describe('schema', () => {
       'chat_reaction',
       'chat_reaction_phrase',
       'chat_timer',
+      'discord_channel',
+      'discord_settings',
       'giveaway',
       'giveaway_entry',
       'installation',

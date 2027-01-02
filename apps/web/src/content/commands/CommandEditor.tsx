@@ -25,6 +25,8 @@ import type { TemplateContext } from '../../docs/model';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { TemplateAssist } from '../template/TemplateAssist';
 import { TemplateField } from '../template/TemplateField';
+import { DiscordFields } from '../discord/DiscordFields';
+import { onlyDiscordAllowed } from '../discord/useDiscord';
 import { CommandCounter } from './CommandCounter';
 import { channelPath, useChannelQuery } from '../resources';
 import { useItemForm } from '../useItemForm';
@@ -132,7 +134,7 @@ const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (heade
 const showsCounter = (text: string): boolean => /(?<![\w.])COUNTER(?![\w.])/.test(text);
 
 /** What only some commands need: whoever starts out does not have to see it. */
-const usesAdvanced = ({ hasRequest, isSubcommand }: CommandForm): boolean => hasRequest || isSubcommand;
+const usesAdvanced = ({ hasRequest, isSubcommand, discord }: CommandForm): boolean => hasRequest || isSubcommand || discord;
 
 /** Default values are for a given argument, or for a request: without either there is nothing to set. */
 const canHaveDefaults = (form: CommandForm): boolean => form.hasRequest || argumentNames(form).length > 0;
@@ -264,7 +266,7 @@ const CommandFormView = ({ commandId, stored, initial, submitLabel, onSave, onEr
           htmlFor={`${id}-response`}
           hint={form.hasRequest ? t('commandEditor.responseRequestHint') : undefined}
         >
-          <TemplateField ref={responseField} id={`${id}-response`} label={t('commandEditor.response')} contexts={responseContexts} data-first-create="commands-reply" value={form.response} onChange={(value) => set('response', value)} required />
+          <TemplateField ref={responseField} id={`${id}-response`} label={t('commandEditor.response')} contexts={responseContexts} data-first-create="commands-reply" value={form.response} onChange={(value) => set('response', value)} required={!onlyDiscordAllowed(form)} />
         </Field>
         <TemplateAssist
           channelId={channel.id}
@@ -283,6 +285,7 @@ const CommandFormView = ({ commandId, stored, initial, submitLabel, onSave, onEr
           </Field>
         </div>
         <AdvancedSection open={advancedOpen} onOpenChange={setAdvancedOpen}>
+          <DiscordFields form={form} onChange={(field, value) => set(field, value as never)} contexts={responseContexts} preview={{ kind: 'command', text: form.discordMessage, hasRequest: form.hasRequest, alias: stored?.aliases[0] }} />
           <Checkbox checked={form.hasRequest} onChange={(event) => set('hasRequest', event.target.checked)}>
             {t('commandEditor.hasRequest')}
           </Checkbox>

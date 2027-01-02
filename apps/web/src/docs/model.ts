@@ -55,6 +55,12 @@ export interface CommandStep {
     body?: Record<string, unknown>;
     error?: string;
   };
+  discord?: DiscordStep;
+}
+
+/** What a command or an event posts in Discord: its presence is the checkbox; `message` what Discord gets instead of the chat's text. */
+export interface DiscordStep {
+  message?: string;
 }
 
 /** The action of a Twitch event (key such as onfollow) or of a channel point reward (key = its title). */
@@ -63,6 +69,7 @@ export interface EventStep {
   key: string;
   reward?: boolean;
   action: string;
+  discord?: DiscordStep;
 }
 
 /** What the bot does when a message starts with one of the phrases. */
@@ -156,18 +163,18 @@ export type Reply = string | { shown: string; pattern: string };
 
 /**
  * Something that happens in the channel, and what the bot answers. `overlay` says what the overlay shows for it:
- * the tests check that the run fires an enabled overlay trigger.
+ * the tests check that the run fires an enabled overlay trigger. `discord` is what gets posted there.
  */
 export type Turn =
-  | { kind: 'chat'; user: DocUser; message: string; replies: Reply[]; overlay?: string }
+  | { kind: 'chat'; user: DocUser; message: string; replies: Reply[]; overlay?: string; discord?: Reply[] }
   /** A Twitch event: its EventSub type and payload. */
-  | { kind: 'event'; type: string; data: Record<string, unknown>; replies: Reply[]; overlay?: string }
+  | { kind: 'event'; type: string; data: Record<string, unknown>; replies: Reply[]; overlay?: string; discord?: Reply[] }
   /** The timer runs (the stream is live). */
   | { kind: 'timer'; name: string; replies: Reply[] }
   /** The items of the list expire. */
   | { kind: 'expire'; list: string; replies: Reply[] }
   /** Time passes: messages sent with delay arrive. */
-  | { kind: 'wait'; seconds: number; replies: Reply[] };
+  | { kind: 'wait'; seconds: number; replies: Reply[]; discord?: Reply[] };
 
 /** What an API answers in an example (the tests mock it; the page shows it). */
 export interface ApiAnswer {
@@ -244,7 +251,7 @@ export type Block =
 
 /** The pages of the guide, in the order of its index. */
 export const GUIDE_PAGE_IDS = [
-  'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'reactions', 'events', 'timers', 'overlay', 'music', 'giveaways', 'ai', 'builtins', 'tools', 'recipes', 'help',
+  'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'reactions', 'events', 'timers', 'overlay', 'discord', 'music', 'giveaways', 'ai', 'builtins', 'tools', 'recipes', 'help',
 ] as const;
 
 /** The comparisons with other bots: only the public site's index lists them, for whoever is still choosing one. */

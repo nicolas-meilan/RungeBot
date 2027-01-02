@@ -2,6 +2,7 @@ import type { Database } from './database';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import { createUserRepository } from './users';
 import { createChannelRepository } from './channels';
+import { createDiscordRepository } from './discord';
 import { createCommandPermissionRepository } from './commandPermissions';
 import { createChannelSettingsRepository } from './channelSettings';
 import { createChatCommandRepository } from './chatCommands';
@@ -48,5 +49,6 @@ export const createRepositories = (db: Database): Repositories => {
     dataTransfer: createDataTransfer(db, { permissions }),
     telemetry: createTelemetryRepository(db),
     streamSummary: createStreamSummaryRepository(db),
+    discord: createDiscordRepository(db),
   };
 };

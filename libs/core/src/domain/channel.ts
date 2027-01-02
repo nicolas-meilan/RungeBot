@@ -3,6 +3,7 @@ import type { Repositories } from './ports';
 import type { Services } from '../useCases';
 import type { ChatUser } from './chat';
 import type { OverlayTriggerRef } from './overlay';
+import type { ChannelDiscord } from './discord';
 
 /** A Twitch account as the core sees it: the broadcaster of a channel or the bot that chats in it. */
 export interface TwitchAccount {
@@ -118,6 +119,8 @@ export interface ChannelContext {
   timers: ChannelTimers;
   /** The overlays of the channel; without an overlay server, events go nowhere. */
   overlay: ChannelOverlay;
+  /** The Discord channels of this one; posting does nothing without any. */
+  discord: ChannelDiscord;
   /** When each command with a cooldown last ran from this channel's chat, by command ID (in memory). */
   commandCooldowns: Map<number, number>;
   /** When each person last used a music command, by their Twitch ID (in memory). */

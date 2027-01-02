@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router';
-import { Bot, Brain, Check, Clock, Hourglass, KeyRound, Lightbulb, Link2, ListChecks, MessageCircle, MessageSquare, MonitorPlay, SlidersHorizontal, SquareTerminal, TriangleAlert, X, Zap, type LucideIcon } from 'lucide-react';
+import { Bot, Brain, Check, Clock, Hourglass, KeyRound, Lightbulb, Link2, ListChecks, MessageCircle, MessageSquare, MonitorPlay, SlidersHorizontal, SquareTerminal, TriangleAlert, X, Zap, type LucideIcon, Send } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, MethodBadge } from '../ui/Badge';
 import { cn } from '../ui/cn';
-import { DOC_USERS, type Block, type DocsPageId, type ExampleBlock, type OverlayElementStep, type RecipeGroup, type Reply, type SetupStep, type Turn } from './model';
+import { DOC_USERS, type Block, type DocsPageId, type ExampleBlock, DiscordStep, type OverlayElementStep, type RecipeGroup, type Reply, type SetupStep, type Turn } from './model';
 import { RECIPES } from './recipes';
 import { ADMIN_BUILTINS, EVENTS, FUNCTIONS, groupEntries, INFO_BUILTINS, OVERLAY_VARIABLES, REQUEST_VARIABLES, VARIABLES, type BuiltinReference, type ReferenceEntry } from './reference';
 import { CodeValue, EntryExample, InlineText, inlineCodeClass, pick, usageOf, useContextLabels, useDocsLanguage } from './shared';
@@ -51,6 +51,17 @@ const OverlayElementView = ({ element, number }: { element: OverlayElementStep; 
   );
 };
 
+/** The Discord part of a command or an event, as its editor shows it. */
+const DiscordStepFields = ({ discord }: { discord: DiscordStep }) => {
+  const { t } = useTranslation();
+  return (
+    <>
+      <StepField label={t('discord.also')}><Plain>{t('docs.steps.fields.yes')}</Plain></StepField>
+      {discord.message && <StepField label={t('discord.message')}><CodeValue code={discord.message} what={t('discord.message')} /></StepField>}
+    </>
+  );
+};
+
 /** What to create for one step, as the fields of the panel's editor. */
 const StepCard = ({ step }: { step: SetupStep }) => {
   const { t } = useTranslation();
@@ -91,6 +102,7 @@ const StepCard = ({ step }: { step: SetupStep }) => {
             </>
           )}
           <StepField label={f('response')}><CodeValue code={step.response} what={f('response')} /></StepField>
+          {step.discord && <DiscordStepFields discord={step.discord} />}
           {step.request && <StepField label={f('error')}><CodeValue code={step.request.error ?? ''} what={f('error')} /></StepField>}
           {step.description && <StepField label={f('description')}><CodeValue code={step.description} what={f('description')} /></StepField>}
         </>
@@ -100,7 +112,12 @@ const StepCard = ({ step }: { step: SetupStep }) => {
   case 'event':
     title = t(step.reward ? 'docs.steps.reward' : 'docs.steps.event', { name: step.key });
     where = t(step.reward ? 'docs.steps.rewardWhere' : 'docs.steps.eventWhere');
-    fields = <StepField label={f('action')}><CodeValue code={step.action} what={f('action')} /></StepField>;
+    fields = (
+      <>
+        <StepField label={f('action')}><CodeValue code={step.action} what={f('action')} /></StepField>
+        {step.discord && <DiscordStepFields discord={step.discord} />}
+      </>
+    );
     break;
   case 'reaction':
     title = t('docs.steps.reaction', { name: step.phrases[0]! });
@@ -320,6 +337,9 @@ export const ChatTranscript = ({ turns }: { turns: Turn[] }) => {
               {head}
               {turn.replies.map((reply, replyIndex) => <BotReply key={replyIndex} reply={reply} />)}
               {turn.kind === 'chat' && turn.replies.length === 0 && <SystemLine icon={MessageSquare}>{t('docs.noReply')}</SystemLine>}
+              {'discord' in turn && turn.discord?.map((reply) => (
+                <SystemLine key={typeof reply === 'string' ? reply : reply.shown} icon={Send}>{t('docs.turns.discord', { what: typeof reply === 'string' ? reply : reply.shown })}</SystemLine>
+              ))}
               {(turn.kind === 'chat' || turn.kind === 'event') && turn.overlay && <SystemLine icon={MonitorPlay}>{t('docs.turns.overlay', { what: turn.overlay })}</SystemLine>}
             </ol>
           </li>

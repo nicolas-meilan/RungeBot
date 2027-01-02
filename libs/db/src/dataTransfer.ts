@@ -176,7 +176,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       { phrases, action, description, cooldownSeconds }
     ));
     const eventRows = await kysely.selectFrom('chat_event')
-      .select(['source_type', 'event_key', 'action', 'description'])
+      .select(['source_type', 'event_key', 'action', 'description', 'discord'])
       .where('user_id', '=', userId)
       .orderBy(sql`rowid`)
       .execute();
@@ -185,6 +185,8 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       eventKey: row.event_key,
       action: row.action,
       description: row.description,
+      // The channels of Discord are this installation's, and not exported.
+      ...(row.discord ? { discord: { message: (JSON.parse(row.discord) as { message?: string }).message } } : {}),
     }));
     const timers: ExportedTimer[] = await kysely.selectFrom('chat_timer')
       .select(['name', 'interval_minutes as intervalMinutes', 'min_chat_lines as minChatLines', 'action', 'description'])
@@ -544,7 +546,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       }
       for (const event of data.events) {
         const { numInsertedOrUpdatedRows } = await trx.insertInto('chat_event')
-          .values({ user_id: userId, source_type: event.sourceType, event_key: event.eventKey, action: event.action, description: event.description })
+          .values({ user_id: userId, source_type: event.sourceType, event_key: event.eventKey, action: event.action, description: event.description, discord: event.discord ? JSON.stringify(event.discord) : null })
           .onConflict((conflict) => conflict.doNothing())
           .executeTakeFirstOrThrow();
         summary.events[numInsertedOrUpdatedRows ? 'added' : 'skipped'] += 1;

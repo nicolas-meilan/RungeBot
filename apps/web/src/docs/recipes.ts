@@ -1412,6 +1412,100 @@ export const RECIPES: Recipe[] = [
     },
   },
   {
+    id: 'discord-clips',
+    group: 'apis',
+    topics: ['discord', 'requests'],
+    online: true,
+    api: [
+      { method: 'POST', url: 'https://api.twitch.tv/helix/clips', status: 202, json: { data: [{ id: 'AwkwardHelplessSalamanderSwiftRage', edit_url: 'https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage/edit' }] } },
+    ],
+    content: {
+      es: {
+        title: 'Compartir tus clips de Twitch en Discord',
+        summary: 'Cada clip que se hace con !clip aparece solo en tu canal de Discord.',
+        steps: [
+          ...presetSteps('es', ['clip']).map((step) => ({
+            ...step,
+            discord: { message: '{delay=(20 / 🎬 Clip nuevo de {USER.displayName}: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}' },
+          })),
+        ],
+        conversation: [
+          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬⏳ Creando el clip: en 20 segundos les paso el link'] },
+          { kind: 'wait', seconds: 20, replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'], discord: ['🎬 Clip nuevo de Carla: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
+        ],
+        notes: [
+          'Primero conecta tu canal en **Ajustes → Discord**: la [guía de Discord](/docs/discord#connect) dice de dónde sacar el enlace.',
+          'El comando es el `!clip` que ya viene listo ([receta](/docs/recipes/clip)): edítalo, abre **Avanzado**, marca **Enviar también a Discord** y escribe el mensaje.',
+          'El mensaje sale con `{delay=(...)}` para que llegue junto con el link, cuando el clip ya se puede ver. A Discord no va el aviso de que se está creando.',
+        ],
+      },
+      en: {
+        title: 'Share your Twitch clips in Discord',
+        summary: 'Every clip made with !clip shows up in your Discord channel.',
+        steps: [
+          ...presetSteps('en', ['clip']).map((step) => ({
+            ...step,
+            discord: { message: '{delay=(20 / 🎬 New clip by {USER.displayName}: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}' },
+          })),
+        ],
+        conversation: [
+          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬⏳ Making the clip: the link is coming in 20 seconds'] },
+          { kind: 'wait', seconds: 20, replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'], discord: ['🎬 New clip by Carla: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
+        ],
+        notes: [
+          'Connect your channel first in **Settings → Discord**: the [Discord guide](/docs/discord#connect) says where to get the link.',
+          'The command is the `!clip` that comes ready ([recipe](/docs/recipes/clip)): edit it, open **Advanced**, check **Also send to Discord**, and write the message.',
+          'The message goes out with `{delay=(...)}` so it arrives with the link, once the clip can be watched. The notice that it is being made does not go to Discord.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'discord-live',
+    group: 'events',
+    topics: ['discord', 'events'],
+    content: {
+      es: {
+        title: 'Avisar en Discord cuando empiezas stream',
+        summary: 'Un mensaje en tu Discord, con título y categoría, apenas arranca el stream.',
+        steps: [
+          { kind: 'event', key: 'onstreamonline', action: '🔴 ¡Arrancó el stream!', discord: { message: '@everyone 🔴 ¡Estoy en vivo! {DATA.title} ({DATA.category_name}) https://twitch.tv/{DATA.broadcaster_user_login}' } },
+        ],
+        conversation: [
+          { kind: 'event', type: 'stream.online', data: { broadcaster_user_id: '1001', broadcaster_user_login: 'streamer', broadcaster_user_name: 'Streamer', type: 'live', started_at: '2026-12-07T20:00:00Z' }, replies: ['🔴 ¡Arrancó el stream!'], discord: ['@everyone 🔴 ¡Estoy en vivo! Subiendo a Diamante (VALORANT) https://twitch.tv/streamer'] },
+        ],
+        notes: [
+          'Primero conecta tu canal en **Ajustes → Discord**: la [guía de Discord](/docs/discord#connect) dice de dónde sacar el enlace.',
+          'En **Eventos**, en **Stream online**, marca **Enviar también a Discord**. El chat de Twitch recibe la acción y Discord tu mensaje.',
+          '`@everyone` avisa a todo tu servidor. Quítalo, o usa `@here`, si prefieres molestar menos.',
+          '`{DATA.title}` y `{DATA.category_name}` son el título y la categoría que tiene tu canal al empezar.',
+        ],
+        api: [
+          { method: 'GET', url: 'https://api.twitch.tv/helix/channels', status: 200, json: { data: [{ broadcaster_id: '1001', title: 'Subiendo a Diamante', game_name: 'VALORANT' }] } },
+        ],
+      },
+      en: {
+        title: 'Post in Discord when your stream starts',
+        summary: 'A message in your Discord, with the title and category, as soon as the stream starts.',
+        steps: [
+          { kind: 'event', key: 'onstreamonline', action: '🔴 The stream is live!', discord: { message: '@everyone 🔴 I am live! {DATA.title} ({DATA.category_name}) https://twitch.tv/{DATA.broadcaster_user_login}' } },
+        ],
+        conversation: [
+          { kind: 'event', type: 'stream.online', data: { broadcaster_user_id: '1001', broadcaster_user_login: 'streamer', broadcaster_user_name: 'Streamer', type: 'live', started_at: '2026-12-07T20:00:00Z' }, replies: ['🔴 The stream is live!'], discord: ['@everyone 🔴 I am live! Road to Diamond (VALORANT) https://twitch.tv/streamer'] },
+        ],
+        notes: [
+          'Connect your channel first in **Settings → Discord**: the [Discord guide](/docs/discord#connect) says where to get the link.',
+          'In **Events**, under **Stream online**, check **Also send to Discord**. Twitch chat gets the action and Discord your message.',
+          '`@everyone` notifies your whole server. Remove it, or use `@here`, to be quieter.',
+          '`{DATA.title}` and `{DATA.category_name}` are the title and category your channel has when it starts.',
+        ],
+        api: [
+          { method: 'GET', url: 'https://api.twitch.tv/helix/channels', status: 200, json: { data: [{ broadcaster_id: '1001', title: 'Road to Diamond', game_name: 'VALORANT' }] } },
+        ],
+      },
+    },
+  },
+  {
     id: 'temporary-vip',
     group: 'apis',
     topics: ['lists', 'events', 'requests', 'subcommands'],

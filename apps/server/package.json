@@ -4,6 +4,8 @@
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "dependencies": {
+    "@fontsource/inter": "^5.3.1",
+    "@napi-rs/canvas": "^1.2.1",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
