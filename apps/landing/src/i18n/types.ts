@@ -206,7 +206,7 @@ export interface Messages {
       titleShine: string;
       lead: string;
       help: { title: string; text: string; guide: string; discord: string; ask: string };
-      items: readonly { question: string; answer: string; id?: string }[];
+      items: readonly { question: string; answer: string; id?: string; link?: { page: string; text: string } }[];
     };
     cta: {
       title: string;
