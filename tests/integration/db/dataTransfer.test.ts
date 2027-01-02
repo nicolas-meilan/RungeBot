@@ -152,6 +152,20 @@ describe('parseExportedData', () => {
 });
 
 describe('import and export', () => {
+  it('leaves out the Discord channel of commands and events, both ways', async () => {
+    const parsed = getBootedServices().channels.parseExportedData({
+      commands: [{ aliases: ['clips'], definition: { response: 'hi', discord: { message: 'look', channelId: 7 } } }],
+      events: [{ sourceType: 'eventsub', eventKey: 'onraid', action: 'hey', discord: { message: 'raid', channelId: 7 } }],
+    });
+    expect([parsed.commands[0]!.definition.discord, parsed.events[0]!.discord]).toEqual([{ message: 'look' }, { message: 'raid' }]);
+    await transfer.importUserData(userId, parsed, false);
+    // As the panel stores them, with the channel chosen.
+    await execute('UPDATE chat_command_value SET value = ?', [JSON.stringify({ response: 'hi', discord: { message: 'look', channelId: 7 } })]);
+    await execute('UPDATE chat_event SET discord = ?', [JSON.stringify({ channelId: 7 })]);
+    const exported = await transfer.exportUserData(userId);
+    expect([exported.commands[0]!.definition.discord, exported.events[0]!.discord]).toEqual([{ message: 'look' }, {}]);
+  });
+
   it('imports a file into an empty account and exports the same data back', async () => {
     const summary = await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false);
     expect(summary).toEqual({

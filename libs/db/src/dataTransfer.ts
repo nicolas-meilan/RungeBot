@@ -1,6 +1,8 @@
 import { UserRole, normalizeAllowedRoles } from '@runge-bot/core/actions/userRoles';
 import type { ChatEventSourceType } from '@runge-bot/core/configuration/chatEvents';
 import { parseChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
+import { portableDiscordConfig } from '@runge-bot/core/useCases/discord';
+import type { DiscordConfig } from '@runge-bot/core/domain/discord';
 import type {
   ExportedCommand, ExportedCommandDefault, ExportedData, ExportedEvent, ExportedList, ExportedMusic, ExportedOverlay, ExportedOverlayTrigger,
   ExportedTimer, ImportSummary,
@@ -23,6 +25,11 @@ import type { Database } from './database';
 import type { ChatChannelSettingsTable, Tables } from './tables';
 
 type DefaultValues = Record<string, string | string[]>;
+
+/** A command as it goes in a file. */
+const portableDefinition = (definition: ReturnType<typeof parseChatCommandDefinition>) => (
+  definition.discord ? { ...definition, discord: portableDiscordConfig(definition.discord) } : definition
+);
 
 export const createDataTransfer = (db: Database, { permissions }: { permissions: CommandPermissionRepository }): DataTransfer => {
   const { kysely } = db;
@@ -90,7 +97,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         ...(allowedRoles.includes(UserRole.BASIC) ? {} : { allowedRoles }),
         ...(row.is_subcommand === 1 ? { isSubcommand: true } : {}),
         ...(row.counter ? { counter: row.counter } : {}),
-        definition: parseChatCommandDefinition(row.value),
+        definition: portableDefinition(parseChatCommandDefinition(row.value)),
         ...(defaults.length > 0 ? { defaults } : {}),
       });
     }
@@ -185,8 +192,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       eventKey: row.event_key,
       action: row.action,
       description: row.description,
-      // The channels of Discord are this installation's, and not exported.
-      ...(row.discord ? { discord: { message: (JSON.parse(row.discord) as { message?: string }).message } } : {}),
+      ...(row.discord ? { discord: portableDiscordConfig(JSON.parse(row.discord) as DiscordConfig) } : {}),
     }));
     const timers: ExportedTimer[] = await kysely.selectFrom('chat_timer')
       .select(['name', 'interval_minutes as intervalMinutes', 'min_chat_lines as minChatLines', 'action', 'description'])

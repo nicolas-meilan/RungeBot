@@ -6,3 +6,6 @@ export const normalizeDiscordConfig = ({ message = '', channelId }: DiscordConfi
   const text = sanitizeChatMessageText(message).trim();
   return { ...(text ? { message: text } : {}), ...(channelId ? { channelId } : {}) };
 };
+
+/** For export files: the channels of Discord are each installation's, so only the message travels. */
+export const portableDiscordConfig = ({ message }: DiscordConfig): DiscordConfig => (message ? { message } : {});
