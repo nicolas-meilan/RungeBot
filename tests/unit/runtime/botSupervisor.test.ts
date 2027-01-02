@@ -64,9 +64,9 @@ vi.mock('../../../apps/server/src/runtime/channelRuntime', () => ({
 }));
 vi.mock('@runge-bot/twitch/streamStatus', () => ({
   initializeStreamStatus: vi.fn(async (channel: { name: string }) => { fakes.calls.push(`stream ${channel.name}`); }),
-  fetchStreamOnline: vi.fn(async (channel: { name: string }) => {
-    fakes.calls.push(`live? ${channel.name}`);
-    return fakes.live.has(channel.name);
+  fetchStreamsOnline: vi.fn(async (channels: { id: number; name: string }[]) => {
+    for (const { name } of channels) fakes.calls.push(`stream ${name}`);
+    return new Map(channels.map(({ id, name }) => [id, fakes.live.has(name)]));
   }),
 }));
 vi.mock('../../../apps/server/src/services/channelContext', () => ({
@@ -363,12 +363,12 @@ describe('BotSupervisor pauses', () => {
     fakes.live.add('dos');
 
     await supervisor.wakeOnStream();
-    expect(fakes.calls).toEqual(['live? uno']);
+    expect(fakes.calls).toEqual(['stream uno']);
 
     fakes.live.add('uno');
     fakes.calls.splice(0);
     await supervisor.wakeOnStream();
-    expect(fakes.calls).toEqual(['live? uno', 'stream uno', 'connect botty', 'start uno']);
+    expect(fakes.calls).toEqual(['stream uno', 'stream uno', 'connect botty', 'start uno']);
     expect(states.get(uno.id)).toEqual({ lastActiveAt: expect.any(Number), pause: null });
     expect(states.get(uno.id)!.lastActiveAt).toBeGreaterThan(0);
     expect(supervisor.getChannelStatus(dos.id)).toMatchObject({ running: false, paused: 'manual' });

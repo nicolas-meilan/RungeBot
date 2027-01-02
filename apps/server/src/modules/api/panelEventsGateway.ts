@@ -86,6 +86,12 @@ export class PanelEventsGateway implements OnApplicationBootstrap, BeforeApplica
 
   /** Sends the event to every open panel whose session can manage its channel; closes the ended sessions. */
   private async broadcast(event: InternalPanelEvent): Promise<void> {
+    if (!this.clients.size) return;
+    // Read once for all the panels: this runs for every command of every channel.
+    const channel = await this.access.findChannel(event.channelId).catch((error: unknown) => {
+      logger.error('Could not send a panel event:', error instanceof Error ? error.message : error);
+      return undefined;
+    });
     await Promise.all([...this.clients].map(async ([ws, sessionId]) => {
       try {
         const session = await this.sessions.get(sessionId);
@@ -95,8 +101,7 @@ export class PanelEventsGateway implements OnApplicationBootstrap, BeforeApplica
           return;
         }
         if (ws.readyState !== WebSocket.OPEN) return;
-        const channel = await this.access.accessToDatabaseId(session, event.channelId);
-        if (channel) ws.send(JSON.stringify({ ...event, channelId: channel.id }));
+        if (channel && this.access.canAccess(session, channel)) ws.send(JSON.stringify({ ...event, channelId: channel.publicId }));
       } catch (error) {
         logger.error('Could not send a panel event:', error instanceof Error ? error.message : error);
       }

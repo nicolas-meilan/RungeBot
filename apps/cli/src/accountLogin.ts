@@ -3,6 +3,7 @@ import type { TwitchUser } from '@runge-bot/core/domain/accounts';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import logger from '@runge-bot/core/utils/logger';
 import { getAppConfig } from '@runge-bot/config/appConfig';
+import { getLocalScriptProof, LOCAL_SCRIPT_HEADER } from '@runge-bot/config/publicServer';
 import { createAccountTokenStore } from '@runge-bot/twitch/auth';
 import {
   BeginLoginResult, LoginFlow, LoginRequest, LoginResult, LoginStatus,
@@ -32,6 +33,9 @@ const presentLoginUrl = (username: string, url: string): void => {
 
 const serverUrl = (): string => `http://127.0.0.1:${getAppConfig().server.port}`;
 
+/** What tells the server that a request comes from a script of this installation. */
+const scriptHeaders = (): Record<string, string> => ({ [LOCAL_SCRIPT_HEADER]: getLocalScriptProof() });
+
 /** Whether this project's server answers on PORT. */
 const isServerRunning = async (): Promise<boolean> => {
   try {
@@ -57,7 +61,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const loginThroughServer = async (request: LoginRequest): Promise<LoginResult> => {
   const started = await readJson<BeginLoginResult>(await fetch(`${serverUrl()}/auth/twitch/logins`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...scriptHeaders() },
     body: JSON.stringify(request),
   }));
   if (started.status === 'ready') {
@@ -67,7 +71,7 @@ const loginThroughServer = async (request: LoginRequest): Promise<LoginResult> =
   presentLoginUrl(request.username, started.url);
   for (;;) {
     await sleep(LOGIN_POLL_INTERVAL_MS);
-    const response = await fetch(`${serverUrl()}/auth/twitch/logins/${encodeURIComponent(started.id)}`);
+    const response = await fetch(`${serverUrl()}/auth/twitch/logins/${encodeURIComponent(started.id)}`, { headers: scriptHeaders() });
     if (response.status === 404) throw new Error(`The login of ${request.username} expired. Start it again.`);
     const status = await readJson<LoginStatus>(response);
     if (status.status === 'done') return status;

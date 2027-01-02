@@ -1,19 +1,20 @@
 import { readFile } from 'fs/promises';
 import path from 'path';
 import { getAppConfig } from '@runge-bot/config/appConfig';
+import { getPublicOrigin } from '@runge-bot/config/publicServer';
 import { getOverlayAppDir } from '@runge-bot/config/paths';
 
 /** A Host header that is only a hostname (or bracketed IPv6) and an optional port. */
 const VALID_HOST = /^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/;
 
 /**
- * URL of the events WebSocket for one overlay token: under BOT_EVENTS_URL when it is set, otherwise
- * on the host the page was requested from (the same server and port), or localhost.
+ * URL of the events WebSocket for one overlay token: under BOT_EVENTS_URL when it is set, then on a published server's
+ * address (wss with HTTPS), otherwise on the host the page was requested from (the same server and port), or localhost.
  */
 export const getOverlayEventsUrl = (overlayToken: string, requestHost: string | undefined): string => {
   const { overlay, server } = getAppConfig();
   const host = requestHost && VALID_HOST.test(requestHost) ? requestHost : `localhost:${server.port}`;
-  const base = overlay.botEventsUrl || `ws://${host}`;
+  const base = overlay.botEventsUrl || getPublicOrigin()?.replace(/^http/, 'ws') || `ws://${host}`;
   return `${base.replace(/\/+$/, '')}/events/${overlayToken}`;
 };
 
@@ -30,10 +31,10 @@ export const getOverlayRedirect = (requestHost: string | undefined, path: string
   return host === requestHost ? undefined : `http://${host}${path}`;
 };
 
-/** URL of the overlay page of a token, on the host the panel was requested from (or localhost). */
+/** URL of the overlay page of a token: on a published server's address, or on the host the panel was requested from (or localhost). */
 export const getOverlayPageUrlFor = (overlayToken: string, requestHost: string | undefined): string => {
   const host = requestHost && VALID_HOST.test(requestHost) ? requestHost : `localhost:${getAppConfig().server.port}`;
-  return `http://${withoutLoopbackIp(host)}/overlay/${overlayToken}`;
+  return `${getPublicOrigin() ?? `http://${withoutLoopbackIp(host)}`}/overlay/${overlayToken}`;
 };
 
 /**

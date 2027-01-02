@@ -128,7 +128,7 @@ The broadcaster is **not** configured here: a channel is added from the command 
 | `PRIVATE_CLIENT_ID` | With `server` | Client ID of your private (confidential) Twitch application. |
 | `PRIVATE_CLIENT_SECRET` | With `server` | Client secret of your private Twitch application. |
 | `PUBLIC_CLIENT_ID` | With `desktop` | Client ID of your public Twitch application. Its refresh tokens work once and expire after 30 days without use. |
-| `LOGIN_REDIRECT_URI` | No | OAuth redirect URL registered in the Twitch application (every login uses the authorization code flow with PKCE, so it works with both applications). Default: the server's own callback, `http://localhost:<PORT>/auth/twitch/callback`. A different URL must send the browser on to that callback with the same `code` and `state`. |
+| `LOGIN_REDIRECT_URI` | No | OAuth redirect URL registered in the Twitch application (every login uses the authorization code flow with PKCE, so it works with both applications). Default: the server's own callback, `http://localhost:<PORT>/auth/twitch/callback`. A different URL must send the browser on to that callback with the same `code` and `state`. A URL on another host than `localhost` marks the server as **published**: overlay links and their events use its address (`wss` with HTTPS), logins without a panel session are accepted only from this installation's scripts, and commands, events, and the AI can only request public addresses (so a channel's `aiUrl` cannot be a local AI server there). |
 | `ENCRYPTION_KEY` | Yes | Random secret of at least 32 characters used to encrypt the stored OAuth tokens and user variables. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. If you change it, existing tokens can no longer be read and you must log in again. |
 | `DATA_DIR` | No | Folder for `database.db` and the default `backup/` folder (database backups and exports). A relative path counts from the project folder. Default: the project folder. |
 | `ASSETS_DIR` | No | Folder with the files shipped with the bot: `data/`, `apps/web/dist` (the panel), and `apps/overlay/dist` (the overlay page), with that same layout. Packaged builds (the desktop app) set it; a relative path counts from the project folder. Default: the project folder. |
@@ -153,7 +153,7 @@ These apply to every channel. The AI server, model, memory, and trigger of each 
 
 | Variable | Description |
 | --- | --- |
-| `BOT_EVENTS_URL` | Base URL of the events WebSocket written into the overlay page. Each overlay connects to `<BOT_EVENTS_URL>/events/<overlay token>`. Leave it empty: the overlay then connects to the same server and port it was loaded from (`ws://<host>:<PORT>`). |
+| `BOT_EVENTS_URL` | Base URL of the events WebSocket written into the overlay page. Each overlay connects to `<BOT_EVENTS_URL>/events/<overlay token>`. Leave it empty: the overlay then connects to the address of a published server (see `LOGIN_REDIRECT_URI`), or to the same server and port it was loaded from (`ws://<host>:<PORT>`). |
 
 #### Telemetry
 
@@ -343,7 +343,7 @@ To try it before submitting it:
 3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
 
    ```powershell
-   $version = '0.9.0'   # the package's version
+   $version = '0.9.1'   # the package's version
    Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
    $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue

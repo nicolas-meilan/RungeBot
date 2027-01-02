@@ -344,3 +344,23 @@ describe('account logins from outside this machine', () => {
     })).resolves.toMatchObject({ status: 403 });
   });
 });
+
+describe('account logins on a published server', () => {
+  const login = (headers: Record<string, string> = {}) => request(url, '/auth/twitch/logins', {
+    method: 'POST', headers, body: { role: 'broadcaster', username: 'streamer' },
+  });
+
+  it('do not trust a request for looking local, only a script of the installation', async () => {
+    await application!.stop();
+    stubServerEnv();
+    vi.stubEnv('LOGIN_REDIRECT_URI', 'https://bot.example.com/auth/twitch/callback');
+    vi.resetModules();
+    await bootApp();
+    ({ application, url } = await startTestServer(supervisor));
+    const { getLocalScriptProof, LOCAL_SCRIPT_HEADER } = await import('@runge-bot/config/publicServer');
+
+    await expect(login()).resolves.toMatchObject({ status: 403 });
+    await expect(login({ [LOCAL_SCRIPT_HEADER]: 'guess' })).resolves.toMatchObject({ status: 403 });
+    await expect(login({ [LOCAL_SCRIPT_HEADER]: getLocalScriptProof() })).resolves.toMatchObject({ status: 200 });
+  });
+});

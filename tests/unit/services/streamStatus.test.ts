@@ -77,3 +77,27 @@ describe('initializeStreamStatus', () => {
     await expect(streamStatus.initializeStreamStatus(channel)).resolves.toBeUndefined();
   });
 });
+
+describe('fetchStreamsOnline', () => {
+  const channelOf = (id: number) => createTestChannel({
+    id, name: `c${id}`, broadcaster: { twitchId: String(id), twitchUsername: `c${id}` }, accessTokens,
+  });
+
+  it('asks for up to 100 channels in each request and stores what each one is', async () => {
+    const channels = Array.from({ length: 101 }, (_, index) => channelOf(index + 1));
+    channels[1].stream.isOnline = true;
+    streams([{ user_id: '1', started_at: '2026-01-01T00:00:00Z' }]);
+    const online = await streamStatus.fetchStreamsOnline(channels);
+    expect(requests.map(({ url }) => new URL(url).searchParams.getAll('user_id').length)).toEqual([100, 1]);
+    expect(new URL(requests[0].url).searchParams.get('first')).toBe('100');
+    expect([online.get(1), online.get(2), online.size]).toEqual([true, false, 101]);
+    expect(channels[1].stream.isOnline).toBe(false);
+  });
+
+  it('leaves the channels as they were when Twitch fails', async () => {
+    channel.stream.isOnline = true;
+    streams([], 500);
+    await expect(streamStatus.fetchStreamsOnline([channel])).resolves.toEqual(new Map());
+    expect(channel.stream.isOnline).toBe(true);
+  });
+});

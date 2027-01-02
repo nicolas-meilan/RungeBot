@@ -8,7 +8,7 @@ import { isChannelInactive } from '@runge-bot/core/useCases/channels';
 import { createServices, type ChannelChangeListener, type Services } from '@runge-bot/core/useCases/index';
 import type { AccountTokenStore } from '@runge-bot/twitch/auth';
 import { ChatConnection } from '@runge-bot/twitch/chatConnection';
-import { fetchStreamOnline, initializeStreamStatus } from '@runge-bot/twitch/streamStatus';
+import { fetchStreamsOnline, initializeStreamStatus } from '@runge-bot/twitch/streamStatus';
 import { loadReadyChannelContexts } from '../services/channelContext';
 import { ChannelRuntime } from './channelRuntime';
 import logger from '@runge-bot/core/utils/logger';
@@ -81,6 +81,7 @@ export class BotSupervisor {
   public start(): Promise<void> {
     return this.enqueue(async () => {
       const runtimes: ChannelRuntime[] = [];
+      const active: ChannelContext[] = [];
       for (const channel of this.channels.values()) {
         if (this.stopped) return;
         const state = await this.services.channels.getState(channel.id);
@@ -89,7 +90,12 @@ export class BotSupervisor {
           logger.info(`Channel ${channel.name} is paused (${state.pause.reason}).`);
           continue;
         }
-        await initializeStreamStatus(channel);
+        active.push(channel);
+      }
+
+      await fetchStreamsOnline(active);
+      for (const channel of active) {
+        if (this.stopped) return;
         if (channel.stream.isOnline) await this.services.channels.recordActivity(channel.id);
         const connection = this.connectionFor(channel);
         const runtime = new ChannelRuntime(channel, connection.chat);
@@ -197,12 +203,14 @@ export class BotSupervisor {
 
   /** Runs again each channel paused for inactivity that went live. */
   public async wakeOnStream(): Promise<void> {
-    for (const [channelId, reason] of [...this.paused]) {
-      const channel = this.channels.get(channelId);
+    const inactive = [...this.paused]
+      .flatMap(([channelId, reason]) => (reason === 'inactive' ? this.channels.get(channelId) ?? [] : []));
+    const online = await fetchStreamsOnline(inactive);
+    for (const channel of inactive) {
+      const channelId = channel.id;
       if (this.stopped) return;
-      if (reason !== 'inactive' || !channel) continue;
-      const online = await fetchStreamOnline(channel).catch(() => undefined);
-      if (!online) continue;
+      // Paused by hand, or gone, while Twitch answered.
+      if (!online.get(channelId) || this.paused.get(channelId) !== 'inactive') continue;
       logger.info(`Channel ${channel.name} went live: the bot runs it again.`);
       await this.resumeChannel(channelId);
     }

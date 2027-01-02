@@ -16,13 +16,17 @@ export class PanelAccess {
 
   /** The access of the session to a channel, or undefined (also for a channel that does not exist). */
   async accessTo(session: PanelSession, publicId: string): Promise<AuthorizedPanelChannel | undefined> {
-    const broadcaster = (await this.repos.channels.getChannels()).find(({ publicId: id }) => id === publicId);
+    const [broadcaster] = await this.repos.channels.getChannels({ publicId });
     return broadcaster && (await this.describe(session, [broadcaster]))[0];
   }
 
-  async accessToDatabaseId(session: PanelSession, databaseId: number): Promise<AuthorizedPanelChannel | undefined> {
-    const broadcaster = (await this.repos.channels.getChannels()).find(({ id }) => id === databaseId);
-    return broadcaster && (await this.describe(session, [broadcaster]))[0];
+  /** One channel, to ask many sessions about it (canAccess) without reading it for each. */
+  async findChannel(databaseId: number): Promise<TwitchUser | undefined> {
+    return (await this.repos.channels.getChannels({ id: databaseId }))[0];
+  }
+
+  canAccess(session: PanelSession, { id, twitchId }: TwitchUser): boolean {
+    return !!this.accessOf(session, id, twitchId);
   }
 
   /** The channels of `broadcasters` the session may manage, with their bot and whether they are ready. */
@@ -32,7 +36,7 @@ export class PanelAccess {
       return access ? [{ broadcaster, access }] : [];
     });
     if (!accessible.length) return [];
-    const ready = new Set((await this.repos.channels.getReadyChannels()).map(({ broadcaster }) => broadcaster.id));
+    const ready = new Set((await this.repos.channels.getReadyChannels(accessible.map(({ broadcaster }) => broadcaster.id))).map(({ broadcaster }) => broadcaster.id));
     return Promise.all(accessible.map(async ({ broadcaster, access }) => ({
       id: broadcaster.publicId,
       databaseId: broadcaster.id,

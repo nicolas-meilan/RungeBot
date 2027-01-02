@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import type { Kysely } from 'kysely';
-import type { ChannelState, ReadyChannel, TwitchUser } from '@runge-bot/core/domain/accounts';
+import type { ChannelState, TwitchUser } from '@runge-bot/core/domain/accounts';
 import type { ChannelRepository, UserRepository } from '@runge-bot/core/domain/ports';
 import type { Database } from './database';
 import type { Tables } from './tables';
@@ -85,21 +85,21 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
   };
 
   /** The broadcaster of every channel (ready or not), by login. */
-  const getChannels = async (): Promise<TwitchUser[]> => {
-    const rows = await kysely.selectFrom('chat_channel_settings as settings')
+  const getChannels: ChannelRepository['getChannels'] = async (only) => {
+    let query = kysely.selectFrom('chat_channel_settings as settings')
       .innerJoin('user', 'user.id', 'settings.user_id')
       .select(['user.id', 'user.public_id', 'user.twitch_id', 'user.username', 'user.twitch_username'])
-      .orderBy('user.twitch_username')
-      .execute();
-    return rows.map(toTwitchUser);
+      .orderBy('user.twitch_username');
+    if (only) query = 'id' in only ? query.where('user.id', '=', only.id) : query.where('user.public_id', '=', only.publicId);
+    return (await query.execute()).map(toTwitchUser);
   };
 
   /**
    * Every channel with a bot assigned whose broadcaster and bot both have stored tokens, by
    * broadcaster login. These are the channels the supervisor starts.
    */
-  const getReadyChannels = async (): Promise<ReadyChannel[]> => {
-    const rows = await channelsWithBots(kysely)
+  const getReadyChannels: ChannelRepository['getReadyChannels'] = async (channelIds) => {
+    let query = channelsWithBots(kysely)
       .innerJoin('user as broadcaster', 'broadcaster.id', 'settings.user_id')
       .innerJoin('channel_state as state', 'state.user_id', 'settings.user_id')
       .select([
@@ -117,9 +117,9 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
       .where(({ exists, selectFrom }) => exists(
         selectFrom('oauth_tokens').select('oauth_tokens.user_id').whereRef('oauth_tokens.user_id', '=', 'bot_users.id'),
       ))
-      .orderBy('broadcaster.twitch_username')
-      .execute();
-    return rows.map((row) => ({
+      .orderBy('broadcaster.twitch_username');
+    if (channelIds) query = query.where('settings.user_id', 'in', channelIds);
+    return (await query.execute()).map((row) => ({
       broadcaster: toTwitchUser({ id: row.b_id, public_id: row.b_public_id, twitch_id: row.b_twitch_id, username: row.b_username, twitch_username: row.b_twitch_username }),
       bot: toTwitchUser({ id: row.bot_id, public_id: row.bot_public_id, twitch_id: row.bot_twitch_id, username: row.bot_username, twitch_username: row.bot_twitch_username }),
       state: toChannelState(row),

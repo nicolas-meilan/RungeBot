@@ -136,6 +136,17 @@ describe('overlay URLs', () => {
     expect(getOverlayPageUrl(TOKEN)).toBe(`http://localhost:6789/overlay/${TOKEN}`);
   });
 
+  it('uses the address of a published server, with wss behind HTTPS', async () => {
+    vi.stubEnv('PORT', '6789');
+    vi.stubEnv('BOT_EVENTS_URL', '');
+    vi.stubEnv('LOGIN_REDIRECT_URI', 'https://bot.example.com/auth/twitch/callback');
+    const { getOverlayPageUrl } = await import('@runge-bot/config/overlayUrls');
+    const { getOverlayEventsUrl, getOverlayPageUrlFor } = await import('../../../apps/server/src/modules/api/overlayPage');
+    expect(getOverlayPageUrl(TOKEN)).toBe(`https://bot.example.com/overlay/${TOKEN}`);
+    expect(getOverlayPageUrlFor(TOKEN, 'localhost:6789')).toBe(`https://bot.example.com/overlay/${TOKEN}`);
+    expect(getOverlayEventsUrl(TOKEN, 'localhost:6789')).toBe(`wss://bot.example.com/events/${TOKEN}`);
+  });
+
   it.each([
     ['BOT_EVENTS_URL when it is set', 'ws://example.com:1234/', 'other:1', `ws://example.com:1234/events/${TOKEN}`],
     ['the request host', '', '127.0.0.1:5000', `ws://127.0.0.1:5000/events/${TOKEN}`],
