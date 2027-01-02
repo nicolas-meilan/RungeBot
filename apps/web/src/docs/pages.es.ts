@@ -894,6 +894,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
         'En RungeBot, abre **Ajustes → Discord**, pega la URL, ponle el nombre del canal y toca **Conectar**.',
         'Con **Enviar prueba** aparece un mensaje en el canal.',
       ] },
+      { type: 'image', src: 'assets/discord-webhook.webp', width: 1055, height: 580, alt: 'Los ajustes de un canal en Discord, en Integraciones y Webhooks, con el botón Copiar URL de webhook', caption: 'En Discord: ajustes del canal, Integraciones, Webhooks.' },
       { type: 'note', tone: 'warning', text: 'Con esa URL cualquiera puede publicar en tu canal: no la muestres en stream. Si se filtra, borra el webhook en Discord y crea otro. RungeBot la guarda cifrada y no la incluye al exportar.' },
       { type: 'paragraph', text: 'Puedes conectar varios canales con **Nuevo canal**. El primero es el que se usa si no eliges otro.' },
       { type: 'heading', id: 'commands', text: 'Comandos y eventos' },

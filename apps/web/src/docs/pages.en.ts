@@ -893,6 +893,7 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
         'In RungeBot, open **Settings → Discord**, paste the URL, name the channel, and click **Connect**.',
         '**Send a test** makes a message show up in the channel.',
       ] },
+      { type: 'image', src: 'assets/discord-webhook-en.webp', width: 1055, height: 580, alt: 'A channel’s settings in Discord, under Integrations and Webhooks, with the Copy Webhook URL button', caption: 'In Discord: channel settings, Integrations, Webhooks.' },
       { type: 'note', tone: 'warning', text: 'Anyone with that URL can post in your channel: do not show it on stream. If it leaks, delete the webhook in Discord and make another. RungeBot stores it encrypted and leaves it out of exports.' },
       { type: 'paragraph', text: 'Connect more channels with **New channel**. The first one is used when you pick no other.' },
       { type: 'heading', id: 'commands', text: 'Commands and events' },
