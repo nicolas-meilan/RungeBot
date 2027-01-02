@@ -53,9 +53,10 @@ export interface ChannelRepository {
   assignBotToChannel: (broadcasterUserId: number, botId: number) => Promise<void>;
   /** The bot of a channel, by its broadcaster's Twitch login. */
   getChannelBot: (broadcasterTwitchUsername: string) => Promise<TwitchUser | undefined>;
-  /** The broadcaster of every channel, ready or not. */
-  getChannels: () => Promise<TwitchUser[]>;
-  getReadyChannels: () => Promise<ReadyChannel[]>;
+  /** The broadcaster of every channel, ready or not; with `only`, just that one. */
+  getChannels: (only?: { id: number } | { publicId: string }) => Promise<TwitchUser[]>;
+  /** With `channelIds`, only among those. */
+  getReadyChannels: (channelIds?: readonly number[]) => Promise<ReadyChannel[]>;
   /** Whether a user owns a channel and whether it is the bot of any channel. */
   getAccountRoles: (userId: number) => Promise<{ broadcaster: boolean; bot: boolean }>;
   /** The channel (its broadcaster's user ID) whose overlay uses this token. */

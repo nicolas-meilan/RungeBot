@@ -94,7 +94,7 @@ Steps:
 
 ## Plan F: server
 
-1. **F1. Simple server**: a Docker image with the three entry points (`all`, `api`, `bot`), EC2 or Lightsail with docker compose, SQLite with Litestream to S3, the front end on S3 + CloudFront.
+1. **F1. Simple server** (with a daily backup outside the desktop app and a limit on the total disk the overlay files take): a Docker image with the three entry points (`all`, `api`, `bot`), EC2 or Lightsail with docker compose, SQLite with Litestream to S3, the front end on S3 + CloudFront.
 2. **F2. Postgres**: a Postgres dialect in `libs/db`, migrations running on both, and CI running the integration tests against Postgres. Known work: migrations `001` and `002` are raw SQLite DDL (Postgres needs its own baseline, with `GENERATED ... AS IDENTITY`), and the export orders by `rowid` (aliases, defaults, events, and timers need order columns).
 3. **F3. Split processes**: a bus over Postgres `LISTEN/NOTIFY` (or Redis), ECS (the API with N replicas, the bot with one task), RDS, and Secrets Manager. Panel sessions are already in the database (`panel_session`).
 4. **F4. Multi-tenant**: EventSub chat with a shared bot (`user:bot` / `channel:bot`) instead of tmi.js; endpoint commands with an allowlist or blocked private and metadata addresses, timeouts, a size limit, and quotas; sharding by channel.

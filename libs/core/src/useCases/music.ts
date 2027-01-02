@@ -13,6 +13,7 @@ import type { ChatCommandRepository, StreamSummaryRepository, MusicRepository, O
 import { MAX_COMMAND_COOLDOWN_SECONDS } from '../services/commandCooldowns';
 import { MUSIC_PROVIDERS, parseSongQuery, type SongQuery } from '../services/music/providers';
 import { isSameSongAs, type WantedSong } from '../services/music/songMatch';
+import { createSongSearches, type SongSearches } from '../services/music/searches';
 import { readSpotifyPlaylist, readSpotifyShortLink, readSpotifyTrack } from '../services/music/spotify';
 import { normalizeReactionText } from '../services/reactionMatcher';
 import logger from '../utils/logger';
@@ -21,8 +22,6 @@ const MAX_PROVIDER_KEY_LENGTH = 200;
 /** Songs that played, to go back to. */
 const MAX_PLAYED = 50;
 /** Searches without a key in a minute, among every channel: nobody can make the bot ask YouTube without end. */
-const MAX_SEARCHES = 20;
-const SEARCHES_WINDOW_MS = 60_000;
 /** Songs of an imported playlist read at the same time. */
 const IMPORT_BATCH = 8;
 /** Songs of a Spotify playlist looked for at the same time. */
@@ -129,6 +128,17 @@ export interface MusicService {
   clearPlaylist: (channelId: number) => Promise<number>;
 }
 
+/** One for all the services over the same data: the bot's and the panel's count together. */
+const searchesByData = new WeakMap<MusicRepository, SongSearches>();
+
+const searchesOf = (music: MusicRepository): SongSearches => {
+  const known = searchesByData.get(music);
+  if (known) return known;
+  const searches = createSongSearches();
+  searchesByData.set(music, searches);
+  return searches;
+};
+
 export const createMusicService = (
   { music, overlay, chatCommands, streamSummary }: {
     music: MusicRepository;
@@ -165,29 +175,24 @@ export const createMusicService = (
     onUsage(channelId, 'playlist_songs_added', added);
   };
 
-  let searchedAt: number[] = [];
   const importingSpotify = new Set<number>();
-
-  const countSearch = (): void => {
-    const now = Date.now();
-    searchedAt = searchedAt.filter((at) => now - at < SEARCHES_WINDOW_MS);
-    if (searchedAt.length >= MAX_SEARCHES) throw new MusicError('Too many searches in a minute. Try again in a moment, or use a YouTube link.', true);
-    searchedAt.push(now);
-  };
 
   /** With the channel's own key, and without it when there is none or its search fails: its limit of the day, a key that no longer works. */
   const searchTracks = async (http: HttpClient, channelId: number, provider: MusicProviderId, name: string): Promise<string[]> => {
     const key = await music.getProviderKey(channelId, provider);
     if (key) {
       try {
-        return await MUSIC_PROVIDERS[provider].search(http, name, key);
+        return await searchesOf(music).remember(`search:${provider}:${name.toLowerCase()}`, () => MUSIC_PROVIDERS[provider].search(http, name, key));
       } catch (error) {
         if (!isMusicError(error)) throw error;
         logger.warn(`Song search with the channel's key failed: ${error.message}`);
       }
     }
-    countSearch();
-    return MUSIC_PROVIDERS[provider].search(http, name);
+    const searches = searchesOf(music);
+    return searches.remember(`search:${provider}:${name.toLowerCase()}`, () => {
+      searches.count(channelId);
+      return MUSIC_PROVIDERS[provider].search(http, name);
+    });
   };
 
   /** The first song that can be played among the ones each provider finds. */
@@ -214,20 +219,20 @@ export const createMusicService = (
     readFirst(http, (provider) => MUSIC_PROVIDERS[provider].match(http, wanted), new MusicError('That song was not found. Try another link.'))
   );
 
-  const readSpotify = async (link: Extract<SongQuery, { kind: 'spotify' }>['link']): Promise<WantedSong | undefined> => {
+  const readSpotify = async (channelId: number, link: Extract<SongQuery, { kind: 'spotify' }>['link']): Promise<WantedSong | undefined> => {
     if (!http) throw new Error('The music service has no HTTP client.');
     // It counts as a search, which nearly always comes after it.
-    countSearch();
+    searchesOf(music).count(channelId);
     const found = link.kind === 'short' ? await readSpotifyShortLink(http, link.code) : link;
     return found.kind === 'track' ? readSpotifyTrack(http, found.id) : undefined;
   };
 
   /** What was written, with the link of Spotify already read: it is compared with the playlist and then looked for. */
   type Query = Exclude<SongQuery, { kind: 'spotify' }> | { kind: 'wanted'; song: WantedSong };
-  const readQuery = async (input: string): Promise<Query> => {
+  const readQuery = async (channelId: number, input: string): Promise<Query> => {
     const query = parseSongQuery(input);
     if (query.kind !== 'spotify') return query;
-    const song = await readSpotify(query.link);
+    const song = await readSpotify(channelId, query.link);
     return song ? { kind: 'wanted', song } : { kind: 'unsupported-link' };
   };
 
@@ -432,7 +437,7 @@ export const createMusicService = (
       const reached = ['name', 'spotify'].includes(parseSongQuery(input).kind) && reachedQueueLimit(await music.getQueue(channelId), requester, limits);
       if (reached) throw limitError(reached);
       const song = await countingFailures(channelId, async () => {
-        const query = await readQuery(input);
+        const query = await readQuery(channelId, input);
         return settings.playlistOnly && limit !== 'none'
           ? findInPlaylist(channelId, input, query)
           : await findNamed(channelId, query) ?? findSong(channelId, query);
@@ -488,7 +493,7 @@ export const createMusicService = (
       if (paused) await music.saveSettings(channelId, { paused: false });
     },
     addToPlaylist: async (channelId, input) => {
-      const song = await countingFailures(channelId, async () => findSong(channelId, await readQuery(input)));
+      const song = await countingFailures(channelId, async () => findSong(channelId, await readQuery(channelId, input)));
       const added = await addToPlaylist(channelId, song);
       countSong(channelId, input);
       return added;
