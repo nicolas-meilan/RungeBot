@@ -15,6 +15,7 @@ export const createDiscordRepository = (db: Database): DiscordRepository => {
       ...(row?.shared_stream ? { sharedStream: row.shared_stream } : {}),
       ...(row?.language ? { language: row.language } : {}),
       ...(row?.summary_channel ? { summaryChannelId: row.summary_channel } : {}),
+      ...(row?.summary_message ? { summaryMessage: row.summary_message } : {}),
       ...(row?.winner_message ? { winnerMessage: row.winner_message } : {}),
       ...(row?.winner_channel ? { winnerChannelId: row.winner_channel } : {}),
     };
@@ -64,7 +65,7 @@ export const createDiscordRepository = (db: Database): DiscordRepository => {
       const values = {
         share_summary: Number(next.shareSummary), shared_stream: next.sharedStream ?? null, language: next.language ?? null,
         summary_channel: next.summaryChannelId ?? null, share_winners: Number(next.shareWinners),
-        share_quiet: Number(next.shareQuiet),
+        share_quiet: Number(next.shareQuiet), summary_message: next.summaryMessage?.trim() || null,
         winner_message: next.winnerMessage?.trim() || null, winner_channel: next.winnerChannelId ?? null,
       };
       await kysely.insertInto('discord_settings').values({ user_id: channelId, ...values })

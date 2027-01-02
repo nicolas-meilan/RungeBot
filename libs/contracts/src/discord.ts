@@ -19,6 +19,7 @@ export const discordSchema = z.object({
   shareWinners: z.boolean(),
   shareQuiet: z.boolean(),
   winnerMessage: z.string().optional(),
+  summaryMessage: z.string().optional(),
   winnerChannelId: z.number().int().optional(),
 });
 /** GET /discord/deleted: the saved channels whose webhook Discord says does not exist anymore. */
@@ -38,7 +39,8 @@ export const addDiscordChannelSchema = z.object({
 });
 export type AddDiscordChannel = z.infer<typeof addDiscordChannelSchema>;
 
-export const MAX_WINNER_MESSAGE_LENGTH = 500;
+/** Of the streamer's own messages: the winner's and the one of the summary. */
+export const MAX_DISCORD_MESSAGE_LENGTH = 500;
 
 /** PUT /discord: only what changes. */
 export const saveDiscordSchema = z.object({
@@ -48,7 +50,8 @@ export const saveDiscordSchema = z.object({
   summaryChannelId: z.number().int().positive().optional(),
   shareWinners: z.boolean().optional(),
   shareQuiet: z.boolean().optional(),
-  winnerMessage: z.string().max(MAX_WINNER_MESSAGE_LENGTH).optional(),
+  winnerMessage: z.string().max(MAX_DISCORD_MESSAGE_LENGTH).optional(),
+  summaryMessage: z.string().max(MAX_DISCORD_MESSAGE_LENGTH).optional(),
   winnerChannelId: z.number().int().positive().optional(),
 });
 export type SaveDiscord = z.infer<typeof saveDiscordSchema>;

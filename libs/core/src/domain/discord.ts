@@ -31,6 +31,8 @@ export type DiscordSettings = {
   shareQuiet: boolean;
   /** With {WINNER}, {PRIZE}, and {PEOPLE}; without it, the bot's own. */
   winnerMessage?: string;
+  /** Goes with the picture of each stream; without one, the picture goes alone. */
+  summaryMessage?: string;
   winnerChannelId?: number;
 };
 

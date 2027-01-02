@@ -38,7 +38,7 @@ export const createSummarySharer = ({ repos, tokens }: { repos: Repositories; to
     const picture = await drawSummaryPicture(summary, name, language, photos);
     // Marked first: a post whose answer is lost must not go twice.
     await repos.discord.saveSettings(channelId, { sharedStream: summary.startedAt });
-    if (!await postDiscordPicture(webhook, '', picture, 'stream.png')) {
+    if (!await postDiscordPicture(webhook, settings.summaryMessage ?? '', picture, 'stream.png')) {
       await repos.discord.saveSettings(channelId, { sharedStream: settings.sharedStream });
     }
   };
