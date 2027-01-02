@@ -175,6 +175,9 @@ export interface ChatEventTable {
   description: Generated<string>;
   /** What it posts in Discord, as JSON; NULL when nothing. */
   discord: string | null;
+  /** NULL: no wait. */
+  cooldown_seconds: Generated<number | null>;
+  last_run_at: Generated<number | null>;
 }
 
 export interface DiscordChannelTable {

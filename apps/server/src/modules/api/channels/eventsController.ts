@@ -31,7 +31,7 @@ export class EventsController {
     @Param('eventKey') eventKey: string,
     @Body(new ZodBody(saveEventSchema)) body: SaveEvent,
   ): Promise<Event> {
-    return runUseCase(() => this.services.events.addEvent(channel.databaseId, sourceType(rawSourceType), eventKey, body.action, body.description, body.discord));
+    return runUseCase(() => this.services.events.addEvent(channel.databaseId, sourceType(rawSourceType), eventKey, body.action, body.description, body.discord, body.cooldownSeconds));
   }
 
   @Delete(':sourceType/:eventKey')

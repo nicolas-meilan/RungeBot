@@ -134,6 +134,10 @@ export interface ChatEventRepository {
   getChatEvent: (channelId: number, sourceType: ChatEventSourceType, eventKey: string) => Promise<ChatEvent | undefined>;
   /** Every event of the channel, by source and key. */
   getChatEvents: (channelId: number) => Promise<ChatEvent[]>;
+  /** Starts the wait of an event that is about to run. False while it still waits for the run before. */
+  claimEventRun: (channelId: number, sourceType: ChatEventSourceType, eventKey: string, now: number) => Promise<boolean>;
+  /** Counts the wait from now, without running the event. */
+  holdEvent: (channelId: number, sourceType: ChatEventSourceType, eventKey: string, now: number) => Promise<void>;
   /** Whether the event existed. */
   removeChatEvent: (channelId: number, sourceType: ChatEventSourceType, eventKey: string) => Promise<boolean>;
 }

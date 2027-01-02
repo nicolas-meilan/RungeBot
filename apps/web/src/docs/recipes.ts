@@ -1469,7 +1469,7 @@ export const RECIPES: Recipe[] = [
         title: 'Avisar en Discord cuando empiezas stream',
         summary: 'Un mensaje en tu Discord, con título y categoría, apenas arranca el stream.',
         steps: [
-          { kind: 'event', key: 'onstreamonline', action: '🔴 ¡Arrancó el stream!', discord: { message: '@everyone 🔴 ¡Estoy en vivo! {DATA.title} ({DATA.category_name}) https://twitch.tv/{DATA.broadcaster_user_login}' } },
+          { kind: 'event', key: 'onstreamonline', action: '🔴 ¡Arrancó el stream!', discord: { message: '@everyone 🔴 ¡Estoy en vivo! {DATA.title} ({DATA.category_name}) https://twitch.tv/{DATA.broadcaster_user_login}' }, cooldown: 900 },
         ],
         conversation: [
           { kind: 'event', type: 'stream.online', data: { broadcaster_user_id: '1001', broadcaster_user_login: 'streamer', broadcaster_user_name: 'Streamer', type: 'live', started_at: '2026-12-07T20:00:00Z' }, replies: ['🔴 ¡Arrancó el stream!'], discord: ['@everyone 🔴 ¡Estoy en vivo! Subiendo a Diamante (VALORANT) https://twitch.tv/streamer'] },
@@ -1477,6 +1477,7 @@ export const RECIPES: Recipe[] = [
         notes: [
           'Primero conecta tu canal en **Ajustes → Discord**: la [guía de Discord](/docs/discord#connect) dice de dónde sacar el enlace.',
           'En **Eventos**, en **Stream online**, marca **Enviar a Discord**. El chat de Twitch recibe la acción y Discord tu mensaje.',
+          'La **Espera** de 900 segundos (15 minutos) evita un segundo aviso si el stream se corta y vuelve.',
           '`@everyone` avisa a todo tu servidor. Quítalo, o usa `@here`, si prefieres molestar menos.',
           '`{DATA.title}` y `{DATA.category_name}` son el título y la categoría que tiene tu canal al empezar.',
         ],
@@ -1488,7 +1489,7 @@ export const RECIPES: Recipe[] = [
         title: 'Post in Discord when your stream starts',
         summary: 'A message in your Discord, with the title and category, as soon as the stream starts.',
         steps: [
-          { kind: 'event', key: 'onstreamonline', action: '🔴 The stream is live!', discord: { message: '@everyone 🔴 I am live! {DATA.title} ({DATA.category_name}) https://twitch.tv/{DATA.broadcaster_user_login}' } },
+          { kind: 'event', key: 'onstreamonline', action: '🔴 The stream is live!', discord: { message: '@everyone 🔴 I am live! {DATA.title} ({DATA.category_name}) https://twitch.tv/{DATA.broadcaster_user_login}' }, cooldown: 900 },
         ],
         conversation: [
           { kind: 'event', type: 'stream.online', data: { broadcaster_user_id: '1001', broadcaster_user_login: 'streamer', broadcaster_user_name: 'Streamer', type: 'live', started_at: '2026-12-07T20:00:00Z' }, replies: ['🔴 The stream is live!'], discord: ['@everyone 🔴 I am live! Road to Diamond (VALORANT) https://twitch.tv/streamer'] },
@@ -1496,6 +1497,7 @@ export const RECIPES: Recipe[] = [
         notes: [
           'Connect your channel first in **Settings → Discord**: the [Discord guide](/docs/discord#connect) says where to get the link.',
           'In **Events**, under **Stream online**, check **Send to Discord**. Twitch chat gets the action and Discord your message.',
+          'The **Wait** of 900 seconds (15 minutes) prevents a second post if the stream drops and comes back.',
           '`@everyone` notifies your whole server. Remove it, or use `@here`, to be quieter.',
           '`{DATA.title}` and `{DATA.category_name}` are the title and category your channel has when it starts.',
         ],

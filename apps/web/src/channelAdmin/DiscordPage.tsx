@@ -1,7 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { discordSchema, MAX_WINNER_MESSAGE_LENGTH, type Discord, type SaveDiscord } from '@runge-bot/contracts/discord';
 import { commandSchema } from '@runge-bot/contracts/channels';
 import { Link } from '@tanstack/react-router';
-import { Hash, Send, SquareTerminal, Zap } from 'lucide-react';
+import { Hash, Send, SquareTerminal, TriangleAlert, Zap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { currentLanguage } from '../i18n';
@@ -11,7 +12,7 @@ import { apiRequest } from '../api/apiClient';
 import { useCurrentChannel } from '../channel/currentChannel';
 import { AddDiscordChannel, ConnectDiscordForm } from '../content/discord/AddDiscordChannel';
 import { DiscordWarning } from '../content/discord/DiscordWarning';
-import { findDiscordChannel, useDiscord } from '../content/discord/useDiscord';
+import { findDiscordChannel, useDeletedDiscord, useDiscord } from '../content/discord/useDiscord';
 import { eventLabel, eventListSchema, isEventSource } from '../content/events/events';
 import { channelPath, useChannelQuery, useChannelWrite } from '../content/resources';
 import { Button } from '../ui/Button';
@@ -25,6 +26,7 @@ import { Checkbox, Field, Input } from '../ui/form';
 import { Select } from '../ui/Select';
 import { GuideLink } from '../docs/GuideLink';
 import { useToast } from '../ui/Toast';
+import { changedQueriesKey } from '../api/keys';
 import { SettingsTabs } from './SettingsTabs';
 
 const commandListSchema = z.array(commandSchema);
@@ -176,6 +178,8 @@ export const DiscordPage = () => {
   const channel = useCurrentChannel();
   const { showToast } = useToast();
   const discord = useDiscord(channel.id);
+  const deleted = useDeletedDiscord(channel.id, !!discord.data?.channels.length);
+  const queryClient = useQueryClient();
   const write = useChannelWrite(channel.id, 'discord', discordSchema);
   const channels = discord.data?.channels ?? [];
 
@@ -189,6 +193,8 @@ export const DiscordPage = () => {
       showToast({ tone: 'success', title: t('discord.testSent') });
     } catch (error) {
       failed(error);
+      // Its webhook may be gone: ask again.
+      void queryClient.invalidateQueries({ queryKey: changedQueriesKey(channel.id, 'discord') });
     }
   };
 
@@ -227,7 +233,11 @@ export const DiscordPage = () => {
                   <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
                     {channels.map(({ id, name }) => (
                       <li key={id} className="flex max-w-full min-w-0 items-center gap-2 rounded-lg border border-line-strong bg-raised py-0.5 pr-0.5 pl-3 text-sm font-semibold text-fg">
-                        <span className="size-2 shrink-0 rounded-full bg-ok-dot" aria-hidden />
+                        {deleted.data?.deleted.includes(id) ? (
+                          <span role="img" aria-label={t('discord.deleted', { name })} title={t('discord.deleted', { name })} className="inline-flex shrink-0 text-warn">
+                            <TriangleAlert className="size-4" aria-hidden />
+                          </span>
+                        ) : <span className="size-2 shrink-0 rounded-full bg-ok-dot" aria-hidden />}
                         <Hash className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
                         <span className="min-w-0 truncate" title={name}>{name}</span>
                         <ConfirmButton

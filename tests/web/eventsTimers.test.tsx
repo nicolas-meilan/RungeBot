@@ -318,3 +318,27 @@ describe('timers', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Timer nada not found.');
   });
 });
+
+describe('the wait and the Discord warning of events', () => {
+  it('saves the wait, and says from when the one of the stream start counts', async () => {
+    mockSession();
+    const received = mockEvents([]);
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/events/eventsub/onstreamonline');
+    expect(await screen.findByText(/Counts from when the stream drops/)).toBeTruthy();
+    await writeTemplate('Action', 'Live');
+    await userEvent.type(screen.getByLabelText('Wait (seconds)'), '900');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(received[0]?.body).toMatchObject({ action: 'Live', cooldownSeconds: 900 }));
+  });
+
+  it('warns beside an event whose webhook was deleted', async () => {
+    mockSession();
+    mockEvents([{ ...FOLLOW, discord: {} }]);
+    network.use(
+      http.get('/api/channels/:channelId/discord', () => HttpResponse.json({ channels: [{ id: 7, name: 'stream' }], shareSummary: false, shareQuiet: false, shareWinners: false })),
+      http.get('/api/channels/:channelId/discord/deleted', () => HttpResponse.json({ deleted: [7] })),
+    );
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/events');
+    expect(await screen.findByRole('img', { name: 'The webhook of #stream was deleted in Discord: nothing is posted there.' })).toBeTruthy();
+  });
+});

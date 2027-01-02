@@ -5,6 +5,8 @@ import {
   normalizeChatEventKey,
   POWER_UP_CLAIM_EVENT_KEY,
   TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE,
+  STREAM_START_EVENT_KEY,
+  type ChatEventSourceType,
 } from '../configuration/chatEvents';
 import { ChatEventActionResult, executeChatEventAction } from '../commandDispatcher';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
@@ -136,7 +138,12 @@ const executeTwitchEvent = async (params: {
     await channel.services.channels.recordActivity(channel.id)
       .catch((error: unknown) => logger.error(`Could not record the activity of ${channel.name}:`, error));
   }
-  if (source === 'stream.offline') channel.stream.isOnline = false;
+  if (source === 'stream.offline') {
+    channel.stream.isOnline = false;
+    // The wait of the start of a stream counts from the cut, so coming back does not announce it again.
+    await channel.repos.chatEvents.holdEvent(channel.id, 'eventsub', STREAM_START_EVENT_KEY, Date.now())
+      .catch((error: unknown) => logger.error('Could not start the wait of the stream start event:', error));
+  }
   await countForSummary(channel, source, event);
 
   const isPowerUp = source === 'channel.channel_points_custom_reward_redemption.add';
@@ -148,15 +155,24 @@ const executeTwitchEvent = async (params: {
 
   const sourceType = isPowerUp ? 'powerup' : 'eventsub';
   const channelId = channel.id;
+  let configuredSource: ChatEventSourceType = sourceType;
   let configuredEvent = await channel.repos.chatEvents.getChatEvent(channelId, sourceType, requestedEventKey);
   if (isPowerUp && !isSet(configuredEvent)) {
     const genericPowerUpEvent = await channel.repos.chatEvents.getChatEvent(channelId, 'eventsub', 'onpowerup');
-    if (isSet(genericPowerUpEvent)) configuredEvent = genericPowerUpEvent;
+    if (isSet(genericPowerUpEvent)) {
+      configuredEvent = genericPowerUpEvent;
+      configuredSource = 'eventsub';
+    }
   }
 
   const claimEvent = isPowerUp
     ? await channel.repos.chatEvents.getChatEvent(channelId, 'eventsub', POWER_UP_CLAIM_EVENT_KEY)
     : undefined;
+
+  // During its wait an event does nothing in the chat nor in Discord; its alert has a wait of its own.
+  const mayRun = async (eventSource: ChatEventSourceType, event: ChatEvent | undefined): Promise<boolean> => (
+    isSet(event) && (!event!.cooldownSeconds || await channel.repos.chatEvents.claimEventRun(channelId, eventSource, event!.eventKey, Date.now()))
+  );
 
   const responses: string[] = [];
   const chat = observeChat(params.chat, responses);
@@ -181,7 +197,7 @@ const executeTwitchEvent = async (params: {
   let sideOutput: Pick<ChatEventActionResult, 'silentResponse' | 'delayedResponses'> = {};
   let actionExecuted = false;
 
-  if (isSet(claimEvent)) {
+  if (await mayRun('eventsub', claimEvent)) {
     try {
       await executeChatEventAction({
         chat,
@@ -197,7 +213,7 @@ const executeTwitchEvent = async (params: {
   }
 
   try {
-    if (isSet(configuredEvent)) {
+    if (await mayRun(configuredSource, configuredEvent)) {
       const result = await executeChatEventAction({
         chat,
         channel,

@@ -35,6 +35,7 @@ export type ExportedEvent = {
   action: string;
   description: string;
   discord?: DiscordConfig;
+  cooldownSeconds?: number;
 };
 
 export type ExportedReaction = {

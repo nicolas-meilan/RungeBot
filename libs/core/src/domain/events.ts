@@ -8,6 +8,8 @@ export type ChatEvent = {
   action: string;
   description: string;
   discord?: DiscordConfig;
+  /** Seconds after it runs during which it does nothing. */
+  cooldownSeconds?: number;
 };
 
 /** A user-facing error about events: its message is sent to the chat. */

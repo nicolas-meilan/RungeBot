@@ -32,6 +32,7 @@ import { fitMusicLayout, validateMusicLayout, validateMusicSettings } from './mu
 import type { DiscordConfig } from '../domain/discord';
 import { validateDiscordConfig } from '../services/chatCommandExecutor';
 import { normalizeDiscordConfig, portableDiscordConfig } from './discord';
+import { validateEventCooldown } from './events';
 import { normalizeReactionText } from '../services/reactionMatcher';
 import { DEFAULT_REACTION_COOLDOWN_SECONDS, normalizeReactionPhrases, validateReactionCooldown, validateReactionTexts } from './reactions';
 import { normalizeChatTimerName, parseChatTimerChatLines, parseChatTimerMinutes, validateChatTimerTexts } from './timers';
@@ -197,7 +198,11 @@ const parseEvent = (entry: unknown, seen: Set<string>): ExportedEvent => {
   const key = `${entry.sourceType}:${eventKey}`;
   if (seen.has(key)) throw new Error(`Event "${eventKey}" is repeated.`);
   seen.add(key);
-  return { sourceType: entry.sourceType, eventKey, action, description, ...(discord ? { discord } : {}) };
+  if (entry.cooldownSeconds !== undefined && typeof entry.cooldownSeconds !== 'number') throw new Error(`Event "${eventKey}" has an invalid wait.`);
+  const cooldownSeconds = validateEventCooldown(entry.cooldownSeconds);
+  return {
+    sourceType: entry.sourceType, eventKey, action, description, ...(discord ? { discord } : {}), ...(cooldownSeconds ? { cooldownSeconds } : {}),
+  };
 };
 
 const parseReaction = (entry: unknown, seen: Set<string>): ExportedReaction => {

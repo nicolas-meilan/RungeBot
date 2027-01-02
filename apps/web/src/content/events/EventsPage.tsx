@@ -151,7 +151,7 @@ export const EventsPage = () => {
                       <tbody>
                     {orderedEventKeys.map((eventKey) => (
                       <tr key={eventKey}>
-                        <td data-label={t('events.columns.event')} className="font-semibold text-fg">{eventSubLabel(eventKey)}<DiscordWarning config={find('eventsub', eventKey)?.discord} /></td>
+                        <td data-label={t('events.columns.event')} className="font-semibold text-fg"><DiscordWarning config={find('eventsub', eventKey)?.discord}>{eventSubLabel(eventKey)}</DiscordWarning></td>
                         <td data-label={t('events.columns.when')} className="text-fg-muted">{eventSubWhen(eventKey)}</td>
                         <ActionCell event={find('eventsub', eventKey)} />
                         <td data-actions=""><EventActions channelId={channel.id} canExport={channel.access === 'broadcaster'} sourceType="eventsub" eventKey={eventKey} event={find('eventsub', eventKey)} onFirstSetup={firstCreate.begin} /></td>
@@ -178,7 +178,7 @@ export const EventsPage = () => {
                   <tbody>
                     {matchingRewards.map((event) => (
                       <tr key={event.eventKey}>
-                        <td data-label={t('events.columns.reward')} className="font-semibold [overflow-wrap:anywhere] text-fg">{event.eventKey}<DiscordWarning config={event.discord} /></td>
+                        <td data-label={t('events.columns.reward')} className="font-semibold [overflow-wrap:anywhere] text-fg"><DiscordWarning config={event.discord}>{event.eventKey}</DiscordWarning></td>
                         <ActionCell event={event} />
                         <td data-label={t('common.description')} className="text-fg-soft">{event.description || <span className="text-fg-muted">—</span>}</td>
                         <td data-actions=""><EventActions channelId={channel.id} canExport={channel.access === 'broadcaster'} sourceType="powerup" eventKey={event.eventKey} event={event} onFirstSetup={firstCreate.begin} /></td>

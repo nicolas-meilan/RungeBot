@@ -116,6 +116,7 @@ const StepCard = ({ step }: { step: SetupStep }) => {
       <>
         <StepField label={f('action')}><CodeValue code={step.action} what={f('action')} /></StepField>
         {step.discord && <DiscordStepFields discord={step.discord} />}
+        {step.cooldown !== undefined && <StepField label={f('wait')}><Plain>{step.cooldown}</Plain></StepField>}
       </>
     );
     break;

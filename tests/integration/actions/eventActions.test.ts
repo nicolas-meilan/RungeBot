@@ -263,3 +263,47 @@ describe('event data sanitization', () => {
     expect(lastNotification()).toMatchObject({ data: {} });
   });
 });
+
+describe('the wait of an event', () => {
+  const save = (eventKey: string, action: string, cooldownSeconds: number | null, sourceType: 'eventsub' | 'powerup' = 'eventsub') => (
+    getBootedServices().events.addEvent(OWNER_USER_ID, sourceType, eventKey, action, '', undefined, cooldownSeconds)
+  );
+
+  it('does nothing in the chat until it passes, and still tells the overlay', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    await save('onfollow', 'Hola', 60);
+    await runEvent('channel.follow', { user_name: 'a' });
+    await runEvent('channel.follow', { user_name: 'b' });
+    expect(chat.messages()).toEqual(['Hola']);
+    expect(overlay.commandExecuted).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(60_000);
+    await runEvent('channel.follow', { user_name: 'c' });
+    expect(chat.messages()).toEqual(['Hola', 'Hola']);
+    vi.useRealTimers();
+  });
+
+  it('counts the one of the stream start from the cut', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    await save('onstreamonline', 'En vivo', 900);
+    await runEvent('stream.online', {});
+    vi.advanceTimersByTime(7_200_000);
+    await runEvent('stream.offline', {});
+    vi.advanceTimersByTime(60_000);
+    await runEvent('stream.online', {});
+    expect(chat.messages()).toEqual(['En vivo']);
+    await runEvent('stream.offline', {});
+    vi.advanceTimersByTime(900_000);
+    await runEvent('stream.online', {});
+    expect(chat.messages()).toEqual(['En vivo', 'En vivo']);
+    vi.useRealTimers();
+  });
+
+  it('is kept when a save does not say it, and removed with null', async () => {
+    await save('onfollow', 'Hola', 30);
+    await addEvent('eventsub', 'onfollow', 'Chau');
+    await expect(events.getChatEvent(OWNER_USER_ID, 'eventsub', 'onfollow')).resolves.toMatchObject({ action: 'Chau', cooldownSeconds: 30 });
+    await save('onfollow', 'Chau', null);
+    await expect(events.getChatEvent(OWNER_USER_ID, 'eventsub', 'onfollow')).resolves.not.toHaveProperty('cooldownSeconds');
+    await expect(save('onfollow', 'Chau', 86_401)).rejects.toThrow('The wait must be');
+  });
+});

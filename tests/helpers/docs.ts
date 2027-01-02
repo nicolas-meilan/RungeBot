@@ -87,7 +87,7 @@ export const applySteps = async (steps: SetupStep[]) => {
       await services.reactions.addReaction(OWNER_USER_ID, { phrases: step.phrases, action: step.action, cooldownSeconds: step.cooldown });
       break;
     case 'event':
-      await services.events.addEvent(OWNER_USER_ID, step.reward ? 'powerup' : 'eventsub', step.key, step.action, '', step.discord);
+      await services.events.addEvent(OWNER_USER_ID, step.reward ? 'powerup' : 'eventsub', step.key, step.action, '', step.discord, step.cooldown);
       break;
     case 'timer':
       await services.timers.addTimer(OWNER_USER_ID, step.name, step.minutes, step.action);

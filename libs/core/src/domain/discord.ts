@@ -41,6 +41,9 @@ export interface DiscordRepository {
   removeChannel: (channelId: number, discordChannelId: number) => Promise<boolean>;
   /** The webhook of that channel, or of the first one. */
   getWebhook: (channelId: number, discordChannelId?: number) => Promise<string | undefined>;
+  getWebhooks: (channelId: number) => Promise<{ id: number; url: string }[]>;
+  /** Gives a saved channel another webhook, keeping what points at it. */
+  setWebhook: (channelId: number, discordChannelId: number, webhookUrl: string) => Promise<void>;
   /** The webhook where a command or an event posts: none when the channel it names is not connected. */
   getPostWebhook: (channelId: number, target: Pick<DiscordConfig, 'channelId' | 'channelName'>) => Promise<string | undefined>;
   getSettings: (channelId: number) => Promise<DiscordSettings>;

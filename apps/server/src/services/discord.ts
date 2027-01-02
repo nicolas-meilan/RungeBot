@@ -6,6 +6,9 @@ const USERNAME = 'RungeBot';
 const AVATAR_URL = 'https://rungebot.app/logo.png';
 const MAX_CONTENT_LENGTH = 2_000;
 const TIMEOUT_MS = 10_000;
+const CHECK_TIMEOUT_MS = 5_000;
+/** Discord's code for a webhook that was deleted. */
+const UNKNOWN_WEBHOOK = 10_015;
 /** Posts that wait for one webhook while Discord asks to slow down; beyond them, new ones are dropped. */
 const MAX_WAITING = 500;
 const MAX_ATTEMPTS = 3;
@@ -67,6 +70,16 @@ export const postDiscordPicture = (webhook: string, content: string, png: Buffer
     return { body: form };
   }))
 );
+
+/** Only when Discord says it does not exist: a failure of the network or of Discord says nothing about it. */
+export const isDiscordWebhookDeleted = async (webhook: string): Promise<boolean> => {
+  try {
+    const response = await fetch(webhook, { redirect: 'error', signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
+    return response.status === 404 && ((await response.json()) as { code?: number }).code === UNKNOWN_WEBHOOK;
+  } catch {
+    return false;
+  }
+};
 
 export const createChannelDiscord = (repos: Pick<Repositories, 'discord'>, channelId: number): ChannelDiscord => {
   /** Keeps the order of the posts while their webhook is read. */

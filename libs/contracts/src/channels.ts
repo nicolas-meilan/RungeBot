@@ -135,11 +135,12 @@ export const eventSchema = z.object({
   action: z.string(),
   description: z.string(),
   discord: discordConfigSchema.optional(),
+  cooldownSeconds: z.number().int().optional(),
 });
 export type Event = z.infer<typeof eventSchema>;
 
 /** PUT /events/:sourceType/:eventKey */
-export const saveEventSchema = z.object({ action: text, description: z.string().max(500).optional(), discord: discordConfigSchema.nullable().optional() });
+export const saveEventSchema = z.object({ action: text, description: z.string().max(500).optional(), discord: discordConfigSchema.nullable().optional(), cooldownSeconds: z.number().int().nullable().optional() });
 export type SaveEvent = z.infer<typeof saveEventSchema>;
 
 // Timers

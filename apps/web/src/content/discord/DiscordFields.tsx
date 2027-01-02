@@ -11,7 +11,7 @@ import type { PreviewTemplate } from '@runge-bot/contracts/channels';
 import { TemplateAssist } from '../template/TemplateAssist';
 import { TemplateField } from '../template/TemplateField';
 import { AddDiscordChannel } from './AddDiscordChannel';
-import { findDiscordChannel, useDiscord, type DiscordForm } from './useDiscord';
+import { findDiscordChannel, useDiscord, useDiscordProblem, type DiscordForm } from './useDiscord';
 
 /**
  * "Send to Discord" of a command or an event, with its own message and channel. Nothing shows until a
@@ -29,10 +29,12 @@ export const DiscordFields = ({ form, onChange, contexts, eventVariables, previe
   const channel = useCurrentChannel();
   const discord = useDiscord(channel.id);
   const { field, target } = useTemplateField();
+  const problem = useDiscordProblem(channel.id, form.discord ? { channelId: form.discordChannel, channelName: form.discordChannelName } : undefined);
   const channels = discord.data?.channels ?? [];
   if (!channels.length && !form.discord) return null;
   const chosen = findDiscordChannel(channels, { channelId: form.discordChannel, channelName: form.discordChannelName });
   const missing = !!discord.data && !chosen;
+  const deleted = problem?.kind === 'deleted' ? problem.name : undefined;
   const choose = (id: number, saved = channels) => {
     onChange('discordChannel', id);
     onChange('discordChannelName', saved.find((each) => each.id === id)?.name ?? '');
@@ -52,10 +54,11 @@ export const DiscordFields = ({ form, onChange, contexts, eventVariables, previe
           </Field>
           <TemplateAssist inDiscord channelId={channel.id} input={{ ...preview, text: form.discordMessage }} target={target} onFix={(text) => onChange('discordMessage', text)} />
           <div className="flex flex-col gap-2 border-t border-line pt-3">
-            {missing && (
+            {(missing || deleted) && (
               <p className="m-0 flex items-start gap-2 text-sm text-fg-soft">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
-                {form.discordChannelName ? t('discord.notConnected', { name: form.discordChannelName }) : t('discord.notConnectedAny')}
+                {deleted ? t('discord.deleted', { name: deleted })
+                  : form.discordChannelName ? t('discord.notConnected', { name: form.discordChannelName }) : t('discord.notConnectedAny')}
               </p>
             )}
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -77,10 +80,10 @@ export const DiscordFields = ({ form, onChange, contexts, eventVariables, previe
                 <AddDiscordChannel
                   key={form.discordChannelName}
                   channelId={channel.id}
-                  label={missing && form.discordChannelName ? t('discord.connectNamed', { name: form.discordChannelName }) : t('discord.newChannel')}
-                  initialName={missing ? form.discordChannelName : undefined}
+                  label={deleted ? t('discord.connectNamed', { name: deleted }) : missing && form.discordChannelName ? t('discord.connectNamed', { name: form.discordChannelName }) : t('discord.newChannel')}
+                  initialName={deleted ?? (missing ? form.discordChannelName : undefined)}
                   className="ml-auto"
-                  onConnected={({ channels: saved }) => choose(saved[saved.length - 1]?.id ?? 0, saved)}
+                  onConnected={({ channels: saved }) => choose((deleted ? chosen : saved[saved.length - 1])?.id ?? 0, saved)}
                 />
               )}
             </div>
