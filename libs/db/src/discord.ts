@@ -1,3 +1,4 @@
+import { sameDiscordName } from '@runge-bot/core/domain/discord';
 import type { DiscordRepository } from '@runge-bot/core/domain/discord';
 import type { Database } from './database';
 import { decrypt, encrypt } from './encryption';
@@ -39,6 +40,15 @@ export const createDiscordRepository = (db: Database): DiscordRepository => {
       const rows = await kysely.selectFrom('discord_channel').select(['id', 'webhook'])
         .where('user_id', '=', channelId).orderBy('id').execute();
       const row = rows.find(({ id }) => id === discordChannelId) ?? rows[0];
+      return row && decrypt(row.webhook);
+    },
+    getPostWebhook: async (channelId, { channelId: discordChannelId, channelName }) => {
+      const rows = await kysely.selectFrom('discord_channel').select(['id', 'name', 'webhook'])
+        .where('user_id', '=', channelId).orderBy('id').execute();
+      // One that was removed and connected again has another ID: its name finds it.
+      const row = discordChannelId || channelName
+        ? rows.find(({ id }) => id === discordChannelId) ?? rows.find(({ name }) => !!channelName && sameDiscordName(name, channelName))
+        : rows[0];
       return row && decrypt(row.webhook);
     },
     saveSettings: async (channelId, changes) => {

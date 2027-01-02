@@ -4,6 +4,7 @@ import {
 import {
   AddDiscordChannel, addDiscordChannelSchema, Discord, SaveDiscord, saveDiscordSchema, testDiscordSchema,
 } from '@runge-bot/contracts/discord';
+import { sameDiscordName } from '@runge-bot/core/domain/discord';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { IncomingMessage } from 'node:http';
 import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
@@ -44,7 +45,12 @@ export class DiscordController {
     if ((await this.repos.discord.getChannels(channel.databaseId)).length >= MAX_DISCORD_CHANNELS) {
       throw new BadRequestException('There are too many Discord channels. Remove one first.');
     }
-    await this.repos.discord.addChannel(channel.databaseId, body.name.replace(/^#\s*/, ''), body.url);
+    const name = body.name.trim().replace(/^#\s*/, '');
+    // Commands and events find their channel by name.
+    if ((await this.repos.discord.getChannels(channel.databaseId)).some((each) => sameDiscordName(each.name, name))) {
+      throw new BadRequestException('There is already a Discord channel with that name.');
+    }
+    await this.repos.discord.addChannel(channel.databaseId, name, body.url);
     if (body.language && !(await this.repos.discord.getSettings(channel.databaseId)).language) {
       await this.repos.discord.saveSettings(channel.databaseId, { language: body.language });
     }

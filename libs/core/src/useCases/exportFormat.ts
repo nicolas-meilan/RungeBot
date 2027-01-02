@@ -158,7 +158,7 @@ const parseCommand = (entry: unknown, seenAliases: Set<string>, permissions: Com
       ...rawDefinition,
       response: sanitizeChatMessageText(rawDefinition.response).trim(),
       // A channel the file names would be another one here.
-      ...(rawDefinition.discord ? { discord: portableDiscordConfig(rawDefinition.discord) } : {}),
+      ...(rawDefinition.discord ? { discord: portableDiscordConfig(normalizeDiscordConfig(rawDefinition.discord)) } : {}),
     };
     const defaults = asArray(entry.defaults, 'defaults').map((value) => parseCommandDefault(value, definition));
 

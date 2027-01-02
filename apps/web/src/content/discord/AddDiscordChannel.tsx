@@ -11,12 +11,12 @@ import { Alert, ErrorMessage } from '../../ui/messages';
 import { channelPath, useChannelWrite } from '../resources';
 
 /** The name and the webhook address of a Discord channel; in one line where there is room, if asked. */
-export const ConnectDiscordForm = ({ channelId, inline = false, onConnected }: {
-  channelId: string; inline?: boolean; onConnected?: (discord: Discord) => void;
+export const ConnectDiscordForm = ({ channelId, inline = false, initialName = '', onConnected }: {
+  channelId: string; inline?: boolean; initialName?: string; onConnected?: (discord: Discord) => void;
 }) => {
   const { t } = useTranslation();
   const id = useId();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName);
   const [url, setUrl] = useState('');
   const [wrongUrl, setWrongUrl] = useState(false);
   const add = useChannelWrite(channelId, 'discord', discordSchema);
@@ -49,8 +49,8 @@ export const ConnectDiscordForm = ({ channelId, inline = false, onConnected }: {
 };
 
 /** A link that opens the form over the page, so nothing being written there is lost. */
-export const AddDiscordChannel = ({ channelId, label, className, onConnected }: {
-  channelId: string; label: string; className?: string; onConnected?: (discord: Discord) => void;
+export const AddDiscordChannel = ({ channelId, label, className, initialName, onConnected }: {
+  channelId: string; label: string; className?: string; initialName?: string; onConnected?: (discord: Discord) => void;
 }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -68,7 +68,7 @@ export const AddDiscordChannel = ({ channelId, label, className, onConnected }: 
             <Dialog.Title className="m-0 text-lg font-semibold text-fg">{label}</Dialog.Title>
             <Dialog.Close asChild><Button variant="ghost" size="iconSm" aria-label={t('common.close')}><X aria-hidden /></Button></Dialog.Close>
           </div>
-          <ConnectDiscordForm channelId={channelId} onConnected={(discord) => { setOpen(false); onConnected?.(discord); }} />
+          <ConnectDiscordForm channelId={channelId} initialName={initialName} onConnected={(discord) => { setOpen(false); onConnected?.(discord); }} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

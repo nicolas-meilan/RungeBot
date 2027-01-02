@@ -45,6 +45,28 @@ const api = (path = '', options: TestRequest = {}) => request(url, `${base}${pat
 const add = async (name: string, webhook: string) => (await api('/channels', { method: 'POST', body: { name, url: webhook } })).body as { channels: { id: number; name: string }[] };
 
 describe('Discord API', () => {
+  it('does not repeat a name within a channel, whatever its capitals, spaces, or #', async () => {
+    await add('Clips', WEBHOOK);
+    await expect(api('/channels', { method: 'POST', body: { name: ' #clips ', url: OTHER } })).resolves.toMatchObject({ status: 400 });
+    // Another streamer of the installation may have a channel with that name.
+    const { discord, users } = getBootedRepos();
+    const other = (await users.getUserByTwitchId('2002'))!.id;
+    await discord.addChannel(other, 'clips', OTHER);
+    await expect(discord.getChannels(other)).resolves.toHaveLength(1);
+    await expect(discord.getChannels(OWNER_USER_ID)).resolves.toHaveLength(1);
+  });
+
+  it('posts by name when the ID is gone, and nowhere when no channel has it', async () => {
+    const { discord } = getBootedRepos();
+    await add('stream', WEBHOOK);
+    await add('clips', OTHER);
+    await expect(discord.getPostWebhook(OWNER_USER_ID, {})).resolves.toBe(WEBHOOK);
+    await expect(discord.getPostWebhook(OWNER_USER_ID, { channelName: 'CLIPS' })).resolves.toBe(OTHER);
+    await expect(discord.getPostWebhook(OWNER_USER_ID, { channelId: 1, channelName: 'clips' })).resolves.toBe(OTHER);
+    await expect(discord.getPostWebhook(OWNER_USER_ID, { channelName: 'avisos' })).resolves.toBeUndefined();
+    await expect(discord.getPostWebhook(OWNER_USER_ID, { channelId: 1 })).resolves.toBeUndefined();
+  });
+
   it('takes the language of the panel with the first channel, and keeps it', async () => {
     await api('/channels', { method: 'POST', body: { name: 'stream', url: WEBHOOK, language: 'es' } });
     await api('/channels', { method: 'POST', body: { name: 'clips', url: OTHER, language: 'en' } });

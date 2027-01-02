@@ -4,6 +4,8 @@ import { z } from 'zod';
 export const discordConfigSchema = z.object({
   message: z.string().max(2_000).optional(),
   channelId: z.number().int().positive().optional(),
+  /** Finds the channel in another installation; while none has it, nothing is posted. */
+  channelName: z.string().max(100).optional(),
 });
 export type DiscordConfig = z.infer<typeof discordConfigSchema>;
 

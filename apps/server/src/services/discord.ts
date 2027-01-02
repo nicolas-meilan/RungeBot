@@ -72,9 +72,9 @@ export const createChannelDiscord = (repos: Pick<Repositories, 'discord'>, chann
   /** Keeps the order of the posts while their webhook is read. */
   let previous: Promise<unknown> = Promise.resolve();
   return {
-    post: ({ channelId: discordChannelId, text }) => {
+    post: ({ text, ...target }) => {
       previous = previous.then(async () => {
-        const webhook = await repos.discord.getWebhook(channelId, discordChannelId);
+        const webhook = await repos.discord.getPostWebhook(channelId, target);
         if (webhook) void postDiscordMessage(webhook, text);
       }).catch((error: unknown) => logger.error('Could not read the Discord channel:', error));
     },

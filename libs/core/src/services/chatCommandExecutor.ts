@@ -408,7 +408,7 @@ const isValidArgumentSeparator = (value: unknown): value is string => (
 const ARGUMENT_PLACEHOLDER_PATTERN = /\{([a-z][a-z0-9_]*)\}/g;
 const MAX_DISCORD_MESSAGE_LENGTH = 2_000;
 const DEFINITION_KEYS = new Set(['response', 'argumentSeparator', 'optionalArguments', 'request', 'cooldownSeconds', 'discord']);
-const DISCORD_KEYS = new Set(['message', 'channelId']);
+const DISCORD_KEYS = new Set(['message', 'channelId', 'channelName']);
 const REQUEST_KEYS = new Set(['method', 'url', 'headers', 'body', 'error']);
 
 const isRecord = (value: unknown): value is Record<string, unknown> => (
@@ -521,8 +521,9 @@ export const validateDiscordConfig = (discord: DiscordConfig): void => {
     || Object.keys(discord).some((key) => !DISCORD_KEYS.has(key))
     || (discord.message !== undefined && typeof discord.message !== 'string')
     || (discord.channelId !== undefined && !(Number.isInteger(discord.channelId) && discord.channelId > 0))
+    || (discord.channelName !== undefined && !(typeof discord.channelName === 'string' && discord.channelName.length <= 100))
   ) {
-    throw new Error('Discord only accepts message and channelId.');
+    throw new Error('Discord only accepts message, channelId, and channelName.');
   }
   if ((discord.message?.length ?? 0) > MAX_DISCORD_MESSAGE_LENGTH) throw new Error('Discord message is too long.');
 };
@@ -2162,7 +2163,7 @@ export const executeChatCommandDefinition = async (
     output.delayed.push(...chat.delayed.map((later) => ({ ...later, text: mentions.restore(later.text) })));
     for (const { delaySeconds, text: line } of [{ delaySeconds: 0, text: posted.text }, ...posted.delayed]) {
       const content = mentions.forDiscord(line).trim();
-      if (content) output.discord.push({ channelId: discord.channelId, delaySeconds, text: content });
+      if (content) output.discord.push({ channelId: discord.channelId, channelName: discord.channelName, delaySeconds, text: content });
     }
     return mentions.restore(text);
   };

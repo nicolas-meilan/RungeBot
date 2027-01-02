@@ -154,16 +154,21 @@ describe('parseExportedData', () => {
 describe('import and export', () => {
   it('leaves out the Discord channel of commands and events, both ways', async () => {
     const parsed = getBootedServices().channels.parseExportedData({
-      commands: [{ aliases: ['clips'], definition: { response: 'hi', discord: { message: 'look', channelId: 7 } } }],
+      commands: [{ aliases: ['clips'], definition: { response: 'hi', discord: { message: 'look', channelId: 7, channelName: '#clips' } } }],
       events: [{ sourceType: 'eventsub', eventKey: 'onraid', action: 'hey', discord: { message: 'raid', channelId: 7 } }],
     });
-    expect([parsed.commands[0]!.definition.discord, parsed.events[0]!.discord]).toEqual([{ message: 'look' }, { message: 'raid' }]);
+    expect([parsed.commands[0]!.definition.discord, parsed.events[0]!.discord]).toEqual([{ message: 'look', channelName: 'clips' }, { message: 'raid' }]);
     await transfer.importUserData(userId, parsed, false);
     // As the panel stores them, with the channel chosen.
     await execute('UPDATE chat_command_value SET value = ?', [JSON.stringify({ response: 'hi', discord: { message: 'look', channelId: 7 } })]);
-    await execute('UPDATE chat_event SET discord = ?', [JSON.stringify({ channelId: 7 })]);
+    await execute('UPDATE chat_event SET discord = ?', [JSON.stringify({ channelId: 7, channelName: 'avisos' })]);
     const exported = await transfer.exportUserData(userId);
-    expect([exported.commands[0]!.definition.discord, exported.events[0]!.discord]).toEqual([{ message: 'look' }, {}]);
+    // An ID that no channel has says nothing; a name travels as it is.
+    expect([exported.commands[0]!.definition.discord, exported.events[0]!.discord]).toEqual([{ message: 'look' }, { channelName: 'avisos' }]);
+
+    const clips = await getBootedRepos().discord.addChannel(userId, 'clips', 'https://discord.com/api/webhooks/1/token');
+    await execute('UPDATE chat_command_value SET value = ?', [JSON.stringify({ response: 'hi', discord: { channelId: clips.id } })]);
+    expect((await transfer.exportUserData(userId)).commands[0]!.definition.discord).toEqual({ channelName: 'clips' });
   });
 
   it('imports a file into an empty account and exports the same data back', async () => {

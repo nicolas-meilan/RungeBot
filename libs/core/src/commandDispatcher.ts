@@ -749,7 +749,7 @@ export const executeChatEventAction = async (params: {
       return;
     }
     const text = protectMentions().forDiscord(response).trim();
-    if (text) output.discord.push({ channelId: discord.channelId, delaySeconds: 0, text });
+    if (text) output.discord.push({ channelId: discord.channelId, channelName: discord.channelName, delaySeconds: 0, text });
   };
   const finish = async (response: string): Promise<ChatEventActionResult> => {
     if (params.sendResponse !== false) sendEventActionResponse(params.chat, channel, response);

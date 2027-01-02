@@ -10,7 +10,8 @@ import { z } from 'zod';
 import { apiRequest } from '../api/apiClient';
 import { useCurrentChannel } from '../channel/currentChannel';
 import { AddDiscordChannel, ConnectDiscordForm } from '../content/discord/AddDiscordChannel';
-import { useDiscord } from '../content/discord/useDiscord';
+import { DiscordWarning } from '../content/discord/DiscordWarning';
+import { findDiscordChannel, useDiscord } from '../content/discord/useDiscord';
 import { eventLabel, eventListSchema, isEventSource } from '../content/events/events';
 import { channelPath, useChannelQuery, useChannelWrite } from '../content/resources';
 import { Button } from '../ui/Button';
@@ -34,7 +35,7 @@ const TONES = {
 };
 
 /** Two short lines, so that many of them still fit: the kind is its color and its icon. */
-const UseBody = ({ kind, name, message, channelName }: { kind: keyof typeof TONES; name: string; message: string; channelName?: string }) => {
+const UseBody = ({ kind, name, message, channelName, warning }: { kind: keyof typeof TONES; name: string; message: string; channelName?: string; warning?: ReactNode }) => {
   const { t } = useTranslation();
   const Icon = kind === 'command' ? SquareTerminal : Zap;
   return (
@@ -44,6 +45,7 @@ const UseBody = ({ kind, name, message, channelName }: { kind: keyof typeof TONE
         <span className="sr-only">{t(`discord.kinds.${kind}`)}</span>
         <strong className={cn('min-w-0 flex-1 truncate text-sm text-fg', kind === 'command' && 'font-mono')}>{name}</strong>
         {channelName && <span className="flex max-w-1/2 items-center gap-0.5 text-xs font-semibold text-fg-soft"><Hash className="size-3 shrink-0" aria-hidden /><span className="truncate">{channelName}</span></span>}
+        {warning}
       </span>
       <span className="truncate text-xs text-fg-muted">{message}</span>
     </>
@@ -57,7 +59,11 @@ const Uses = ({ channelId, channels }: { channelId: string; channels: { id: numb
   const { t } = useTranslation();
   const commands = useChannelQuery(channelId, 'commands', channelPath(channelId, 'commands'), commandListSchema);
   const events = useChannelQuery(channelId, 'events', channelPath(channelId, 'events'), eventListSchema);
-  const nameOf = (id?: number) => (channels.length > 1 ? (channels.find((each) => each.id === id) ?? channels[0])?.name : undefined);
+  const nameOf = (config: { channelId?: number; channelName?: string } = {}) => {
+    const found = findDiscordChannel(channels, config);
+    if (!found) return config.channelName;
+    return channels.length > 1 ? found.name : undefined;
+  };
   const usedCommands = (commands.data ?? []).filter(({ definition }) => definition.discord);
   const usedEvents = (events.data ?? []).filter(({ discord }) => discord);
   if (commands.isPending || events.isPending) return <TableSkeleton rows={2} />;
@@ -69,14 +75,14 @@ const Uses = ({ channelId, channels }: { channelId: string; channels: { id: numb
       {usedCommands.map(({ id, aliases, definition }) => (
         <li key={id} className="contents">
           <Link className={cardClass('command')} to="/channels/$channelId/commands/$alias" params={{ channelId, alias: aliases[0]! }}>
-            <UseBody kind="command" name={`!${aliases[0]}`} message={definition.discord?.message || definition.response} channelName={nameOf(definition.discord?.channelId)} />
+            <UseBody kind="command" name={`!${aliases[0]}`} message={definition.discord?.message || definition.response} channelName={nameOf(definition.discord)} warning={<DiscordWarning config={definition.discord} />} />
           </Link>
         </li>
       ))}
       {usedEvents.map(({ sourceType, eventKey, action, discord }) => isEventSource(sourceType) && (
         <li key={`${sourceType}:${eventKey}`} className="contents">
           <Link className={cardClass('event')} to="/channels/$channelId/events/$sourceType/$eventKey" params={{ channelId, sourceType, eventKey }}>
-            <UseBody kind="event" name={eventLabel(sourceType, eventKey)} message={discord?.message || action} channelName={nameOf(discord?.channelId)} />
+            <UseBody kind="event" name={eventLabel(sourceType, eventKey)} message={discord?.message || action} channelName={nameOf(discord)} warning={<DiscordWarning config={discord} />} />
           </Link>
         </li>
       ))}

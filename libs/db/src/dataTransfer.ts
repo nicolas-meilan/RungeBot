@@ -26,10 +26,11 @@ import type { ChatChannelSettingsTable, Tables } from './tables';
 
 type DefaultValues = Record<string, string | string[]>;
 
-/** A command as it goes in a file. */
-const portableDefinition = (definition: ReturnType<typeof parseChatCommandDefinition>) => (
-  definition.discord ? { ...definition, discord: portableDiscordConfig(definition.discord) } : definition
-);
+/** What a command or an event posts in Discord, as it goes in a file: with the name of the channel where it goes. */
+const discordInFile = (config: DiscordConfig, channels: { id: number; name: string }[]) => {
+  const chosen = config.channelId || config.channelName ? channels.find(({ id }) => id === config.channelId) : channels[0];
+  return portableDiscordConfig({ ...config, channelName: chosen?.name ?? config.channelName });
+};
 
 export const createDataTransfer = (db: Database, { permissions }: { permissions: CommandPermissionRepository }): DataTransfer => {
   const { kysely } = db;
@@ -66,6 +67,8 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       .orderBy(sql`defaults.rowid`)
       .execute();
 
+    const discordChannels = await selectDiscordChannels(userId);
+
     // Lookup keys that share a field and values are grouped into one entry.
     const defaultsByCommand = new Map<number, Map<string, ExportedCommandDefault>>();
     for (const row of defaultRows) {
@@ -90,6 +93,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       }
       const allowedRoles = normalizeAllowedRoles(rolesByCommand.get(row.id) || []);
       const defaults = [...(defaultsByCommand.get(row.id)?.values() || [])];
+      const definition = parseChatCommandDefinition(row.value);
       commands.set(row.id, {
         aliases: [`!${row.alias}`],
         description: row.description,
@@ -97,7 +101,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         ...(allowedRoles.includes(UserRole.BASIC) ? {} : { allowedRoles }),
         ...(row.is_subcommand === 1 ? { isSubcommand: true } : {}),
         ...(row.counter ? { counter: row.counter } : {}),
-        definition: portableDefinition(parseChatCommandDefinition(row.value)),
+        definition: definition.discord ? { ...definition, discord: discordInFile(definition.discord, discordChannels) } : definition,
         ...(defaults.length > 0 ? { defaults } : {}),
       });
     }
@@ -174,6 +178,10 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     return { settings: { ...await selectMusicSettings(kysely, permissions, userId), paused: false }, commands, disabledShortcuts, playlist };
   };
 
+  const selectDiscordChannels = (userId: number) => (
+    kysely.selectFrom('discord_channel').select(['id', 'name']).where('user_id', '=', userId).orderBy('id').execute()
+  );
+
   const exportUserData = async (userId: number): Promise<ExportedData> => {
     const settingsRow = await kysely.selectFrom('chat_channel_settings')
       .select(Object.values(CHANNEL_SETTING_COLUMNS))
@@ -182,6 +190,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     const reactions = (await selectChatReactions(kysely, userId)).map(({ phrases, action, description, cooldownSeconds }) => (
       { phrases, action, description, cooldownSeconds }
     ));
+    const discordChannels = await selectDiscordChannels(userId);
     const eventRows = await kysely.selectFrom('chat_event')
       .select(['source_type', 'event_key', 'action', 'description', 'discord'])
       .where('user_id', '=', userId)
@@ -192,7 +201,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       eventKey: row.event_key,
       action: row.action,
       description: row.description,
-      ...(row.discord ? { discord: portableDiscordConfig(JSON.parse(row.discord) as DiscordConfig) } : {}),
+      ...(row.discord ? { discord: discordInFile(JSON.parse(row.discord) as DiscordConfig, discordChannels) } : {}),
     }));
     const timers: ExportedTimer[] = await kysely.selectFrom('chat_timer')
       .select(['name', 'interval_minutes as intervalMinutes', 'min_chat_lines as minChatLines', 'action', 'description'])

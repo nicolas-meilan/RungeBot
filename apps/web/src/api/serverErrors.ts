@@ -60,6 +60,7 @@ export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> =
   [/^Only links of a song on YouTube or Spotify work\.$/, 'musicLink'],
   [/^There are too many Discord channels\. Remove one first\.$/, 'discordTooMany'],
   [/^Connect a Discord channel first\.$/, 'discordNotConnected'],
+  [/^There is already a Discord channel with that name\.$/, 'discordNameTaken'],
   [/^Discord did not take the message\. Check that the webhook still exists\.$/, 'discordRejected'],
   [/^Discord message is too long\.$/, 'discordMessageLong'],
   [/^Write the name of a song, or its YouTube or Spotify link, after the command\.$/, 'musicSong'],
