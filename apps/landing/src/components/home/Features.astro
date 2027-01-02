@@ -2,6 +2,8 @@
 import type { Feature, Messages } from '../../i18n/types';
 import { getMessages, guidePageUrl, pageUrl, toLocale } from '../../i18n';
 import Icon from '../Icon.astro';
+import summaryEn from '../../assets/stream-summary-en.webp';
+import summaryEs from '../../assets/stream-summary-es.webp';
 import GiveawayPanel from './GiveawayPanel.astro';
 import MusicPanel from './MusicPanel.astro';
 
@@ -12,6 +14,7 @@ interface Props {
 const { t } = Astro.props;
 const f = t.features;
 const locale = toLocale(Astro.currentLocale);
+const summaryPicture = { es: summaryEs, en: summaryEn }[locale];
 /** The page of the guide each feature links to. */
 const GUIDES: Record<string, string> = {
   giveaways: 'giveaways', overlay: 'overlay', aiHelper: 'ai', music: 'music', ai: 'ai', commands: 'commands', events: 'events', discord: 'discord', lists: 'recipes/death-counter', botName: 'channel',
@@ -108,11 +111,16 @@ const SMALL = new Set(['events', 'lists']);
           </div>
         )}
         {key === 'discord' && (
-          <div class="mock reveal delay-1" aria-hidden="true">
-            <span class="text-[13px] font-semibold text-fg-muted"># {f.discord.channel}</span>
-            {[f.discord.live, f.discord.clip, f.discord.summary].map((message) => (
-              <div class="entry entry-bot"><span>R</span><span><b>RungeBot</b><br />{message}</span></div>
-            ))}
+          <div class="mock reveal delay-1">
+            <span class="text-[13px] font-semibold text-fg-muted" aria-hidden="true"># {f.discord.channel}</span>
+            <div class="entry entry-bot" aria-hidden="true"><span>R</span><span><b>RungeBot</b><br />{f.discord.live}</span></div>
+            <div class="entry entry-bot entry-picture">
+              <span aria-hidden="true">R</span>
+              <span>
+                <b>RungeBot</b><br />{f.discord.summary}
+                <img src={summaryPicture.src} width={summaryPicture.width} height={summaryPicture.height} alt={f.discord.summaryAlt} loading="lazy" decoding="async" />
+              </span>
+            </div>
           </div>
         )}
         {key === 'aiHelper' && (

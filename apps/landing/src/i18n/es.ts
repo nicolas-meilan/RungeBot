@@ -99,14 +99,14 @@ export const es: Messages = {
         caption: 'Misma app, mismos comandos: solo cambia la cuenta que vinculas.',
       },
       discord: {
-        title: 'Tu stream de Twitch, también en tu Discord',
+        title: 'El resumen de cada stream, en tu Discord',
         guide: 'Cómo conectarlo con Discord',
-        text: 'RungeBot publica en tu Discord cuando empiezas stream, tus clips, lo que elijas de tus comandos y eventos, y la imagen con el resumen. Sin invitar ningún bot: pegas un enlace de tu canal.',
-        ticks: ['Cualquier comando o evento puede publicar ahí, con su propio mensaje', 'El resumen del stream sale solo cuando terminas'],
+        text: 'Cuando terminas, RungeBot publica en tu Discord una imagen con cómo te fue: el podio del chat, los subs y seguidores nuevos, el campeón del sorteo y tus raids. También avisa cuando empiezas y publica tus clips y lo que elijas de comandos y eventos. Sin invitar ningún bot: pegas un enlace de tu canal.',
+        ticks: ['El resumen sale solo cuando terminas, o lo compartes con un botón', 'Cualquier comando o evento puede publicar ahí, con su propio mensaje'],
         channel: 'stream',
         live: '@everyone 🔴 ¡Estoy en vivo! Subiendo a Diamante (VALORANT)',
-        clip: '🎬 Clip nuevo de MateoGG: clips.twitch.tv/…',
         summary: '📊 Así fue el stream',
+        summaryAlt: 'Imagen de ejemplo del resumen de un stream: subs y seguidores nuevos, mensajes, el podio del chat, el campeón del sorteo, el DJ y la raid',
       },
       lists: {
         title: 'Colas, contadores y rankings, sin planillas',
