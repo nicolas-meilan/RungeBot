@@ -25,10 +25,10 @@ export class DiscordController {
 
   @Get()
   async read(@CurrentChannel() channel: PanelChannel): Promise<Discord> {
-    const [channels, { shareSummary, summaryChannelId, shareWinners, winnerMessage, winnerChannelId }] = await Promise.all([
+    const [channels, { shareSummary, shareQuiet, summaryChannelId, shareWinners, winnerMessage, winnerChannelId }] = await Promise.all([
       this.repos.discord.getChannels(channel.databaseId), this.repos.discord.getSettings(channel.databaseId),
     ]);
-    return { channels, shareSummary, summaryChannelId, shareWinners, winnerMessage, winnerChannelId };
+    return { channels, shareSummary, shareQuiet, summaryChannelId, shareWinners, winnerMessage, winnerChannelId };
   }
 
   @Put()

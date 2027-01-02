@@ -1665,6 +1665,7 @@ erDiagram
         string language "nullable"
         int summary_channel "nullable"
         boolean share_winners
+        boolean share_quiet
         string winner_message "nullable"
         int winner_channel "nullable"
     }

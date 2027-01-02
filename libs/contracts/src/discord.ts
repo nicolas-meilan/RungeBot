@@ -13,6 +13,7 @@ export const discordSchema = z.object({
   shareSummary: z.boolean(),
   summaryChannelId: z.number().int().optional(),
   shareWinners: z.boolean(),
+  shareQuiet: z.boolean(),
   winnerMessage: z.string().optional(),
   winnerChannelId: z.number().int().optional(),
 });
@@ -36,6 +37,7 @@ export const saveDiscordSchema = z.object({
   language: z.enum(['en', 'es']).optional(),
   summaryChannelId: z.number().int().positive().optional(),
   shareWinners: z.boolean().optional(),
+  shareQuiet: z.boolean().optional(),
   winnerMessage: z.string().max(MAX_WINNER_MESSAGE_LENGTH).optional(),
   winnerChannelId: z.number().int().positive().optional(),
 });

@@ -53,7 +53,7 @@ describe('Discord API', () => {
     await api('', { method: 'PUT', body: { shareSummary: true } });
     await api('', { method: 'PUT', body: { summaryChannelId: channels[1]!.id, shareWinners: true, winnerMessage: '  ' } });
     const saved = await api();
-    expect(saved.body).toEqual({ channels, shareSummary: true, summaryChannelId: channels[1]!.id, shareWinners: true });
+    expect(saved.body).toEqual({ channels, shareSummary: true, shareQuiet: false, summaryChannelId: channels[1]!.id, shareWinners: true });
     expect(JSON.stringify(saved.body)).not.toContain('token');
 
     await expect(api('/test', { method: 'POST', body: { channelId: channels[1]!.id, message: 'Hi' } })).resolves.toMatchObject({ status: 204 });
@@ -75,7 +75,10 @@ describe('Discord API', () => {
 
     await sharer.share(endedAt + SHARE_AFTER_MS - 1000);
     await sharer.share(endedAt + SHARE_UNTIL_MS + 1000);
+    // Nobody wrote: it does not go on its own unless the channel asks for quiet streams too.
+    await sharer.share(endedAt + SHARE_AFTER_MS);
     expect(posts).toEqual([]);
+    await repos.discord.saveSettings(OWNER_USER_ID, { shareQuiet: true });
     await sharer.share(endedAt + SHARE_AFTER_MS);
     await sharer.share(endedAt + SHARE_AFTER_MS + 60_000);
     expect(posts).toEqual([{ to: OTHER, content: expect.any(String), picture: true }]);

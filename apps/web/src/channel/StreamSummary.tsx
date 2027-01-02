@@ -226,8 +226,8 @@ const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; cha
   };
 
   // With automatic sharing there is nothing to press.
-  const showShare = !!discord.data && !discord.data.shareSummary;
   const connected = !!discord.data?.channels.length;
+  const showShare = !!discord.data && (!connected || !discord.data.shareSummary);
   const share = async () => {
     if (!drawn || !summary) return;
     setSharing(true);
@@ -257,8 +257,8 @@ const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; cha
   );
 
   return (
-    <div className="summary-layout">
-      <div className="summary-head flex items-start justify-between gap-3">
+    <div>
+      <div className="flex items-start justify-between gap-3">
         <Dialog.Title className="m-0 text-lg font-semibold text-fg">{t('streamSummary.greeting')}</Dialog.Title>
         <Dialog.Close asChild><Button variant="ghost" size="iconSm" aria-label={t('common.close')}><X aria-hidden /></Button></Dialog.Close>
       </div>
@@ -271,7 +271,7 @@ const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; cha
         {arrow(true)}
         {arrow(false)}
       </div>
-      <div className={cn('summary-actions mt-3 grid gap-2', showShare ? 'sm:grid-cols-3' : 'grid-cols-2')}>
+      <div className="summary-actions mt-3 flex flex-wrap gap-2 *:flex-auto">
         <Button variant="primary" disabled={!drawn || !summary} onClick={save}>
           <Download aria-hidden />{t('streamSummary.save')}
         </Button>

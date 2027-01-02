@@ -25,6 +25,8 @@ export const createSummarySharer = ({ repos, tokens }: { repos: Repositories; to
     if (!settings.shareSummary) return;
     const { summary } = await summaries.getAt(channelId, twitchId, 0);
     if (!summary || (settings.sharedStream ?? 0) >= summary.startedAt) return;
+    // A quiet one, without three people for the podium, only goes on its own if asked to.
+    if (!settings.shareQuiet && summary.chatters.length < 3) return;
     const age = now - summary.endedAt;
     const key = `${channelId}:${summary.startedAt}`;
     if (age < SHARE_AFTER_MS || age >= SHARE_UNTIL_MS || (attempts.get(key) ?? 0) >= MAX_ATTEMPTS) return;

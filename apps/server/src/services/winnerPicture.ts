@@ -6,6 +6,7 @@ const CENTER = WIDTH / 2;
 const AVATAR = 152;
 const GOLD = '#fcd34d';
 const VIOLET = '#a98bff';
+const EDGE = 10;
 
 export interface WinnerCard {
   /** The picture of the battle that was fought. */
@@ -40,9 +41,11 @@ export const drawWinnerPicture = async ({ battle, avatar, name, heading, prize, 
   frame.addColorStop(0.5, GOLD);
   frame.addColorStop(1, VIOLET);
 
-  // The corners outside the frame stay transparent.
+  // The frame fills the corners and the picture is rounded inside it: nothing shows through, on any background.
+  context.fillStyle = frame;
+  context.fillRect(0, 0, WIDTH, HEIGHT);
   context.save();
-  box(0, 0, WIDTH, HEIGHT, 28);
+  box(EDGE, EDGE, WIDTH - 2 * EDGE, HEIGHT - 2 * EDGE, 20);
   context.clip();
   context.filter = 'blur(4px)';
   context.drawImage(background, -12, -8, WIDTH + 24, HEIGHT + 16);
@@ -100,11 +103,6 @@ export const drawWinnerPicture = async ({ battle, avatar, name, heading, prize, 
   context.fillStyle = frame;
   context.fillRect(CENTER - 40, 370, 80, 4);
   write(prize, 416, 36, 600, '#ede9fe');
-
-  box(4, 4, WIDTH - 8, HEIGHT - 8, 24);
-  context.strokeStyle = frame;
-  context.lineWidth = 8;
-  context.stroke();
 
   context.textAlign = 'right';
   context.font = font(700, 24);

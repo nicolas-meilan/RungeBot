@@ -237,45 +237,31 @@
   }
 }
 
-/* The dialog: as large as the whole image (4:5) allows in this window, which is never cut. */
+/* The dialog: as large as the whole image (4:5) allows in this window, which is never cut, with the buttons under it. */
 .summary-dialog {
-  width: min(100% - 2rem, clamp(26rem, (100dvh - 13rem) * 0.8 + 2.5rem, 40rem));
+  width: min(100% - 2rem, clamp(32rem, (100dvh - 13rem) * 0.8 + 2.5rem, 40rem));
 }
 
 .summary-frame {
   max-height: calc(100dvh - 13rem);
 }
 
-/* A short and wide window, like the app at its smallest: the image takes all the height, the rest goes beside it. */
-@media (max-height: 48rem) and (min-width: 48rem) {
+/* A short window, like the app at its smallest: less around the image, so it is still as large as it can be. */
+@media (max-height: 48rem) {
   .summary-dialog {
-    width: calc((100dvh - 4.5rem) * 0.8 + 19.75rem + 2px);
-  }
-
-  .summary-layout {
-    display: grid;
-    grid-template-columns: auto 16rem;
-    grid-template-rows: auto auto 1fr;
-    column-gap: 1.25rem;
+    max-height: calc(100% - 1rem);
+    padding: 0.75rem;
   }
 
   .summary-frame {
-    grid-area: 1 / 1 / 4 / 2;
-    width: calc((100dvh - 4.5rem) * 0.8);
-    max-height: none;
-  }
-
-  .summary-head {
-    grid-area: 1 / 2;
+    max-height: calc(100dvh - 9rem);
   }
 
   .summary-invite {
-    grid-area: 2 / 2;
-  }
-
-  .summary-actions {
-    grid-area: 3 / 2;
-    grid-template-columns: 1fr;
-    align-self: end;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

@@ -44,6 +44,8 @@ export const es: Translation = {
     shareSummary: 'Compartir el resumen del stream',
     shareSummaryHint: 'Unos 15 minutos después de terminar, en #{{name}}. La app tiene que estar abierta.',
     summaryChannel: 'Canal del resumen',
+    shareQuiet: 'Enviar aunque haya poca interacción',
+    shareQuietHint: 'Cuando escribieron menos de 3 personas y el podio no se completa.',
     shareWinners: 'Anunciar ganadores de sorteos',
     shareWinnersHint: 'Con una imagen de la batalla, en #{{name}}.',
     winnerChannel: 'Canal de los ganadores',

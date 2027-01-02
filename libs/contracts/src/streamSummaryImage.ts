@@ -74,6 +74,8 @@ export interface SummaryTexts {
   news: TextPart[];
   activity: TextPart[];
   messages: (count: number) => string;
+  /** In the place of the podium, on a day nobody wrote. */
+  empty: { title: string; detail: string };
   winner: { label: string; detail: string };
   requester: { label: string; detail: string };
   raids: { label: string; detail: string };
@@ -263,8 +265,7 @@ export const drawStreamSummary = (
     ...(raids ? [{ ...texts.raids, twitchId: raids.top.twitchId, name: raids.top.name, color: ROW_COLORS.raids }] : []),
   ];
   const listHeight = rows.length * ROW_HEIGHT;
-  // Without a podium, the rows go in the middle.
-  const listTop = chatters.length ? LIST_BOTTOM - listHeight : 400 + (LIST_BOTTOM - 400 - listHeight) / 2;
+  const listTop = LIST_BOTTOM - listHeight;
   rows.forEach((row, index) => {
     const top = listTop + index * ROW_HEIGHT + 12;
     const height = ROW_HEIGHT - 12;
@@ -283,14 +284,15 @@ export const drawStreamSummary = (
     write(row.name, IMAGE_WIDTH - PADDING - 32, top + 68, { size: 42, weight: 800, align: 'right', width: 340 });
   });
 
+  let bottom = rows.length ? listTop - 30 : 1130;
   if (chatters.length) {
-    const bottom = rows.length ? listTop - 30 : 1130;
     // The podium takes the room the list leaves: bigger on a day of only chat.
     const scale = Math.min(1.4, Math.max(0.4, (bottom - 475 - 120) / 340));
     chatters.forEach(({ twitchId, name, messages }, place) => {
       const { column, color, avatar: size, block } = PODIUM[place];
       const width = 298;
-      const x = PADDING + column * (width + 21);
+      // Two of them stand in the middle of the three places.
+      const x = PADDING + column * (width + 21) + (chatters.length === 2 ? Math.round((width + 21) / 2) : 0);
       const center = x + width / 2;
       const blockTop = bottom - block * scale;
       const radius = size * scale;
@@ -304,9 +306,22 @@ export const drawStreamSummary = (
       sprites.push({ x: Math.round(center - side / 2), y: Math.round(y - side / 2), width: side, height: side, round: true });
       if (layer === 'all') avatar(twitchId, name, center, y, radius, color);
     });
-    context.fillStyle = COLORS.line;
-    context.fillRect(PADDING, bottom, IMAGE_WIDTH - 2 * PADDING, 2);
+  } else {
+    // A podium that waits, and a word of cheer over it, both in the middle of the room there is.
+    const scale = Math.min(1, Math.max(0.4, (bottom - 400 - 220) / 200));
+    const base = Math.round((400 + bottom + 160 + 200 * scale) / 2);
+    bottom = base;
+    PODIUM.forEach(({ column, block }, place) => {
+      const x = PADDING + column * 319;
+      box(x, base - block * scale, 298, block * scale, [24, 24, 0, 0]);
+      write(String(place + 1), x + 149, base - (block * scale) / 2 + 20 * scale, { size: Math.round(56 * scale), weight: 800, color: COLORS.raised, align: 'center' });
+    });
+    const top = base - 200 * scale - 160;
+    write(texts.empty.title, IMAGE_WIDTH / 2, top + 60, { size: 68, weight: 800, color: COLORS.accent, align: 'center' });
+    write(texts.empty.detail, IMAGE_WIDTH / 2, top + 118, { size: 36, weight: 600, color: COLORS.muted, align: 'center' });
   }
+  context.fillStyle = COLORS.line;
+  context.fillRect(PADDING, bottom, IMAGE_WIDTH - 2 * PADDING, 2);
 
   write('rungebot.app', IMAGE_WIDTH - PADDING, 1290, { size: 26, color: COLORS.muted, align: 'right' });
   if (logo) context.drawImage(logo, IMAGE_WIDTH - PADDING - context.measureText('rungebot.app').width - 64, 1255, 52, 52);
@@ -322,6 +337,8 @@ const TEXTS = {
     channel: 'of {{channel}}',
     activity: '{{messages}} from {{people}}',
     winner: 'Giveaway champion',
+    emptyTitle: 'Keep it up!',
+    emptyDetail: 'People are on their way.',
     requester: 'Stream DJ',
     messages_one: '{{number}} message',
     messages_other: '{{number}} messages',
@@ -352,6 +369,8 @@ const TEXTS = {
     channel: 'de {{channel}}',
     activity: '{{messages}} de {{people}}',
     winner: 'Campeón del sorteo',
+    emptyTitle: '¡Seguí así!',
+    emptyDetail: 'La gente ya va a venir.',
     requester: 'DJ del stream',
     messages_one: '{{number}} mensaje',
     messages_other: '{{number}} mensajes',
@@ -424,6 +443,7 @@ export const summaryTexts = (summary: StreamSummary, channelName: string, langua
       [[number(messages), NUMBER_COLORS.messages], [String(people), NUMBER_COLORS.people]],
     ) : [],
     messages: messagesText,
+    empty: { title: say('emptyTitle'), detail: say('emptyDetail') },
     winner: {
       label: say('winner'),
       detail: winner ? `${winner.prize} · ${giveaways > 1 ? count('giveaways', giveaways) : count('entrants', winner.people)}` : '',

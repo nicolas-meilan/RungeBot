@@ -24,6 +24,8 @@ export type DiscordSettings = {
   summaryChannelId?: number;
   /** The winner of each giveaway is posted. */
   shareWinners: boolean;
+  /** Whether a summary goes on its own even when too few wrote to fill the podium. */
+  shareQuiet: boolean;
   /** With {WINNER}, {PRIZE}, and {PEOPLE}; without it, the bot's own. */
   winnerMessage?: string;
   winnerChannelId?: number;

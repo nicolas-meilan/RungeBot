@@ -98,7 +98,7 @@ const ChannelChoice = ({ channels, value, label, onChange }: {
 
 /** One thing that is posted on its own: what it is, then where, and its switch at the end, all in line. */
 const Row = ({ id, label, hint, checked, disabled, onChange, children }: {
-  id: string; label: string; hint: string; checked: boolean; disabled: boolean; onChange: (checked: boolean) => void; children: ReactNode;
+  id: string; label: string; hint: string; checked: boolean; disabled: boolean; onChange: (checked: boolean) => void; children?: ReactNode;
 }) => (
   <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
     <div className="flex min-w-60 flex-1 flex-col gap-1">
@@ -115,15 +115,18 @@ const Row = ({ id, label, hint, checked, disabled, onChange, children }: {
 /** What is posted on its own: the summary of each stream and the winner of each giveaway, each in its channel. */
 const Announcements = ({ discord, saving, onSave }: { discord: Discord; saving: boolean; onSave: (body: SaveDiscord) => void }) => {
   const { t } = useTranslation();
-  const { channels, shareSummary, summaryChannelId, shareWinners, winnerMessage, winnerChannelId } = discord;
+  const { channels, shareSummary, shareQuiet, summaryChannelId, shareWinners, winnerMessage, winnerChannelId } = discord;
   const [message, setMessage] = useState(winnerMessage ?? '');
   const nameOf = (id?: number) => (channels.find((each) => each.id === id) ?? channels[0])?.name ?? '';
   return (
     <div className="flex flex-col divide-y divide-line rounded-xl border border-line">
-      <div className="p-4">
+      <div className="flex flex-col gap-4 p-4">
         <Row id="discord-summary" label={t('discord.shareSummary')} hint={t('discord.shareSummaryHint', { name: nameOf(summaryChannelId) })} checked={shareSummary} disabled={saving} onChange={(checked) => onSave({ shareSummary: checked })}>
           <ChannelChoice channels={channels} value={summaryChannelId} label={t('discord.summaryChannel')} onChange={(id) => onSave({ summaryChannelId: id })} />
         </Row>
+        {shareSummary && (
+          <Row id="discord-quiet" label={t('discord.shareQuiet')} hint={t('discord.shareQuietHint')} checked={shareQuiet} disabled={saving} onChange={(checked) => onSave({ shareQuiet: checked })} />
+        )}
       </div>
       <div className="flex flex-col gap-3 p-4">
         <Row id="discord-winners" label={t('discord.shareWinners')} hint={t('discord.shareWinnersHint', { name: nameOf(winnerChannelId) })} checked={shareWinners} disabled={saving} onChange={(checked) => onSave({ shareWinners: checked })}>
@@ -214,12 +217,12 @@ export const DiscordPage = () => {
               />
               <div className="flex flex-col gap-5 p-5 sm:p-6">
                 <div className="flex flex-col items-start gap-3">
-                  <ul className="m-0 grid w-full list-none grid-cols-2 gap-2 p-0 lg:grid-cols-3">
+                  <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
                     {channels.map(({ id, name }) => (
-                      <li key={id} className="flex min-w-0 items-center gap-2 rounded-lg border border-line-strong bg-raised py-0.5 pr-0.5 pl-3 text-sm font-semibold text-fg">
+                      <li key={id} className="flex max-w-full min-w-0 items-center gap-2 rounded-lg border border-line-strong bg-raised py-0.5 pr-0.5 pl-3 text-sm font-semibold text-fg">
                         <span className="size-2 shrink-0 rounded-full bg-ok-dot" aria-hidden />
                         <Hash className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
-                        <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
+                        <span className="min-w-0 truncate" title={name}>{name}</span>
                         <ConfirmButton
                           iconOnly
                           label={t('discord.removeLabel', { name })}

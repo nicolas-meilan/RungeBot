@@ -19,7 +19,8 @@ export const discordMigration: Migration = {
       summary_channel INTEGER,
       share_winners INTEGER NOT NULL DEFAULT 0,
       winner_message TEXT,
-      winner_channel INTEGER
+      winner_channel INTEGER,
+      share_quiet INTEGER NOT NULL DEFAULT 0
     )`.execute(db);
     await db.schema.alterTable('chat_event').addColumn('discord', 'text').execute();
   },
