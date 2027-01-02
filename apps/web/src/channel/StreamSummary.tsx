@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Copy, Download, Send, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Copy, Download, X } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,7 @@ import { saveFile } from '../content/exportArchive';
 import { useResultToast } from '../content/resultToast';
 import i18n, { currentLanguage } from '../i18n';
 import { trackPanelEvent, usePanelTelemetryActive } from '../telemetry/telemetryClient';
+import { DiscordIcon } from '../ui/DiscordIcon';
 import { Button, buttonVariants } from '../ui/Button';
 import { cn } from '../ui/cn';
 import { Skeleton } from '../ui/Skeleton';
@@ -225,6 +226,8 @@ const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; cha
     }
   };
 
+  const copied = !!drawn && copiedImage === drawn.blob;
+  const shared = !!drawn && sharedImage === drawn.blob;
   // With automatic sharing there is nothing to press.
   const connected = !!discord.data?.channels.length;
   const showShare = !!discord.data && (!connected || !discord.data.shareSummary);
@@ -262,7 +265,7 @@ const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; cha
         <Dialog.Title className="m-0 text-lg font-semibold text-fg">{t('streamSummary.greeting')}</Dialog.Title>
         <Dialog.Close asChild><Button variant="ghost" size="iconSm" aria-label={t('common.close')}><X aria-hidden /></Button></Dialog.Close>
       </div>
-      <Dialog.Description className="summary-invite mt-1 mb-3 text-sm text-fg-muted">
+      <Dialog.Description className="mt-1 mb-3 text-sm text-fg-muted">
         {t('streamSummary.invite')}
         {total > 1 && <span className="tabular-nums"> · {t('streamSummary.position', { position: total - at, total })}</span>}
       </Dialog.Description>
@@ -271,21 +274,21 @@ const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; cha
         {arrow(true)}
         {arrow(false)}
       </div>
-      <div className="summary-actions mt-3 flex flex-wrap gap-2 *:flex-auto">
-        <Button variant="primary" disabled={!drawn || !summary} onClick={save}>
-          <Download aria-hidden />{t('streamSummary.save')}
+      <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2">
+        <Button variant="primary" aria-label={t('streamSummary.save')} title={t('streamSummary.save')} disabled={!drawn || !summary} onClick={save}>
+          <Download aria-hidden />
         </Button>
-        <Button variant="secondary" disabled={!drawn} onClick={() => void copy()}>
-          <Copy aria-hidden />{drawn && copiedImage === drawn.blob ? t('streamSummary.copied') : t('streamSummary.copy')}
+        <Button variant="secondary" aria-label={copied ? t('streamSummary.copied') : t('streamSummary.copy')} title={copied ? t('streamSummary.copied') : t('streamSummary.copy')} disabled={!drawn} onClick={() => void copy()}>
+          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
         </Button>
         {showShare && (connected ? (
-          <Button variant="secondary" disabled={!drawn || !summary || sharing} onClick={() => void share()}>
-            <Send aria-hidden />{drawn && sharedImage === drawn.blob ? t('discord.summaryShared') : t('discord.shareOne')}
+          <Button variant="secondary" aria-label={shared ? t('discord.summaryShared') : t('discord.shareOne')} title={shared ? t('discord.summaryShared') : t('discord.shareOne')} disabled={!drawn || !summary || sharing} onClick={() => void share()}>
+            {shared ? <Check aria-hidden /> : <DiscordIcon />}
           </Button>
         ) : (
           <Dialog.Close asChild>
-            <Link className={buttonVariants({ variant: 'secondary' })} to="/channels/$channelId/discord" params={{ channelId }}>
-              <Send aria-hidden />{t('discord.shareOne')}
+            <Link className={buttonVariants({ variant: 'secondary' })} aria-label={t('discord.shareOne')} title={t('discord.shareOne')} to="/channels/$channelId/discord" params={{ channelId }}>
+              <DiscordIcon />
             </Link>
           </Dialog.Close>
         ))}

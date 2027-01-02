@@ -239,7 +239,7 @@
 
 /* The dialog: as large as the whole image (4:5) allows in this window, which is never cut, with the buttons under it. */
 .summary-dialog {
-  width: min(100% - 2rem, clamp(32rem, (100dvh - 13rem) * 0.8 + 2.5rem, 40rem));
+  width: min(100% - 2rem, clamp(24rem, (100dvh - 13rem) * 0.8 + 2.5rem, 40rem));
 }
 
 .summary-frame {
@@ -254,14 +254,6 @@
   }
 
   .summary-frame {
-    max-height: calc(100dvh - 9rem);
-  }
-
-  .summary-invite {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    max-height: calc(100dvh - 10.75rem);
   }
 }

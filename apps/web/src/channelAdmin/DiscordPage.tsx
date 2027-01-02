@@ -19,7 +19,7 @@ import { PageHeader } from '../ui/layout';
 import { ErrorMessage, explainError } from '../ui/messages';
 import { FormSkeleton, TableSkeleton } from '../ui/Skeleton';
 import { Toggle } from '../ui/Switch';
-import { Field, Input } from '../ui/form';
+import { Checkbox, Field, Input } from '../ui/form';
 import { Select } from '../ui/Select';
 import { GuideLink } from '../docs/GuideLink';
 import { useToast } from '../ui/Toast';
@@ -125,7 +125,12 @@ const Announcements = ({ discord, saving, onSave }: { discord: Discord; saving: 
           <ChannelChoice channels={channels} value={summaryChannelId} label={t('discord.summaryChannel')} onChange={(id) => onSave({ summaryChannelId: id })} />
         </Row>
         {shareSummary && (
-          <Row id="discord-quiet" label={t('discord.shareQuiet')} hint={t('discord.shareQuietHint')} checked={shareQuiet} disabled={saving} onChange={(checked) => onSave({ shareQuiet: checked })} />
+          <div className="flex flex-col">
+            <Checkbox checked={shareQuiet} disabled={saving} aria-describedby="discord-quiet-hint" onChange={(event) => onSave({ shareQuiet: event.target.checked })}>
+              {t('discord.shareQuiet')}
+            </Checkbox>
+            <span id="discord-quiet-hint" className="pl-[30px] text-xs leading-relaxed text-fg-muted">{t('discord.shareQuietHint')}</span>
+          </div>
         )}
       </div>
       <div className="flex flex-col gap-3 p-4">

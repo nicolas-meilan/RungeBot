@@ -21,6 +21,7 @@ const PODIUM = [
   { column: 2, color: '#7ee2a8', avatar: 52, block: 76 },
 ];
 const ROW_COLORS = { winner: '#fbbf77', requester: '#f28ad0', raids: '#7cc7ff' };
+const GOLD = '#f5c451';
 /** The color of each number. */
 export const NUMBER_COLORS = { subs: '#fbbf77', followers: '#7ee2a8', messages: '#a98bff', people: '#7cc4ff' };
 /** Where the four-pointed stars are: x, y, and size. */
@@ -258,6 +259,14 @@ export const drawStreamSummary = (
   };
   [texts.news, texts.activity].filter((parts) => parts.length).forEach((parts, index) => writeParts(parts, 324 + index * 60));
 
+  /** A picture of the podium: a part that moves in the panel. */
+  const person = (twitchId: string, name: string, center: number, y: number, radius: number, color: string) => {
+    // Whole pixels, so the part cut out of the image lands exactly on its place.
+    const side = Math.ceil(2 * radius + 14);
+    sprites.push({ x: Math.round(center - side / 2), y: Math.round(y - side / 2), width: side, height: side, round: true });
+    if (layer === 'all') avatar(twitchId, name, center, y, radius, color);
+  };
+
   const { winner, requester, raids, chatters } = summary;
   const rows = [
     ...(winner ? [{ ...texts.winner, twitchId: winner.twitchId, name: winner.name, color: ROW_COLORS.winner }] : []),
@@ -284,8 +293,10 @@ export const drawStreamSummary = (
     write(row.name, IMAGE_WIDTH - PADDING - 32, top + 68, { size: 42, weight: 800, align: 'right', width: 340 });
   });
 
-  let bottom = rows.length ? listTop - 30 : 1130;
-  if (chatters.length) {
+  const bottom = rows.length ? listTop - 30 : 1130;
+  // The middle of the room above the rows; of the whole image when there are none.
+  const middle = rows.length ? (400 + bottom) / 2 : IMAGE_HEIGHT / 2;
+  if (chatters.length > 1) {
     // The podium takes the room the list leaves: bigger on a day of only chat.
     const scale = Math.min(1.4, Math.max(0.4, (bottom - 475 - 120) / 340));
     chatters.forEach(({ twitchId, name, messages }, place) => {
@@ -300,28 +311,23 @@ export const drawStreamSummary = (
       write(String(place + 1), center, blockTop + (block * scale) / 2 + 22 * scale, { size: Math.round(64 * scale), weight: 800, color: COLORS.accent, align: 'center' });
       write(texts.messages(messages), center, blockTop - 20, { size: 26, color: COLORS.muted, align: 'center', width });
       write(name, center, blockTop - 60, { size: 36, weight: 700, align: 'center', width });
-      const y = blockTop - 112 - radius;
-      // Whole pixels, so the part cut out of the image lands exactly on its place.
-      const side = Math.ceil(2 * radius + 14);
-      sprites.push({ x: Math.round(center - side / 2), y: Math.round(y - side / 2), width: side, height: side, round: true });
-      if (layer === 'all') avatar(twitchId, name, center, y, radius, color);
+      person(twitchId, name, center, blockTop - 112 - radius, radius, color);
     });
+    context.fillStyle = COLORS.line;
+    context.fillRect(PADDING, bottom, IMAGE_WIDTH - 2 * PADDING, 2);
+  } else if (chatters.length) {
+    // One alone needs no podium: their picture, in gold, in the middle.
+    const [{ twitchId, name, messages }] = chatters;
+    // Between the numbers and the rows, with the name and the messages under the picture.
+    const radius = Math.min(150, Math.max(60, (bottom - 480 - 150) / 2));
+    const y = (480 + bottom - 130) / 2;
+    person(twitchId, name, IMAGE_WIDTH / 2, y, radius, GOLD);
+    write(name, IMAGE_WIDTH / 2, y + radius + 74, { size: 48, weight: 800, align: 'center' });
+    write(texts.messages(messages), IMAGE_WIDTH / 2, y + radius + 116, { size: 30, color: COLORS.muted, align: 'center' });
   } else {
-    // A podium that waits, and a word of cheer over it, both in the middle of the room there is.
-    const scale = Math.min(1, Math.max(0.4, (bottom - 400 - 220) / 200));
-    const base = Math.round((400 + bottom + 160 + 200 * scale) / 2);
-    bottom = base;
-    PODIUM.forEach(({ column, block }, place) => {
-      const x = PADDING + column * 319;
-      box(x, base - block * scale, 298, block * scale, [24, 24, 0, 0]);
-      write(String(place + 1), x + 149, base - (block * scale) / 2 + 20 * scale, { size: Math.round(56 * scale), weight: 800, color: COLORS.raised, align: 'center' });
-    });
-    const top = base - 200 * scale - 160;
-    write(texts.empty.title, IMAGE_WIDTH / 2, top + 60, { size: 68, weight: 800, color: COLORS.accent, align: 'center' });
-    write(texts.empty.detail, IMAGE_WIDTH / 2, top + 118, { size: 36, weight: 600, color: COLORS.muted, align: 'center' });
+    write(texts.empty.title, IMAGE_WIDTH / 2, middle, { size: 84, weight: 800, color: COLORS.accent, align: 'center' });
+    write(texts.empty.detail, IMAGE_WIDTH / 2, middle + 68, { size: 38, weight: 600, color: COLORS.muted, align: 'center' });
   }
-  context.fillStyle = COLORS.line;
-  context.fillRect(PADDING, bottom, IMAGE_WIDTH - 2 * PADDING, 2);
 
   write('rungebot.app', IMAGE_WIDTH - PADDING, 1290, { size: 26, color: COLORS.muted, align: 'right' });
   if (logo) context.drawImage(logo, IMAGE_WIDTH - PADDING - context.measureText('rungebot.app').width - 64, 1255, 52, 52);
