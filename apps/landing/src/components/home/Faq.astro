@@ -2,7 +2,7 @@
 /* Questions, at the end of the home: an intro with help on the left, an accordion (one open at a time) on the right. */
 import { ABOUT } from '@panel/about';
 import type { Messages } from '../../i18n/types';
-import { guideUrl, toLocale } from '../../i18n';
+import { guidePageUrl, guideUrl, toLocale } from '../../i18n';
 import DiscordIcon from '../DiscordIcon.astro';
 import GitHubIcon from '../GitHubIcon.astro';
 import Icon from '../Icon.astro';
@@ -14,7 +14,8 @@ interface Props {
 
 const { t } = Astro.props;
 const f = t.faq;
-const guide = guideUrl(toLocale(Astro.currentLocale));
+const locale = toLocale(Astro.currentLocale);
+const guide = guideUrl(locale);
 ---
 
 <section class="wrap band faq-section" id="faq" aria-labelledby="faq-title">
@@ -40,7 +41,7 @@ const guide = guideUrl(toLocale(Astro.currentLocale));
           <span class="flex-1">{item.question}</span>
           <span class="faq-toggle" aria-hidden="true"><Icon name="plus" size={14} /></span>
         </summary>
-        <p>{item.answer}</p>
+        <p>{item.answer}{item.link && <> <a href={guidePageUrl(locale, item.link.page)}>{item.link.text} →</a></>}</p>
       </details>
     ))}
   </div>
