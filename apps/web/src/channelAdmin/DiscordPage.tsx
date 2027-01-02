@@ -1,7 +1,7 @@
 import { discordSchema, MAX_WINNER_MESSAGE_LENGTH, type Discord, type SaveDiscord } from '@runge-bot/contracts/discord';
 import { commandSchema } from '@runge-bot/contracts/channels';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight, Hash, MessageSquare, Send, SquareTerminal, Zap } from 'lucide-react';
+import { Hash, Send, SquareTerminal, Zap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { currentLanguage } from '../i18n';
@@ -18,7 +18,7 @@ import { ConfirmButton } from '../ui/ConfirmButton';
 import { PageHeader } from '../ui/layout';
 import { ErrorMessage, explainError } from '../ui/messages';
 import { FormSkeleton, TableSkeleton } from '../ui/Skeleton';
-import { Switch } from '../ui/Switch';
+import { Toggle } from '../ui/Switch';
 import { Field, Input } from '../ui/form';
 import { Select } from '../ui/Select';
 import { GuideLink } from '../docs/GuideLink';
@@ -32,23 +32,24 @@ const TONES = {
   event: { card: 'border-sky-400/30 bg-sky-400/5 hover:border-sky-400/60', text: 'text-sky-400' },
 };
 
+/** Two short lines, so that many of them still fit: the kind is its color and its icon. */
 const UseBody = ({ kind, name, message, channelName }: { kind: keyof typeof TONES; name: string; message: string; channelName?: string }) => {
   const { t } = useTranslation();
   const Icon = kind === 'command' ? SquareTerminal : Zap;
   return (
     <>
-      <span className={cn('flex items-center justify-between text-xs font-bold', TONES[kind].text)}>
-        <span className="flex items-center gap-1.5"><Icon className="size-4" aria-hidden />{t(`discord.kinds.${kind}`)}</span>
-        <ChevronRight className="size-4 text-fg-muted" aria-hidden />
+      <span className="flex items-center gap-2">
+        <Icon className={cn('size-4 shrink-0', TONES[kind].text)} aria-hidden />
+        <span className="sr-only">{t(`discord.kinds.${kind}`)}</span>
+        <strong className={cn('min-w-0 flex-1 truncate text-sm text-fg', kind === 'command' && 'font-mono')}>{name}</strong>
+        {channelName && <span className="flex max-w-1/2 items-center gap-0.5 text-xs font-semibold text-fg-soft"><Hash className="size-3 shrink-0" aria-hidden /><span className="truncate">{channelName}</span></span>}
       </span>
-      <strong className={cn('truncate text-[15px] text-fg', kind === 'command' && 'font-mono')}>{name}</strong>
       <span className="truncate text-xs text-fg-muted">{message}</span>
-      {channelName && <span className="flex items-center gap-1 text-xs font-semibold text-fg-soft"><Hash className="size-3" aria-hidden />{channelName}</span>}
     </>
   );
 };
 
-const cardClass = (kind: keyof typeof TONES) => cn('flex min-w-0 flex-col gap-2 rounded-xl border p-4 no-underline transition-colors', TONES[kind].card);
+const cardClass = (kind: keyof typeof TONES) => cn('flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2 no-underline transition-colors', TONES[kind].card);
 
 /** The commands and events that post in Discord, only to see them and go to edit one. */
 const Uses = ({ channelId, channels }: { channelId: string; channels: { id: number; name: string }[] }) => {
@@ -63,7 +64,7 @@ const Uses = ({ channelId, channels }: { channelId: string; channels: { id: numb
   if (failure) return <ErrorMessage error={failure} />;
   if (!usedCommands.length && !usedEvents.length) return <p className="m-0 text-sm text-fg-muted">{t('discord.noUses')}</p>;
   return (
-    <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('discord.uses')}>
+    <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('discord.uses')}>
       {usedCommands.map(({ id, aliases, definition }) => (
         <li key={id} className="contents">
           <Link className={cardClass('command')} to="/channels/$channelId/commands/$alias" params={{ channelId, alias: aliases[0]! }}>
@@ -95,6 +96,22 @@ const ChannelChoice = ({ channels, value, label, onChange }: {
   );
 };
 
+/** One thing that is posted on its own: what it is, then where, and its switch at the end, all in line. */
+const Row = ({ id, label, hint, checked, disabled, onChange, children }: {
+  id: string; label: string; hint: string; checked: boolean; disabled: boolean; onChange: (checked: boolean) => void; children: ReactNode;
+}) => (
+  <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+    <div className="flex min-w-60 flex-1 flex-col gap-1">
+      <label htmlFor={id} className="cursor-pointer text-sm font-medium text-fg">{label}</label>
+      <span id={`${id}-hint`} className="text-xs leading-relaxed text-fg-muted">{hint}</span>
+    </div>
+    <div className="ml-auto flex items-center gap-4">
+      {children}
+      <Toggle id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} aria-describedby={`${id}-hint`} />
+    </div>
+  </div>
+);
+
 /** What is posted on its own: the summary of each stream and the winner of each giveaway, each in its channel. */
 const Announcements = ({ discord, saving, onSave }: { discord: Discord; saving: boolean; onSave: (body: SaveDiscord) => void }) => {
   const { t } = useTranslation();
@@ -103,19 +120,15 @@ const Announcements = ({ discord, saving, onSave }: { discord: Discord; saving: 
   const nameOf = (id?: number) => (channels.find((each) => each.id === id) ?? channels[0])?.name ?? '';
   return (
     <div className="flex flex-col divide-y divide-line rounded-xl border border-line">
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="min-w-60 flex-1">
-          <Switch id="discord-summary" label={t('discord.shareSummary')} hint={t('discord.shareSummaryHint', { name: nameOf(summaryChannelId) })} checked={shareSummary} disabled={saving} onCheckedChange={(checked) => onSave({ shareSummary: checked })} />
-        </div>
-        <ChannelChoice channels={channels} value={summaryChannelId} label={t('discord.summaryChannel')} onChange={(id) => onSave({ summaryChannelId: id })} />
+      <div className="p-4">
+        <Row id="discord-summary" label={t('discord.shareSummary')} hint={t('discord.shareSummaryHint', { name: nameOf(summaryChannelId) })} checked={shareSummary} disabled={saving} onChange={(checked) => onSave({ shareSummary: checked })}>
+          <ChannelChoice channels={channels} value={summaryChannelId} label={t('discord.summaryChannel')} onChange={(id) => onSave({ summaryChannelId: id })} />
+        </Row>
       </div>
       <div className="flex flex-col gap-3 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-60 flex-1">
-            <Switch id="discord-winners" label={t('discord.shareWinners')} hint={t('discord.shareWinnersHint', { name: nameOf(winnerChannelId) })} checked={shareWinners} disabled={saving} onCheckedChange={(checked) => onSave({ shareWinners: checked })} />
-          </div>
+        <Row id="discord-winners" label={t('discord.shareWinners')} hint={t('discord.shareWinnersHint', { name: nameOf(winnerChannelId) })} checked={shareWinners} disabled={saving} onChange={(checked) => onSave({ shareWinners: checked })}>
           <ChannelChoice channels={channels} value={winnerChannelId} label={t('discord.winnerChannel')} onChange={(id) => onSave({ winnerChannelId: id })} />
-        </div>
+        </Row>
         {shareWinners && (
           <Field label={t('discord.winnerMessage')} htmlFor="discord-winner-message" hint={t('discord.winnerMessageHint')}>
             <Input
@@ -142,15 +155,6 @@ const Banner = ({ title, text, action }: { title: string; text: string; action?:
     {action}
   </div>
 );
-
-const Node = ({ label, className, children }: { label: string; className: string; children: ReactNode }) => (
-  <div className="flex flex-col items-center gap-1.5">
-    <span className={cn('grid size-13 place-items-center rounded-2xl text-xl font-bold', className)}>{children}</span>
-    <span className="text-xs text-fg-muted">{label}</span>
-  </div>
-);
-
-const wire = <span className="mb-5 flex-1 border-t-2 border-dashed border-line-strong" aria-hidden />;
 
 export const DiscordPage = () => {
   const { t } = useTranslation();
@@ -182,27 +186,25 @@ export const DiscordPage = () => {
       {discord.data && (
         <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
           {channels.length === 0 ? (
-            <>
-              <Banner title={t('discord.title')} text={t('discord.intro')} />
-              <div className="flex max-w-xl flex-col gap-5 p-5 sm:p-6">
-                <div className="flex items-center gap-3">
-                  <Node label={t('discord.yourStream')} className="bg-twitch/15 text-twitch"><Zap aria-hidden /></Node>
-                  {wire}
-                  <Node label="RungeBot" className="bg-accent-soft text-accent">R</Node>
-                  {wire}
-                  <Node label={t('discord.yourDiscord')} className="bg-sky-400/15 text-sky-400"><MessageSquare aria-hidden /></Node>
+            <div className="grid md:grid-cols-2">
+              <div className="flex flex-col justify-center gap-4 border-b border-line bg-linear-to-br from-accent/25 to-sky-400/10 p-5 sm:p-6 md:border-r md:border-b-0">
+                <div>
+                  <h2 className="m-0 text-lg font-semibold text-fg">{t('discord.title')}</h2>
+                  <p className="mt-1 mb-0 text-sm text-fg-soft">{t('discord.intro')}</p>
                 </div>
-                <ol className="m-0 flex list-none flex-col gap-2 p-0">
+                <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
                   {(['open', 'copy', 'paste'] as const).map((step, index) => (
-                    <li key={step} className="flex items-center gap-3 text-sm text-fg-soft">
+                    <li key={step} className="flex items-start gap-3 text-sm text-fg-soft">
                       <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent">{index + 1}</span>
-                      {t(`discord.steps.${step}`)}
+                      <span className="pt-0.5">{t(`discord.steps.${step}`)}</span>
                     </li>
                   ))}
                 </ol>
+              </div>
+              <div className="p-5 sm:p-6">
                 <ConnectDiscordForm channelId={channel.id} />
               </div>
-            </>
+            </div>
           ) : (
             <>
               <Banner
@@ -211,20 +213,23 @@ export const DiscordPage = () => {
                 action={<Button variant="primary" onClick={() => void test()}><Send aria-hidden />{t('discord.test')}</Button>}
               />
               <div className="flex flex-col gap-5 p-5 sm:p-6">
-                <div className="flex flex-wrap items-center gap-3">
-                  {channels.map(({ id, name }) => (
-                    <span key={id} className="inline-flex items-center gap-2 rounded-lg border border-line-strong bg-raised py-1 pr-1 pl-3 text-sm font-semibold text-fg">
-                      <span className="size-2 rounded-full bg-ok-dot" aria-hidden />
-                      <Hash className="size-3.5 text-fg-muted" aria-hidden />{name}
-                      <ConfirmButton
-                        iconOnly
-                        label={t('discord.removeLabel', { name })}
-                        question={t('discord.removeQuestion', { name })}
-                        pending={write.isPending}
-                        onConfirm={() => write.mutate({ path: channelPath(channel.id, 'discord', 'channels', String(id)), method: 'DELETE' }, { onError: failed })}
-                      />
-                    </span>
-                  ))}
+                <div className="flex flex-col items-start gap-3">
+                  <ul className="m-0 grid w-full list-none grid-cols-2 gap-2 p-0 lg:grid-cols-3">
+                    {channels.map(({ id, name }) => (
+                      <li key={id} className="flex min-w-0 items-center gap-2 rounded-lg border border-line-strong bg-raised py-0.5 pr-0.5 pl-3 text-sm font-semibold text-fg">
+                        <span className="size-2 shrink-0 rounded-full bg-ok-dot" aria-hidden />
+                        <Hash className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
+                        <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
+                        <ConfirmButton
+                          iconOnly
+                          label={t('discord.removeLabel', { name })}
+                          question={t('discord.removeQuestion', { name })}
+                          pending={write.isPending}
+                          onConfirm={() => write.mutate({ path: channelPath(channel.id, 'discord', 'channels', String(id)), method: 'DELETE' }, { onError: failed })}
+                        />
+                      </li>
+                    ))}
+                  </ul>
                   <AddDiscordChannel channelId={channel.id} label={t('discord.newChannel')} />
                 </div>
                 <Announcements discord={discord.data} saving={write.isPending} onSave={save} />

@@ -19,8 +19,6 @@ export const en = {
   discord: {
     title: 'Connect your Discord',
     intro: 'RungeBot posts your commands, events, and the stream summary in the channels you choose.',
-    yourStream: 'Your stream',
-    yourDiscord: 'Your Discord',
     steps: {
       open: 'In Discord, open the channel settings, then Integrations and Webhooks.',
       copy: 'Create a webhook and copy its URL.',
@@ -33,7 +31,7 @@ export const en = {
     urlHint: 'Anyone with this URL can post in your channel: do not show it on stream.',
     connect: 'Connect',
     connected: 'Discord connected',
-    connectedText: 'Turn on "Also send to Discord" in a command or an event.',
+    connectedText: 'Turn on "Send to Discord" in a command or an event.',
     test: 'Send test',
     testMessage: 'RungeBot is connected to this channel.',
     testSent: 'Test sent',
@@ -56,7 +54,7 @@ export const en = {
       command: 'Command',
       event: 'Event',
     },
-    also: 'Also send to Discord',
+    also: 'Send to Discord',
     message: 'Discord message',
     messageHint: 'Empty: the same as the chat. @everyone and @here written here notify.',
     summaryMessage: 'This was the stream',

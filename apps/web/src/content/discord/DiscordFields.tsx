@@ -14,7 +14,7 @@ import { AddDiscordChannel } from './AddDiscordChannel';
 import { useDiscord, type DiscordForm } from './useDiscord';
 
 /**
- * "Also send to Discord" of a command or an event, with its own message and channel. Nothing shows until a
+ * "Send to Discord" of a command or an event, with its own message and channel. Nothing shows until a
  * Discord channel is connected.
  */
 export const DiscordFields = ({ form, onChange, contexts, eventVariables, preview }: {

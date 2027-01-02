@@ -102,7 +102,7 @@ export const en: Messages = {
         title: 'Your Twitch stream, in your Discord too',
         guide: 'How to connect it to Discord',
         text: 'RungeBot posts in your Discord when you go live, your clips, whatever you choose from your commands and events, and the picture with the stream summary. No bot to invite: you paste a link from your channel.',
-        ticks: ['Any command or event can post there too, with its own message', 'The stream summary goes out by itself when you finish'],
+        ticks: ['Any command or event can post there, with its own message', 'The stream summary goes out by itself when you finish'],
         channel: 'stream',
         live: '@everyone 🔴 I am live! Road to Diamond (VALORANT)',
         clip: '🎬 New clip by MateoGG: clips.twitch.tv/…',

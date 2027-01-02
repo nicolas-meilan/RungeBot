@@ -1435,7 +1435,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           'Primero conecta tu canal en **Ajustes → Discord**: la [guía de Discord](/docs/discord#connect) dice de dónde sacar el enlace.',
-          'El comando es el `!clip` que ya viene listo ([receta](/docs/recipes/clip)): edítalo, abre **Avanzado**, marca **Enviar también a Discord** y escribe el mensaje.',
+          'El comando es el `!clip` que ya viene listo ([receta](/docs/recipes/clip)): edítalo, abre **Avanzado**, marca **Enviar a Discord** y escribe el mensaje.',
           'El mensaje sale con `{delay=(...)}` para que llegue junto con el link, cuando el clip ya se puede ver. A Discord no va el aviso de que se está creando.',
         ],
       },
@@ -1454,7 +1454,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           'Connect your channel first in **Settings → Discord**: the [Discord guide](/docs/discord#connect) says where to get the link.',
-          'The command is the `!clip` that comes ready ([recipe](/docs/recipes/clip)): edit it, open **Advanced**, check **Also send to Discord**, and write the message.',
+          'The command is the `!clip` that comes ready ([recipe](/docs/recipes/clip)): edit it, open **Advanced**, check **Send to Discord**, and write the message.',
           'The message goes out with `{delay=(...)}` so it arrives with the link, once the clip can be watched. The notice that it is being made does not go to Discord.',
         ],
       },
@@ -1476,7 +1476,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           'Primero conecta tu canal en **Ajustes → Discord**: la [guía de Discord](/docs/discord#connect) dice de dónde sacar el enlace.',
-          'En **Eventos**, en **Stream online**, marca **Enviar también a Discord**. El chat de Twitch recibe la acción y Discord tu mensaje.',
+          'En **Eventos**, en **Stream online**, marca **Enviar a Discord**. El chat de Twitch recibe la acción y Discord tu mensaje.',
           '`@everyone` avisa a todo tu servidor. Quítalo, o usa `@here`, si prefieres molestar menos.',
           '`{DATA.title}` y `{DATA.category_name}` son el título y la categoría que tiene tu canal al empezar.',
         ],
@@ -1495,7 +1495,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           'Connect your channel first in **Settings → Discord**: the [Discord guide](/docs/discord#connect) says where to get the link.',
-          'In **Events**, under **Stream online**, check **Also send to Discord**. Twitch chat gets the action and Discord your message.',
+          'In **Events**, under **Stream online**, check **Send to Discord**. Twitch chat gets the action and Discord your message.',
           '`@everyone` notifies your whole server. Remove it, or use `@here`, to be quieter.',
           '`{DATA.title}` and `{DATA.category_name}` are the title and category your channel has when it starts.',
         ],

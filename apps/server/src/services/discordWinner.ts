@@ -1,6 +1,8 @@
+import { getPanelDir } from '@runge-bot/config/paths';
 import type { Giveaway } from '@runge-bot/core/domain/giveaway';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import logger from '@runge-bot/core/utils/logger';
+import path from 'node:path';
 import type { BattleCatalog } from './battleCatalog';
 import { postDiscordMessage, postDiscordPicture } from './discord';
 import { drawWinnerPicture } from './winnerPicture';
@@ -52,7 +54,7 @@ export const createWinnerAnnouncer = ({ repos, battles, countPeople }: {
     const background = thumbnail ? await download(thumbnail) : null;
     const picture = background && await drawWinnerPicture({
       battle: background, avatar: finalist.avatarUrl ? await download(finalist.avatarUrl) : null,
-      name: finalist.name, heading: TEXTS[language].heading, prize,
+      name: finalist.name, heading: TEXTS[language].heading, prize, logo: path.join(getPanelDir(), 'logo.png'),
     }).catch((error: unknown) => {
       logger.warn(`Could not draw the winner of a giveaway: ${error instanceof Error ? error.message : 'unknown error'}`);
       return null;

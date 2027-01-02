@@ -236,3 +236,46 @@
     transform: translate(3px, -7px) scale(1.2);
   }
 }
+
+/* The dialog: as large as the whole image (4:5) allows in this window, which is never cut. */
+.summary-dialog {
+  width: min(100% - 2rem, clamp(26rem, (100dvh - 13rem) * 0.8 + 2.5rem, 40rem));
+}
+
+.summary-frame {
+  max-height: calc(100dvh - 13rem);
+}
+
+/* A short and wide window, like the app at its smallest: the image takes all the height, the rest goes beside it. */
+@media (max-height: 48rem) and (min-width: 48rem) {
+  .summary-dialog {
+    width: calc((100dvh - 4.5rem) * 0.8 + 19.75rem + 2px);
+  }
+
+  .summary-layout {
+    display: grid;
+    grid-template-columns: auto 16rem;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 1.25rem;
+  }
+
+  .summary-frame {
+    grid-area: 1 / 1 / 4 / 2;
+    width: calc((100dvh - 4.5rem) * 0.8);
+    max-height: none;
+  }
+
+  .summary-head {
+    grid-area: 1 / 2;
+  }
+
+  .summary-invite {
+    grid-area: 2 / 2;
+  }
+
+  .summary-actions {
+    grid-area: 3 / 2;
+    grid-template-columns: 1fr;
+    align-self: end;
+  }
+}

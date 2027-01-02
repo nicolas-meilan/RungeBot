@@ -102,7 +102,7 @@ export const es: Messages = {
         title: 'Tu stream de Twitch, también en tu Discord',
         guide: 'Cómo conectarlo con Discord',
         text: 'RungeBot publica en tu Discord cuando empiezas stream, tus clips, lo que elijas de tus comandos y eventos, y la imagen con el resumen. Sin invitar ningún bot: pegas un enlace de tu canal.',
-        ticks: ['Cualquier comando o evento puede publicar ahí también, con su propio mensaje', 'El resumen del stream sale solo cuando terminas'],
+        ticks: ['Cualquier comando o evento puede publicar ahí, con su propio mensaje', 'El resumen del stream sale solo cuando terminas'],
         channel: 'stream',
         live: '@everyone 🔴 ¡Estoy en vivo! Subiendo a Diamante (VALORANT)',
         clip: '🎬 Clip nuevo de MateoGG: clips.twitch.tv/…',

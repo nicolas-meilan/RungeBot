@@ -91,7 +91,7 @@ describe('the winner of a giveaway', () => {
   it('is drawn over the picture of the battle', async () => {
     const { createCanvas } = await import('@napi-rs/canvas');
     const battle = await createCanvas(480, 270).encode('png');
-    const picture = await drawWinnerPicture({ battle, avatar: null, name: 'Viewer', heading: 'Winner', prize: 'Key' });
+    const picture = await drawWinnerPicture({ battle, avatar: null, name: 'Viewer', heading: 'Winner', logo: 'nowhere.png', prize: 'Key' });
     expect(picture.subarray(1, 4).toString()).toBe('PNG');
   });
 });

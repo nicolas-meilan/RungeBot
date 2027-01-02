@@ -257,21 +257,21 @@ const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; cha
   );
 
   return (
-    <>
-      <div className="flex items-start justify-between gap-3">
+    <div className="summary-layout">
+      <div className="summary-head flex items-start justify-between gap-3">
         <Dialog.Title className="m-0 text-lg font-semibold text-fg">{t('streamSummary.greeting')}</Dialog.Title>
         <Dialog.Close asChild><Button variant="ghost" size="iconSm" aria-label={t('common.close')}><X aria-hidden /></Button></Dialog.Close>
       </div>
-      <Dialog.Description className="mt-1 mb-3 text-sm text-fg-muted">
+      <Dialog.Description className="summary-invite mt-1 mb-3 text-sm text-fg-muted">
         {t('streamSummary.invite')}
         {total > 1 && <span className="tabular-nums"> · {t('streamSummary.position', { position: total - at, total })}</span>}
       </Dialog.Description>
-      <div className="relative aspect-[4/5] w-full">
+      <div className="summary-frame relative aspect-[4/5] w-full">
         {drawn ? <Picture drawn={drawn} /> : !query.isError && <PictureSkeleton />}
         {arrow(true)}
         {arrow(false)}
       </div>
-      <div className={cn('sticky -bottom-5 z-20 -mx-5 mt-2 -mb-5 grid gap-2 bg-surface px-5 py-3', showShare ? 'sm:grid-cols-3' : 'grid-cols-2')}>
+      <div className={cn('summary-actions mt-3 grid gap-2', showShare ? 'sm:grid-cols-3' : 'grid-cols-2')}>
         <Button variant="primary" disabled={!drawn || !summary} onClick={save}>
           <Download aria-hidden />{t('streamSummary.save')}
         </Button>
@@ -290,7 +290,7 @@ const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; cha
           </Dialog.Close>
         ))}
       </div>
-    </>
+    </div>
   );
 };
 
@@ -350,7 +350,7 @@ const Summary = ({ channelId, channelName, children }: { channelId: string; chan
       <Dialog.Root open={open !== false} onOpenChange={(next) => { if (!next) setOpen(false); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />
-          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100%-2rem)] w-[min(calc(100%-2rem),clamp(26rem,calc((100dvh_-_13rem)*0.8_+_2.5rem),40rem))] [@media(max-width:64rem)_and_(max-height:48rem)]:w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-pop outline-none">
+          <Dialog.Content className="summary-dialog fixed top-1/2 left-1/2 z-50 max-h-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-pop outline-none">
             {open && <SummaryViewer channelId={channelId} channelName={channelName} how={open} />}
           </Dialog.Content>
         </Dialog.Portal>

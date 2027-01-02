@@ -21,8 +21,6 @@ export const es: Translation = {
   discord: {
     title: 'Conectá tu Discord',
     intro: 'RungeBot publica tus comandos, eventos y el resumen del stream en los canales que elijas.',
-    yourStream: 'Tu stream',
-    yourDiscord: 'Tu Discord',
     steps: {
       open: 'En Discord, abrí los ajustes del canal, después Integraciones y Webhooks.',
       copy: 'Creá un webhook y copiá su URL.',
@@ -35,7 +33,7 @@ export const es: Translation = {
     urlHint: 'Con esta URL cualquiera puede publicar en tu canal: no la muestres en stream.',
     connect: 'Conectar',
     connected: 'Discord conectado',
-    connectedText: 'Marcá "Enviar también a Discord" en un comando o un evento.',
+    connectedText: 'Marcá "Enviar a Discord" en un comando o un evento.',
     test: 'Enviar prueba',
     testMessage: 'RungeBot está conectado a este canal.',
     testSent: 'Prueba enviada',
@@ -58,7 +56,7 @@ export const es: Translation = {
       command: 'Comando',
       event: 'Evento',
     },
-    also: 'Enviar también a Discord',
+    also: 'Enviar a Discord',
     message: 'Mensaje en Discord',
     messageHint: 'Vacío: lo mismo que el chat. @everyone y @here escritos acá avisan.',
     summaryMessage: 'Así fue el stream',

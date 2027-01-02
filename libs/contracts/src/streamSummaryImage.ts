@@ -148,7 +148,10 @@ export const drawStreamSummary = (
     let fitted = size;
     do context.font = font(weight, fitted);
     while (context.measureText(text).width > width && --fitted > size * 0.6);
-    context.fillText(text, x, y, width);
+    // Far too long even at its smallest: cut, instead of squeezing the letters until they cannot be read.
+    let shown = text;
+    for (let end = text.length - 1; context.measureText(shown).width > width * 1.3 && end > 0; end -= 1) shown = `${text.slice(0, end).trimEnd()}…`;
+    context.fillText(shown, x, y, width);
   };
   const path = (x: number, y: number, width: number, height: number, radius: number | number[]) => {
     context.beginPath();
