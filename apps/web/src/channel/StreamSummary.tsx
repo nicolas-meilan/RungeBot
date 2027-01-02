@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Copy, Download, Image as ImageIcon, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, X } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { streamSummarySchema, type StreamSummary } from '@runge-bot/contracts/streamSummary';
@@ -12,7 +12,9 @@ import i18n from '../i18n';
 import { trackPanelEvent, usePanelTelemetryActive } from '../telemetry/telemetryClient';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
+import { Skeleton } from '../ui/Skeleton';
 import goldLogo from './goldLogo.png';
+import trophy from './trophy.png';
 import { useChannelStatus } from './useChannelStatus';
 import './streamSummary.css';
 import { drawStreamSummary, IMAGE_HEIGHT, IMAGE_WIDTH, loadSummaryImages, NUMBER_COLORS, summarySky, type NameSpot, type Sprite, type SummaryTexts, type TextPart } from './streamSummaryImage';
@@ -122,9 +124,12 @@ const place = ({ x, y, width, height }: Sprite) => ({
   left: percent(x, IMAGE_WIDTH), top: percent(y, IMAGE_HEIGHT), width: percent(width, IMAGE_WIDTH), height: percent(height, IMAGE_HEIGHT),
 });
 
-/** A profile picture of the podium: under the mouse it turns into a gold coin with the logo on its back. */
-const Coin = ({ sprite, picture }: { sprite: Sprite; picture: string }) => (
-  <div className="summary-coin" style={place(sprite)}>
+/** The metal of each place of the podium, first to third. */
+const METALS = ['summary-coin-gold', 'summary-coin-silver', 'summary-coin-bronze'];
+
+/** A profile picture of the podium: under the mouse it turns into a coin of its metal, with the logo on its back. */
+const Coin = ({ sprite, picture, metal }: { sprite: Sprite; picture: string; metal: string }) => (
+  <div className={cn('summary-coin', metal)} style={place(sprite)}>
     <span className="summary-coin-glow" />
     <div className="summary-coin-body">
       {[-3, -2, -1, 0, 1, 2, 3].map((depth) => <span key={depth} className="summary-coin-edge" style={{ transform: `translateZ(${depth}px)` }} />)}
@@ -155,7 +160,7 @@ const Picture = ({ drawn }: { drawn: Drawn }) => {
       {drawn.name && (
         <div className="summary-name-layer">
           <span
-            className="summary-name"
+            className="summary-name summary-shine"
             style={{
               left: percent(drawn.name.x, IMAGE_WIDTH),
               // The top of a line as tall as the letters, from their baseline.
@@ -167,9 +172,29 @@ const Picture = ({ drawn }: { drawn: Drawn }) => {
           </span>
         </div>
       )}
+      {/* The round ones are drawn in the order of the podium. */}
       {drawn.sprites.map((sprite) => (sprite.round
-        ? <Coin key={`${sprite.x}:${sprite.y}`} sprite={sprite} picture={sprite.url} />
+        ? <Coin key={`${sprite.x}:${sprite.y}`} sprite={sprite} picture={sprite.url} metal={METALS[drawn.sprites.filter((other) => other.round).indexOf(sprite)]} />
         : <img key={`${sprite.x}:${sprite.y}`} src={sprite.url} alt="" className="summary-row" style={place(sprite)} />))}
+    </div>
+  );
+};
+
+/** The shape of the image while it is asked for and drawn. */
+const PictureSkeleton = () => {
+  const { t } = useTranslation();
+  return (
+    <div role="status" className="mx-auto flex aspect-[4/5] h-full flex-col overflow-hidden rounded-xl border border-line-strong p-[6%]">
+      <span className="sr-only">{t('common.loading')}</span>
+      <Skeleton className="h-[3%] w-1/3" />
+      <Skeleton className="mt-[4%] h-[6%] w-3/4" />
+      <Skeleton className="mt-[3%] h-[6%] w-1/2" />
+      <div className="mt-auto mb-[5%] flex h-[30%] items-end gap-[3%]">
+        <Skeleton className="h-2/3 flex-1" />
+        <Skeleton className="h-full flex-1" />
+        <Skeleton className="h-1/2 flex-1" />
+      </div>
+      {[0, 1, 2].map((row) => <Skeleton key={row} className="mt-[2%] h-[7%] w-full rounded-lg" />)}
     </div>
   );
 };
@@ -263,7 +288,7 @@ const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; cha
         {total > 1 && <span className="tabular-nums"> · {t('streamSummary.position', { position: total - at, total })}</span>}
       </Dialog.Description>
       <div className="relative aspect-[4/5] max-h-[62vh] w-full">
-        {drawn && <Picture drawn={drawn} />}
+        {drawn ? <Picture drawn={drawn} /> : !query.isError && <PictureSkeleton />}
         {arrow(true)}
         {arrow(false)}
       </div>
@@ -354,21 +379,38 @@ export const StreamSummaryProvider = ({ channel, children }: {
     : <>{children}</>
 );
 
-/** A line on top of the home when the last stream ended: it opens the image to share. */
+/** Where the stars of the home's card are, as percentages of it, and their size in pixels. */
+const CARD_STARS = [[9, 20, 3], [33, 12, 2], [46, 24, 3], [66, 78, 4], [68, 18, 2], [79, 30, 3], [87, 68, 2], [94, 22, 3]];
+
+/** A card on top of the home when the last stream ended: the whole of it opens the image to share. */
 export const StreamSummaryNotice = ({ channelId }: { channelId: string }) => {
   const { t } = useTranslation();
   const open = useContext(OpenSummary);
   const summary = useLastStream(channelId).data?.summary;
   if (!summary) return null;
-  const length = streamLength(minutesOf(summary));
-  const winner = summary.winner?.name;
   return (
-    <section aria-label={t('streamSummary.title')} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-accent/35 bg-accent-soft px-4 py-3">
-      <ImageIcon className="size-5 shrink-0 text-accent" aria-hidden />
-      <p className="m-0 min-w-0 flex-[1_1_16rem] text-sm text-fg-soft">
-        <strong className="text-fg">{t('streamSummary.last')}</strong> {winner ? t('streamSummary.lineWinner', { length, winner }) : t('streamSummary.line', { length })}
-      </p>
-      <Button size="sm" variant="primary" onClick={open}>{t('streamSummary.open')}</Button>
+    <section aria-label={t('streamSummary.title')}>
+      <button
+        type="button"
+        onClick={open}
+        className="summary-card relative flex w-full cursor-pointer items-center gap-4 overflow-hidden rounded-xl border border-accent/45 px-4 py-3 text-left shadow-[0_14px_36px_-16px] shadow-accent/70 transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-accent motion-reduce:transition-none"
+      >
+        {CARD_STARS.map(([x, y, size]) => (
+          <span
+            key={x}
+            className="summary-star"
+            style={{ left: `${x}%`, top: `${y}%`, width: size }}
+            aria-hidden
+          />
+        ))}
+        {/* A picture, so it looks the same everywhere: each system draws its own emoji. */}
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/15" aria-hidden><img src={trophy} alt="" className="size-7" /></span>
+        <span className="min-w-0 flex-1">
+          <strong className="summary-shine block w-fit text-[15px]">{t('streamSummary.cardTitle')}</strong>
+          <span className="block text-sm text-fg-muted">{t('streamSummary.cardText', { length: streamLength(minutesOf(summary)) })}</span>
+        </span>
+        <ChevronRight className="size-6 shrink-0 text-accent" aria-hidden />
+      </button>
     </section>
   );
 };

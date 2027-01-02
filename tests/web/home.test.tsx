@@ -401,9 +401,10 @@ describe('the summary of the last stream', () => {
   it('offers the image of a stream that just ended, without opening it yet', async () => {
     ended(Date.now());
     const line = await screen.findByRole('region', { name: 'Stream summary' });
-    expect(line.textContent).toContain('Your last stream: 3 h 12 min, mati won.');
+    expect(line.textContent).toContain('Your stream lasted 3 h 12 min.');
+    expect(line.textContent).not.toContain('mati');
     expect(screen.queryByRole('dialog')).toBeNull();
-    await userEvent.click(within(line).getByRole('button', { name: 'See summary' }));
+    await userEvent.click(within(line).getByRole('button', { name: /Your recap is ready/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Nice stream! Here is how it went' });
     expect(within(dialog).getByRole('button', { name: 'Save image' })).toBeTruthy();
     expect((await within(dialog).findByRole('button', { name: 'Older stream' })).hasAttribute('disabled')).toBe(false);
