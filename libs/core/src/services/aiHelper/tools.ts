@@ -511,7 +511,8 @@ const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): P
     uses: effects.commands,
     command: { ...command, allowedRoles: (command.allowedRoles ?? [UserRole.BASIC]) as UserRole[] },
     save: () => (saved
-      ? services.commands.updateCommand(id, saved.aliases[0], command)
+      // What it posts in Discord is not the helper's to change.
+      ? services.commands.updateCommand(id, saved.aliases[0], { ...command, definition: { ...command.definition, discord: saved.definition.discord } })
       : services.commands.addCommand(id, command.aliases, command.definition, command.description, command.allowedRoles, command.isSubcommand)),
   });
   return { ...outcome, corrected: isShared && !!givenRoles };

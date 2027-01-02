@@ -71,6 +71,18 @@ afterEach(() => {
 });
 
 describe('commands', () => {
+  it('warns about a command that posts in a Discord channel that is not connected', async () => {
+    mockSession();
+    const posting = (command: Command, channelName: string): Command => ({ ...command, definition: { ...command.definition, discord: { channelName } } });
+    mockCommands([posting(HOLA, 'clips'), posting(RANGO, 'STREAM')]);
+    network.use(
+      http.get('/api/channels/:channelId/discord', () => HttpResponse.json({ channels: [{ id: 5, name: 'stream' }], shareSummary: false, shareQuiet: false, shareWinners: false })),
+    );
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
+    expect(await screen.findByRole('img', { name: 'The #clips channel is not connected: nothing is posted in Discord.' })).toBeTruthy();
+    expect(screen.getAllByRole('img', { name: /not connected/ })).toHaveLength(1);
+  });
+
   it('inserts the real variable with a button, shows how it reads, and corrects a mistake', async () => {
     mockSession();
     mockCommands();

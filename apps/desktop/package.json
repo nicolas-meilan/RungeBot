@@ -1,7 +1,7 @@
 {
   "name": "@runge-bot/desktop",
   "productName": "RungeBot",
-  "version": "0.8.20",
+  "version": "0.8.21",
   "description": "RungeBot desktop app: the server, the panel, and the overlay in one program.",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
@@ -18,6 +18,7 @@
     "dist:store": "node ../../scripts/dist-desktop.mjs --store"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@runge-bot/contracts": "workspace:*",
     "better-sqlite3": "^13.2.0"
   },
@@ -46,7 +47,8 @@
       "node_modules/better-sqlite3/prebuilds/${platform}-${arch}.node"
     ],
     "asarUnpack": [
-      "node_modules/better-sqlite3/**/*"
+      "node_modules/better-sqlite3/**/*",
+      "node_modules/@napi-rs/**/*"
     ],
     "publish": [
       {

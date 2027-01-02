@@ -18,6 +18,7 @@ import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
 import { GuideHelpLabel, useFirstCreateGuide } from '../FirstCreateGuide';
+import { DiscordWarning } from '../discord/DiscordWarning';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { useResultToast } from '../resultToast';
@@ -206,6 +207,7 @@ const CommandRow = ({ channelId, canExport, command }: { channelId: string; canE
               </Fragment>
             ))}
             {command.isSubcommand && <> <Badge>{t('commands.subcommand')}</Badge></>}
+            <DiscordWarning config={command.definition.discord} />
           </span>
         </td>
         <td data-label={t('commands.columns.response')}>

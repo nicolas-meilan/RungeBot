@@ -909,6 +909,8 @@ export const EVENTS: EventReference[] = [
       { path: 'to_broadcaster_user_name', description: { es: 'El nombre de tu canal, que recibe el raid, como se ve en el chat.', en: 'The name of your channel, which gets the raid, as the chat shows it.' } },
       { path: 'to_broadcaster_user_login', description: { es: 'El usuario de Twitch de tu canal, que recibe el raid, en minúsculas.', en: 'The Twitch login of your channel, which gets the raid, lowercase.' } },
       { path: 'to_broadcaster_user_id', description: { es: 'El ID de Twitch de tu canal, que recibe el raid.', en: 'The Twitch ID of your channel, which gets the raid.' } },
+      { path: 'title', description: { es: 'Su título.', en: 'Its title.' } },
+      { path: 'category_name', description: { es: 'Su categoría o juego.', en: 'Its category.' } },
     ],
   },
   {
@@ -944,6 +946,8 @@ export const EVENTS: EventReference[] = [
       { path: 'started_at', description: { es: 'Cuándo empezó (fecha ISO).', en: 'When it started (ISO date).' } },
       { path: 'type', description: { es: 'El tipo de stream: casi siempre `live`.', en: 'The type of stream: almost always `live`.' } },
       { path: 'id', description: { es: 'El ID del stream.', en: 'The ID of the stream.' } },
+      { path: 'title', description: { es: 'El título.', en: 'The title.' } },
+      { path: 'category_name', description: { es: 'La categoría o juego.', en: 'The category.' } },
       ...CHANNEL_FIELDS,
     ],
   },

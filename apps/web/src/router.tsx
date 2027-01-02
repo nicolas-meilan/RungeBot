@@ -43,6 +43,7 @@ const ListPage = lazyRouteComponent(() => import('./content/lists/ListPage'), 'L
 const VariablesPage = lazyRouteComponent(() => import('./content/variables/VariablesPage'), 'VariablesPage');
 const SettingsPage = lazyRouteComponent(() => import('./channelAdmin/SettingsPage'), 'SettingsPage');
 const AiSettingsPage = lazyRouteComponent(() => import('./channelAdmin/SettingsPage'), 'AiSettingsPage');
+const DiscordPage = lazyRouteComponent(() => import('./channelAdmin/DiscordPage'), 'DiscordPage');
 const OverlayPage = lazyRouteComponent(() => import('./content/overlay/OverlayPage'), 'OverlayPage');
 const GiveawaysPage = lazyRouteComponent(() => import('./content/giveaways/GiveawaysPage'), 'GiveawaysPage');
 const MusicPage = lazyRouteComponent(() => import('./content/music/MusicPage'), 'MusicPage');
@@ -154,6 +155,7 @@ const BroadcasterOnly = ({ children }: { children: ReactNode }) => {
 
 const Variables = () => <BroadcasterOnly><VariablesPage /></BroadcasterOnly>;
 const Settings = () => <BroadcasterOnly><SettingsPage /></BroadcasterOnly>;
+const Discord = () => <BroadcasterOnly><DiscordPage /></BroadcasterOnly>;
 const AiSettings = () => <BroadcasterOnly><AiSettingsPage /></BroadcasterOnly>;
 const Overlay = () => <BroadcasterOnly><OverlayPage /></BroadcasterOnly>;
 const ExportImport = () => <BroadcasterOnly><ExportImportPage /></BroadcasterOnly>;
@@ -201,6 +203,7 @@ const listsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/lis
 const listRoute = createRoute({ getParentRoute: () => channelRoute, path: '/lists/$name', component: ListPage });
 const variablesRoute = createRoute({ getParentRoute: () => channelRoute, path: '/variables', component: Variables });
 const settingsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/settings', component: Settings });
+const discordRoute = createRoute({ getParentRoute: () => channelRoute, path: '/discord', component: Discord });
 const aiSettingsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/ai', component: AiSettings });
 const overlayRoute = createRoute({ getParentRoute: () => channelRoute, path: '/overlay', validateSearch: overlayTrigger, component: Overlay });
 const musicRoute = createRoute({ getParentRoute: () => channelRoute, path: '/music', component: MusicPage });
@@ -225,7 +228,7 @@ const routeTree = rootRoute.addChildren([
     timersRoute, newTimerRoute, editTimerRoute,
     listsRoute, listRoute,
     variablesRoute,
-    botRoute, settingsRoute, aiSettingsRoute, overlayRoute, musicRoute, giveawaysRoute, exportImportRoute,
+    botRoute, settingsRoute, discordRoute, aiSettingsRoute, overlayRoute, musicRoute, giveawaysRoute, exportImportRoute,
   ]),
 ]);
 

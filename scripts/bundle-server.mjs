@@ -15,6 +15,8 @@ const NODE_TARGET = 'node24';
 const EXTERNAL = [
   // Native module: it ships next to the bundle, rebuilt for Electron.
   'better-sqlite3',
+  // Native too: it draws the picture of a stream.
+  '@napi-rs/canvas',
   // Optional packages that Nest, ws, and others load only when installed. None is.
   '@nestjs/microservices',
   '@nestjs/microservices/*',
@@ -31,6 +33,10 @@ const ASSETS = [
   'data',
   path.join('apps', 'web', 'dist'),
   path.join('apps', 'overlay', 'dist'),
+  // The font of the picture of a stream.
+  ...['latin', 'latin-ext'].flatMap((subset) => [400, 600, 700, 800].map((weight) => (
+    path.join('node_modules', '@fontsource', 'inter', 'files', `inter-${subset}-${weight}-normal.woff2`)
+  ))),
 ];
 
 const requireBuilt = async (relative, command) => {

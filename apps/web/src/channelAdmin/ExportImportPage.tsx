@@ -1,12 +1,16 @@
-import { Download, Upload } from 'lucide-react';
+import { Download, TriangleAlert, Upload } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { importSummarySchema, type ImportSummary } from '@runge-bot/contracts/channels';
+import { Link } from '@tanstack/react-router';
+import { z } from 'zod';
+import { commandSchema, importSummarySchema, type ImportSummary } from '@runge-bot/contracts/channels';
 import { apiDownload, apiUpload } from '../api/apiClient';
 import { changedQueriesKey } from '../api/keys';
 import { useCurrentChannel } from '../channel/currentChannel';
-import { channelPath } from '../content/resources';
+import { findDiscordChannel, useDiscord } from '../content/discord/useDiscord';
+import { eventListSchema } from '../content/events/events';
+import { channelPath, useChannelQuery } from '../content/resources';
 import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
 import { cn } from '../ui/cn';
@@ -67,7 +71,7 @@ const SummaryTable = ({ summary }: { summary: ImportSummary }) => {
       <tbody>
         {Object.entries(summary).map(([part, { added, skipped }]) => (
           <tr key={part}>
-            <td data-label={t('data.summary.part')} className="font-medium">{part[0]!.toUpperCase() + part.slice(1)}</td>
+            <td data-label={t('data.summary.part')} className="font-medium">{t(`data.summary.parts.${part}`, { defaultValue: part })}</td>
             <td data-label={t('data.summary.added')} className="text-ok tabular-nums">{added}</td>
             {hasReplaced && <td data-label={t('data.summary.replaced')} className="text-ok tabular-nums">{summary[part as keyof ImportSummary].replaced ?? 0}</td>}
             <td data-label={t('data.summary.skipped')} className="text-fg-muted tabular-nums">{skipped}</td>
@@ -76,6 +80,29 @@ const SummaryTable = ({ summary }: { summary: ImportSummary }) => {
       </tbody>
     </table>
   </div>
+  );
+};
+
+const commandListSchema = z.array(commandSchema);
+
+/** After an import: the Discord channels that commands and events name and are not connected here. */
+const MissingDiscord = () => {
+  const { t, i18n } = useTranslation();
+  const channel = useCurrentChannel();
+  const discord = useDiscord(channel.id);
+  const commands = useChannelQuery(channel.id, 'commands', channelPath(channel.id, 'commands'), commandListSchema);
+  const events = useChannelQuery(channel.id, 'events', channelPath(channel.id, 'events'), eventListSchema);
+  if (!discord.data || !commands.data || !events.data) return null;
+  const missing = [...commands.data.map(({ definition }) => definition.discord), ...events.data.map((event) => event.discord)]
+    .flatMap((config) => (config && !findDiscordChannel(discord.data.channels, config) ? [config.channelName ?? ''] : []));
+  if (!missing.length) return null;
+  const names = [...new Set(missing.filter(Boolean).map((name) => `#${name}`))];
+  return (
+    <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-soft">
+      <TriangleAlert className="size-4 shrink-0 text-warn" aria-hidden />
+      {names.length ? t('discord.missing', { names: new Intl.ListFormat(i18n.language).format(names) }) : t('discord.notConnectedAny')}
+      <Link className="font-semibold text-accent hover:underline" to="/channels/$channelId/discord" params={{ channelId: channel.id }}>{t('ideas.connectDiscord')}</Link>
+    </p>
   );
 };
 
@@ -136,6 +163,7 @@ const ImportCard = () => {
         {importFile.data && (
           <>
             <Success>{t('data.import.done')}</Success>
+            <MissingDiscord />
             <SummaryTable summary={importFile.data} />
           </>
         )}

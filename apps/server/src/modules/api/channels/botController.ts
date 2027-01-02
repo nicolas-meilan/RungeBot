@@ -3,7 +3,6 @@ import {
 } from '@nestjs/common';
 import { ChannelStatus, LoginPermissions, SendMessage, sendMessageSchema } from '@runge-bot/contracts/channels';
 import type { StreamSummaryAnswer } from '@runge-bot/contracts/streamSummary';
-import type { StreamSummary } from '@runge-bot/core/domain/streamSummary';
 import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
 import { sanitizeChatMessageText } from '@runge-bot/core/utils/chatMessage';
 import logger from '@runge-bot/core/utils/logger';
@@ -11,7 +10,7 @@ import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { TwitchUser } from '@runge-bot/core/domain/accounts';
 import type { Services } from '@runge-bot/core/useCases/index';
 import { AccountTokenStore, getScopesForRoles, missingScopes } from '@runge-bot/twitch/auth';
-import { fetchAvatarImages } from '@runge-bot/twitch/avatars';
+import { fetchSummaryPhotos } from '../../../services/summaryPhotos';
 import { LoginFlow } from '@runge-bot/twitch/loginFlow';
 import type { BotControl } from '../../bot/botControl';
 import { ACCOUNT_TOKENS, BOT_CONTROL, REPOSITORIES, SERVICES } from '../../tokens';
@@ -67,14 +66,7 @@ export class BotController {
     const broadcaster = await this.repos.users.getUserByTwitchUsername(channel.name);
     if (!broadcaster) return { summary: null, at: 0, total: 0, photos: {} };
     const answer = await this.services.streamSummary.getAt(channel.databaseId, broadcaster.twitchId, Number(at) || 0);
-    return { ...answer, photos: photos && answer.summary ? await this.readPhotos(channel, answer.summary) : {} };
-  }
-
-  private async readPhotos(channel: PanelChannel, { chatters, winner, requester, raids }: StreamSummary): Promise<Record<string, string>> {
-    const ids = [...chatters.map(({ twitchId }) => twitchId), winner?.twitchId, requester?.twitchId, raids?.top.twitchId];
-    const bot = await this.repos.channels.getChannelBot(channel.name);
-    const accessToken = bot && (await this.tokens.get(bot))?.access_token;
-    return accessToken ? fetchAvatarImages([...new Set(ids.filter((id): id is string => !!id))], accessToken) : {};
+    return { ...answer, photos: photos && answer.summary ? await fetchSummaryPhotos(this.repos, this.tokens, channel.name, answer.summary) : {} };
   }
 
   /** Which accounts of the channel have to log in again to grant the permissions RungeBot asks for today. */

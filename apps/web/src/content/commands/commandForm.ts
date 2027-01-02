@@ -1,5 +1,6 @@
 import type { Command, CreateCommand } from '@runge-bot/contracts/channels';
 import i18n from '../../i18n';
+import { toDiscordConfig, toDiscordForm, type DiscordForm } from '../discord/useDiscord';
 
 export const REQUEST_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 
@@ -37,7 +38,7 @@ export interface Header {
 }
 
 /** A command as its form edits it: text fields, split into the definition on save. */
-export interface CommandForm {
+export interface CommandForm extends DiscordForm {
   aliases: string;
   response: string;
   description: string;
@@ -76,6 +77,7 @@ export const EMPTY_COMMAND_FORM: CommandForm = {
   headers: [],
   body: '',
   requestError: '',
+  ...toDiscordForm(),
 };
 
 export const words = (text: string): string[] => text.split(/[\s,]+/).filter(Boolean);
@@ -84,8 +86,9 @@ export const words = (text: string): string[] => text.split(/[\s,]+/).filter(Boo
  * The arguments of the command: the lowercase {names} of its texts, in the order the engine reads them (a test keeps
  * both equal). Writing one is all it takes to have it.
  */
-export const argumentNames = ({ hasRequest, url, body, response, requestError }: CommandForm): string[] => {
-  const texts = hasRequest ? [url, body, response, requestError] : [response];
+export const argumentNames = ({ hasRequest, url, body, response, requestError, discord, discordMessage }: CommandForm): string[] => {
+  const message = discord ? discordMessage : '';
+  const texts = hasRequest ? [url, body, response, message, requestError] : [response, message];
   return [...new Set(texts.flatMap((text) => [...text.matchAll(/\{([a-z][a-z0-9_]*)\}/g)].map((match) => match[1]!)))];
 };
 
@@ -128,6 +131,7 @@ export const toCommandForm = (command: Command | CreateCommand): CommandForm => 
     headers: Object.entries(request?.headers ?? {}).map(([name, value]) => ({ name, value })),
     body: request?.body === undefined ? '' : JSON.stringify(request.body, null, 2),
     requestError: request?.error ?? '',
+    ...toDiscordForm(definition.discord),
   };
 };
 
@@ -159,6 +163,7 @@ export const toCommandBody = (form: CommandForm): CreateCommand => {
     isSubcommand: form.isSubcommand,
     definition: {
       response: form.response,
+      ...(form.discord ? { discord: toDiscordConfig(form) } : {}),
       ...(argumentSeparator ? { argumentSeparator } : {}),
       ...(optionalArguments.length ? { optionalArguments } : {}),
       ...(form.cooldownSeconds.trim() && Number(form.cooldownSeconds) !== 0 ? { cooldownSeconds: Number(form.cooldownSeconds) } : {}),

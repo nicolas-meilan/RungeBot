@@ -236,3 +236,24 @@
     transform: translate(3px, -7px) scale(1.2);
   }
 }
+
+/* The dialog: as large as the whole image (4:5) allows in this window, which is never cut, with the buttons under it. */
+.summary-dialog {
+  width: min(100% - 2rem, clamp(24rem, (100dvh - 13rem) * 0.8 + 2.5rem, 40rem));
+}
+
+.summary-frame {
+  max-height: calc(100dvh - 13rem);
+}
+
+/* A short window, like the app at its smallest: less around the image, so it is still as large as it can be. */
+@media (max-height: 48rem) {
+  .summary-dialog {
+    max-height: calc(100% - 1rem);
+    padding: 0.75rem;
+  }
+
+  .summary-frame {
+    max-height: calc(100dvh - 10.75rem);
+  }
+}

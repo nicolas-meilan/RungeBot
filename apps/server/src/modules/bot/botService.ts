@@ -5,6 +5,7 @@ import type { Telemetry } from '@runge-bot/core/domain/telemetry';
 import logger from '@runge-bot/core/utils/logger';
 import type { AccountTokenStore } from '@runge-bot/twitch/auth';
 import { BotSupervisor } from '../../runtime/botSupervisor';
+import { createSummarySharer } from '../../services/discordSummary';
 import { BotEventsServer } from '../../services/botEvents';
 import { EventBus } from '../../services/eventBus';
 import { ChatAnnouncer } from '../../services/chatAnnouncer';
@@ -26,6 +27,7 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
   private stopListening: (() => void) | undefined;
   private readonly liveChannels = new Set<number>();
   private stopWatchingLive: (() => void) | undefined;
+  private summaries: ReturnType<typeof createSummarySharer> | undefined;
 
   constructor(
     @Inject(REPOSITORIES) private readonly repos: Repositories,
@@ -73,6 +75,8 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
       },
     });
     this.supervisor = supervisor;
+    this.summaries = createSummarySharer({ repos: this.repos, tokens: this.tokens });
+    this.summaries.start();
     this.chatAnnouncer.useVoice((channelId, message) => supervisor.say(channelId, message));
     this.stopWatchingLive = this.usage.watchLiveChannels(() => supervisor.liveChannelIds());
     // Twitch rejected an account's tokens (they were deleted): its channels stop until it logs in again.
@@ -121,6 +125,8 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
     this.stopListening = undefined;
     this.stopWatchingLive?.();
     this.stopWatchingLive = undefined;
+    await this.summaries?.stop();
+    this.summaries = undefined;
     await supervisor?.stop();
   }
 }

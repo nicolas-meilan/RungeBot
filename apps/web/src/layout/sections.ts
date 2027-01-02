@@ -18,8 +18,8 @@ export interface Section {
 }
 
 /**
- * The sections of a channel, in menu order; a line separates each group. Home is the channel's page. Private
- * variables and export and import are tabs of Settings (channelAdmin/SettingsTabs).
+ * The sections of a channel, in menu order; a line separates each group. Home is the channel's page. Discord,
+ * private variables and export and import are tabs of Settings (channelAdmin/SettingsTabs).
  */
 export const SECTIONS: Section[] = [
   { labelKey: 'sections.home', path: '', group: 1 },
@@ -33,7 +33,7 @@ export const SECTIONS: Section[] = [
   { labelKey: 'sections.giveaways', path: '/giveaways', group: 2 },
   { labelKey: 'sections.ai', path: '/ai', group: 3, broadcasterOnly: true },
   { labelKey: 'sections.bot', path: '/bot', group: 3, broadcasterOnly: true },
-  { labelKey: 'sections.settings', path: '/settings', group: 3, broadcasterOnly: true, tabs: ['/variables', '/data'] },
+  { labelKey: 'sections.settings', path: '/settings', group: 3, broadcasterOnly: true, tabs: ['/discord', '/variables', '/data'] },
 ];
 
 export const sectionsFor = (access: ChannelAccess): Section[] => SECTIONS.filter((section) => (

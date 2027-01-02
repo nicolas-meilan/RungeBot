@@ -167,7 +167,7 @@ ${eventLines()}
 
 ## Import file
 
-A JSON object; every section is optional: \`commands\`, \`reactions\`, \`events\`, \`timers\`, \`lists\`, \`overlay\`, \`music\`, \`settings\` (leave it out). By default an import only adds what is missing; the panel can also replace commands with the same alias. "Replace everything" deletes the rest of the channel: warn about it.
+A JSON object; every section is optional: \`commands\`, \`reactions\`, \`events\`, \`timers\`, \`lists\`, \`overlay\`, \`music\`, \`settings\` (leave it out). By default an import only adds what is missing; the panel can also replace same-alias commands. "Replace everything" deletes the rest of the channel: warn about it.
 
 - Names (aliases, lists, timers): a-z, 0-9, _. Aliases go without \`!\` and cannot be built-in: ${builtins()}; nor, while Music is on, ${MUSIC_NAMES.join(', ')}; nor the command to join a giveaway that goes on. Every item but lists takes an optional \`description\`.
 - commands: \`allowedRoles\` any of ${COMMAND_ROLES.join(', ')} (BASIC = everyone, the default; [] = only the broadcaster; each role counts alone, so list VIP and MOD for both). \`isSubcommand\`: true if only other actions call it. \`response\` up to 4000 characters, \`cooldownSeconds\` 1-86400. Values for when nothing is typed: \`"defaults":[{"targetField":"$arguments","lookupValues":["VOID_ARGUMENTS"],"values":{"<argument>":"..."}}]\` with every required argument.

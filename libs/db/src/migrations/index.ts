@@ -37,6 +37,7 @@ import { commandCounterMigration } from './035_command_counter';
 import { timerMinChatLinesMigration } from './036_timer_min_chat_lines';
 import { streamSummaryMigration } from './037_stream_summary';
 import { streamHistoryMigration } from './038_stream_history';
+import { discordMigration } from './040_discord';
 import { overlayUsedMigration } from './039_overlay_used';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
@@ -86,4 +87,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '037_stream_summary': streamSummaryMigration,
   '038_stream_history': streamHistoryMigration,
   '039_overlay_used': overlayUsedMigration,
+  '040_discord': discordMigration,
 };

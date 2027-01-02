@@ -58,6 +58,7 @@ const CHATTERS = { count: 3, username: ['bruno', 'kiara', 'lunita'], displayName
 const DATA_SAMPLES: Record<string, string> = {
   user_name: 'Lunita', user_login: 'lunita', from_broadcaster_user_name: 'Kiara', from_broadcaster_user_login: 'kiara',
   viewers: '25', bits: '100', total: '5', cumulative_total: '12', tier: '1000', message: 'Hola a todos', user_input: 'Hola a todos',
+  broadcaster_user_name: 'TuCanal', broadcaster_user_login: 'tucanal',
   title: 'Jugando un rato', category_name: 'Just Chatting', 'reward.title': 'Saludo', 'reward.cost': '500', 'reward.prompt': 'Saludo', language: 'es',
 };
 

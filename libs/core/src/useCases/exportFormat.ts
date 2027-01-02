@@ -29,6 +29,9 @@ import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup, sanitizeC
 import { MAX_LIST_EXPIRATION_MINUTES, normalizeChatListItem, validateChatListName } from './lists';
 import { MUSIC_PROVIDERS } from '../services/music/providers';
 import { fitMusicLayout, validateMusicLayout, validateMusicSettings } from './music';
+import type { DiscordConfig } from '../domain/discord';
+import { validateDiscordConfig } from '../services/chatCommandExecutor';
+import { normalizeDiscordConfig, portableDiscordConfig } from './discord';
 import { normalizeReactionText } from '../services/reactionMatcher';
 import { DEFAULT_REACTION_COOLDOWN_SECONDS, normalizeReactionPhrases, validateReactionCooldown, validateReactionTexts } from './reactions';
 import { normalizeChatTimerName, parseChatTimerChatLines, parseChatTimerMinutes, validateChatTimerTexts } from './timers';
@@ -151,7 +154,12 @@ const parseCommand = (entry: unknown, seenAliases: Set<string>, permissions: Com
     }
     const rawDefinition = entry.definition as ChatCommandDefinition;
     validateChatCommandDefinition(rawDefinition);
-    const definition = { ...rawDefinition, response: sanitizeChatMessageText(rawDefinition.response).trim() };
+    const definition = {
+      ...rawDefinition,
+      response: sanitizeChatMessageText(rawDefinition.response).trim(),
+      // A channel the file names would be another one here.
+      ...(rawDefinition.discord ? { discord: portableDiscordConfig(normalizeDiscordConfig(rawDefinition.discord)) } : {}),
+    };
     const defaults = asArray(entry.defaults, 'defaults').map((value) => parseCommandDefault(value, definition));
 
     return {
@@ -181,13 +189,15 @@ const parseEvent = (entry: unknown, seen: Set<string>): ExportedEvent => {
   const eventKey = normalizeChatEventKey(sanitizeChatMessageText(entry.eventKey));
   const action = sanitizeChatMessageText(entry.action).trim();
   const description = sanitizeChatMessageText(entry.description || '').trim();
-  if (!eventKey || eventKey.length > 120 || !action || action.length > 4_000 || description.length > 500) {
+  const discord = isRecord(entry.discord) ? portableDiscordConfig(normalizeDiscordConfig(entry.discord as DiscordConfig)) : undefined;
+  if (discord) validateDiscordConfig(discord);
+  if (!eventKey || eventKey.length > 120 || (!action && !discord?.message) || action.length > 4_000 || description.length > 500) {
     throw new Error(`Event "${entry.eventKey}" exceeds the allowed lengths.`);
   }
   const key = `${entry.sourceType}:${eventKey}`;
   if (seen.has(key)) throw new Error(`Event "${eventKey}" is repeated.`);
   seen.add(key);
-  return { sourceType: entry.sourceType, eventKey, action, description };
+  return { sourceType: entry.sourceType, eventKey, action, description, ...(discord ? { discord } : {}) };
 };
 
 const parseReaction = (entry: unknown, seen: Set<string>): ExportedReaction => {

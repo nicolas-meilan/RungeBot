@@ -1,3 +1,4 @@
+import type { DiscordConfig } from './discord';
 import type { UserRole } from '../actions/userRoles';
 import type { ChatEventSourceType } from '../configuration/chatEvents';
 import type { ChatCommandDefinition } from '../services/chatCommandExecutor';
@@ -33,6 +34,7 @@ export type ExportedEvent = {
   eventKey: string;
   action: string;
   description: string;
+  discord?: DiscordConfig;
 };
 
 export type ExportedReaction = {

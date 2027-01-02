@@ -15,11 +15,11 @@ const EVENT_FIELDS: Record<string, readonly string[]> = {
   ongift: [...USER_FIELDS, 'total', 'tier', 'cumulative_total', 'is_anonymous'],
   onbits: [...USER_FIELDS, 'bits', 'message', 'is_anonymous'],
   onraid: [
-    'from_broadcaster_user_name', 'from_broadcaster_user_login', 'from_broadcaster_user_id', 'viewers',
+    'from_broadcaster_user_name', 'from_broadcaster_user_login', 'from_broadcaster_user_id', 'viewers', 'title', 'category_name',
     'to_broadcaster_user_name', 'to_broadcaster_user_login', 'to_broadcaster_user_id',
   ],
   onchannelupdate: [...CHANNEL_FIELDS, 'title', 'category_name', 'category_id', 'language', 'content_classification_labels'],
-  onstreamonline: [...CHANNEL_FIELDS, 'started_at', 'type', 'id'],
+  onstreamonline: [...CHANNEL_FIELDS, 'started_at', 'type', 'id', 'title', 'category_name'],
   onstreamoffline: [...CHANNEL_FIELDS, 'id'],
 };
 

@@ -49,7 +49,7 @@ describe('channel layout', () => {
     mockStatus();
     renderApp('/channels/00000000-0000-4000-8000-000000000001/variables');
     const tabs = within(await screen.findByRole('navigation', { name: 'Settings' }));
-    expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['General', 'Private variables', 'Export & import']);
+    expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['General', 'Discord', 'Private variables', 'Export & import']);
     expect(tabs.getByRole('link', { name: 'Private variables' }).getAttribute('aria-current')).toBe('page');
     const menu = within(screen.getByRole('navigation', { name: 'Panel' }));
     expect(menu.getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page');

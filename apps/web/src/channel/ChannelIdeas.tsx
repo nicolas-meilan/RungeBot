@@ -1,8 +1,9 @@
 import {
   Bell, CalendarDays, ChevronLeft, ChevronRight, Clapperboard, Clock, Dices, Eye, Film, Gamepad2, Hand, Heart,
-  Megaphone, MessageCircle, Moon, Plus, Sparkles, Tag, Trophy, Type, Users, type LucideIcon,
+  Megaphone, MessageCircle, Moon, Plus, Send, Sparkles, Tag, Trophy, Type, Users, type LucideIcon,
 } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { overlaySchema } from '@runge-bot/contracts/channels';
 import type { PanelChannel } from '@runge-bot/contracts/session';
@@ -11,8 +12,9 @@ import { twitchPreset } from '../content/commands/twitchPresets';
 import { BrowserSource } from '../content/overlay/BrowserSource';
 import { channelPath, useChannelQuery } from '../content/resources';
 import { useResultToast } from '../content/resultToast';
-import { Button } from '../ui/Button';
+import { Button, buttonVariants } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
+import { Skeleton } from '../ui/Skeleton';
 import { cn } from '../ui/cn';
 import { useToast } from '../ui/Toast';
 import { trackPanelEvent } from '../telemetry/telemetryClient';
@@ -24,13 +26,14 @@ const COLORS: Record<Idea['kind'], { chip: string; glow: string }> = {
   event: { chip: 'bg-ok-soft text-ok', glow: 'from-ok/16' },
   alert: { chip: 'bg-warn-soft text-warn', glow: 'from-warn/16' },
   reaction: { chip: 'bg-chat/15 text-chat', glow: 'from-chat/16' },
+  discord: { chip: 'bg-sky-400/15 text-sky-400', glow: 'from-sky-400/16' },
 };
 
 const COMMAND_ICONS: Record<Extract<Idea, { kind: 'command' }>['id'], LucideIcon> = {
   followage: Heart, uptime: Clock, clip: Clapperboard, shoutout: Megaphone, title: Type, category: Tag, followers: Users,
   'account-age': CalendarDays, 'top-clip': Trophy, 'last-vod': Film, viewers: Eye, playing: Gamepad2, dice: Dices, lurk: Moon,
 };
-const KIND_ICONS = { event: MessageCircle, alert: Bell, reaction: Hand } as const;
+const KIND_ICONS = { event: MessageCircle, alert: Bell, reaction: Hand, discord: Send } as const;
 
 const iconOf = (idea: Idea): LucideIcon => (idea.kind === 'command' ? COMMAND_ICONS[idea.id] : KIND_ICONS[idea.kind]);
 
@@ -57,6 +60,7 @@ export const useIdeaText = () => {
     }
     if (idea.kind === 'event') return { title: t(`eventPresets.${idea.id}.title`), description: t(`eventPresets.${idea.id}.description`) };
     if (idea.kind === 'reaction') return { title: t('ideas.greeting.title'), description: t('ideas.greeting.description') };
+    if (idea.kind === 'discord') return { title: t(`ideas.discord.${idea.id}.title`), description: t(`ideas.discord.${idea.id}.description`) };
     return { title: t(`ideas.alerts.${idea.id}.title`), description: t(`ideas.alerts.${idea.id}.description`) };
   };
 };
@@ -93,7 +97,27 @@ export const ChannelIdeas = ({ channel }: { channel: PanelChannel }) => {
   const [order] = useState(() => orderedIdeas(`${channel.id}:${new Date().toDateString()}`));
   const { showToast } = useToast();
 
-  if (!ideas.loaded) return null;
+  if (!ideas.loaded) {
+    // With a failed read there is nothing to offer; the home says nothing of it.
+    if (ideas.error) return null;
+    return (
+      <Card>
+        <CardHeader id="ideas-title" title={t('ideas.title')} description={t('ideas.description')} icon={<Sparkles aria-hidden />} />
+        <div role="status" className={cn('grid gap-3', COLUMNS[perPage - 1])}>
+          <span className="sr-only">{t('common.loading')}</span>
+          {Array.from({ length: perPage }, (_, index) => (
+            <div key={index} className="flex flex-col items-center gap-2 rounded-xl border border-line bg-raised p-4">
+              <Skeleton className="size-12 rounded-full" />
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-3 w-full" />
+              <Skeleton className="h-3 w-2/3" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          ))}
+        </div>
+      </Card>
+    );
+  }
   const visible = order.filter(ideas.available);
   if (!visible.length && !showObs) return null;
 
@@ -150,13 +174,19 @@ export const ChannelIdeas = ({ channel }: { channel: PanelChannel }) => {
                   <p className="m-0 flex-1 text-xs leading-relaxed text-fg-muted">
                     <strong className="font-semibold text-fg-soft">{t(`ideas.kinds.${idea.kind}`)}.</strong> {description}
                   </p>
-                  <Button
-                    variant="secondary" size="sm" className="w-full" aria-label={`${t('ideas.add')}: ${title}`}
-                    disabled={adding !== undefined} onClick={() => void add(idea)}
-                  >
-                    <Plus aria-hidden />
-                    {adding === key ? t('ideas.adding') : t('ideas.add')}
-                  </Button>
+                  {idea.kind === 'discord' && !ideas.discordConnected ? (
+                    <Link className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'w-full')} to="/channels/$channelId/discord" params={{ channelId: channel.id }}>
+                      <Send aria-hidden />{t('ideas.connectDiscord')}
+                    </Link>
+                  ) : (
+                    <Button
+                      variant="secondary" size="sm" className="w-full" aria-label={`${t('ideas.add')}: ${title}`}
+                      disabled={adding !== undefined} onClick={() => void add(idea)}
+                    >
+                      <Plus aria-hidden />
+                      {adding === key ? t('ideas.adding') : t('ideas.add')}
+                    </Button>
+                  )}
                 </li>
               );
             })}

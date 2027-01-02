@@ -98,6 +98,16 @@ export const en: Messages = {
         joined: 'Done, @MateoGG, you are number 4',
         caption: 'Same app, same commands: only the linked account changes.',
       },
+      discord: {
+        title: 'Your Twitch stream, in your Discord too',
+        guide: 'How to connect it to Discord',
+        text: 'RungeBot posts in your Discord when you go live, your clips, whatever you choose from your commands and events, and the picture with the stream summary. No bot to invite: you paste a link from your channel.',
+        ticks: ['Any command or event can post there, with its own message', 'The stream summary goes out by itself when you finish'],
+        channel: 'stream',
+        live: '@everyone 🔴 I am live! Road to Diamond (VALORANT)',
+        clip: '🎬 New clip by MateoGG: clips.twitch.tv/…',
+        summary: '📊 That was the stream',
+      },
       lists: {
         title: 'Queues, counters, and rankings without spreadsheets',
         guide: 'How to make a death counter',
@@ -321,7 +331,7 @@ export const en: Messages = {
   privacy: {
     title: 'Privacy policy',
     description: 'What the RungeBot app stores, what it sends and to whom, and what this website collects.',
-    updated: 'Last updated: December 27, 2026',
+    updated: 'Last updated: January 2, 2027',
     intro: 'RungeBot is a chat bot and OBS overlay that you run on your own computer. This page explains what the desktop app stores, who it connects to, and what this website collects. In short: your data stays on your computer. The RungeBot project only receives anonymous usage statistics and error reports, which never include your Twitch accounts, your chat, or your settings, and which you can turn off.',
     sections: [
       {
@@ -331,7 +341,7 @@ export const en: Messages = {
         ],
         items: [
           'Your Twitch accounts (the broadcaster and the bot): ID, login, and their access tokens. Tokens are encrypted with AES-256-GCM, and the key is protected by your operating system.',
-          'What you set up: commands, events, timers, lists, variables (encrypted too), the overlay, and the files you upload to it. If you turn on song requests, also the queue, with who asked for each song, your playlist, and your YouTube key (encrypted). Of your giveaways: the prize, the winner, and how many people took part in the last 50, and of the last one, who took part (Twitch name, ID, and avatar).',
+          'What you set up: commands, events, timers, lists, variables (encrypted too), the overlay, and the files you upload to it. If you turn on song requests, also the queue, with who asked for each song, your playlist, and your YouTube key (encrypted). If you connect Discord, the addresses of your channels (encrypted). Of your giveaways: the prize, the winner, and how many people took part in the last 50, and of the last one, who took part (Twitch name, ID, and avatar).',
           'Of your last 30 streams, to make their summaries: when each started and ended; the names and Twitch IDs of who wrote in the chat, asked for songs, won a giveaway, or raided you, with how many messages, songs, or viewers; and how many new followers and subs there were. Never what anyone wrote.',
           'Panel sessions, a log file, and a daily backup of the database (the last 7 are kept).',
         ],
@@ -380,6 +390,7 @@ export const en: Messages = {
           'The addresses you put in your commands, events, and timers, and the AI server you set up, if any. They get what you configure, and their own policies apply.',
           'YouTube, and Spotify when a link is from there, only if you use song requests: see the next section.',
           'This site, rungebot.app: the list of the giveaway battles comes from here, and so do the pages that show the battles and the ready-made alerts. The battles open in the overlay on your computer, which gives them the names, the avatars, and the prize right there, and they send them to nobody. The avatars and the clips come from Twitch.',
+          'Discord, only if you connect it: see the section about it.',
           'OBS, on your own computer, to show the overlay.',
         ],
       },
@@ -388,6 +399,13 @@ export const en: Messages = {
         paragraphs: [
           'Song requests are off until you turn them on. They use YouTube API Services: the overlay plays each song in YouTube\'s own player, RungeBot asks YouTube for the title of a link and sends it the name of a song, and its artists when it knows them, to search for it (with your YouTube key, if you save one), and the panel asks its player for the videos of a playlist you import; if the player gives none, RungeBot asks YouTube for that list, sending it only the playlist. If a link is from Spotify, RungeBot asks Spotify for the title, the artists, and the length of that song or playlist. Neither YouTube nor Spotify gets who asked for a song. YouTube\'s player may use cookies and collects data as it does on any site.',
           'What YouTube does with that data is in the Google Privacy Policy: https://policies.google.com/privacy. You can delete your key in Music, and revoke it in your Google account.',
+        ],
+      },
+      {
+        title: 'Discord',
+        paragraphs: [
+          'Discord is off until you paste the webhook address of a channel. RungeBot then sends it only what you set it to post: the messages of the commands and events you mark, which can carry the names of viewers and what they wrote, the announcement of a giveaway winner (name, avatar, and prize), and the picture of the stream summary, with the numbers of the stream and the names and avatars of the viewers in it. RungeBot reads nothing from Discord.',
+          'Removing a channel in Settings deletes its address; you can also delete the webhook in Discord. What Discord does with the messages is in its privacy policy: https://discord.com/privacy.',
         ],
       },
       {
@@ -436,7 +454,7 @@ export const en: Messages = {
   terms: {
     title: 'Terms of use',
     description: 'The terms under which RungeBot is offered.',
-    updated: 'Last updated: December 27, 2026',
+    updated: 'Last updated: January 2, 2027',
     intro: 'These terms cover the RungeBot app and this website. Each account accepts them, together with the privacy policy, the first time it opens the panel; by using RungeBot, you accept them.',
     sections: [
       {

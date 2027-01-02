@@ -1,23 +1,27 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Copy, Download, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Copy, Download, X } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { streamSummarySchema, type StreamSummary } from '@runge-bot/contracts/streamSummary';
-import { apiRequest } from '../api/apiClient';
+import { IMAGE_HEIGHT, IMAGE_WIDTH, summaryTexts, summarySky, type NameSpot, type Sprite } from '@runge-bot/contracts/streamSummaryImage';
+import { apiRequest, apiSend } from '../api/apiClient';
 import { channelKey } from '../api/keys';
+import { useDiscord } from '../content/discord/useDiscord';
 import { saveFile } from '../content/exportArchive';
 import { useResultToast } from '../content/resultToast';
-import i18n from '../i18n';
+import i18n, { currentLanguage, type Language } from '../i18n';
 import { trackPanelEvent, usePanelTelemetryActive } from '../telemetry/telemetryClient';
-import { Button } from '../ui/Button';
+import { DiscordIcon } from '../ui/DiscordIcon';
+import { Button, buttonVariants } from '../ui/Button';
 import { cn } from '../ui/cn';
 import { Skeleton } from '../ui/Skeleton';
 import goldLogo from './goldLogo.png';
 import trophy from './trophy.png';
 import { useChannelStatus } from './useChannelStatus';
 import './streamSummary.css';
-import { drawStreamSummary, IMAGE_HEIGHT, IMAGE_WIDTH, loadSummaryImages, NUMBER_COLORS, summarySky, type NameSpot, type Sprite, type SummaryTexts, type TextPart } from './streamSummaryImage';
+import { drawStreamSummary, loadSummaryImages } from './streamSummaryImage';
 
 /** The end of a stream is noticed within this time while the panel is open. */
 const REFRESH_MS = 30_000;
@@ -36,52 +40,6 @@ const streamLength = (minutes: number): string => (
     : i18n.t('streamSummary.hours', { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
 );
 
-/** A text cut so its numbers, found in this order, get their colors. */
-const colored = (text: string, numbers: [string, string][]): TextPart[] => {
-  const parts: TextPart[] = [];
-  let rest = text;
-  for (const [number, color] of numbers) {
-    const at = rest.indexOf(number);
-    if (at < 0) continue;
-    parts.push({ text: rest.slice(0, at) }, { text: number, color });
-    rest = rest.slice(at + number.length);
-  }
-  return [...parts, { text: rest }].filter((part) => part.text);
-};
-
-const summaryTexts = (summary: StreamSummary, channelName: string): SummaryTexts => {
-  const { messages, people, followers, subs, winner, giveaways, requester, raids } = summary;
-  const number = (value: number) => value.toLocaleString(i18n.language, { useGrouping: true });
-  const messagesText = (count: number) => i18n.t('streamSummary.image.messages', { count, number: number(count) });
-  const day = new Date(summary.startedAt).toLocaleDateString(i18n.language, { day: 'numeric', month: 'long' });
-  const [before, after = ''] = i18n.t('streamSummary.image.channel', { channel: '\n' }).split('\n');
-  return {
-    date: i18n.t('streamSummary.image.date', { day, length: streamLength(minutesOf(summary)) }),
-    title: i18n.t('streamSummary.image.title'),
-    channel: { before, name: channelName, after },
-    news: [
-      ...(subs ? colored(`+${i18n.t('streamSummary.image.subs', { count: subs })}   `, [[`+${subs}`, NUMBER_COLORS.subs]]) : []),
-      ...(followers ? colored(`+${i18n.t('streamSummary.image.followers', { count: followers })}`, [[`+${followers}`, NUMBER_COLORS.followers]]) : []),
-    ],
-    activity: messages ? colored(
-      i18n.t('streamSummary.image.activity', { messages: messagesText(messages), people: i18n.t('streamSummary.image.people', { count: people }) }),
-      [[number(messages), NUMBER_COLORS.messages], [String(people), NUMBER_COLORS.people]],
-    ) : [],
-    messages: messagesText,
-    winner: {
-      label: i18n.t('streamSummary.image.winner'),
-      detail: winner ? `${winner.prize} · ${giveaways > 1
-        ? i18n.t('streamSummary.image.giveaways', { count: giveaways })
-        : i18n.t('streamSummary.image.entrants', { count: winner.people })}` : '',
-    },
-    requester: { label: i18n.t('streamSummary.image.requester'), detail: i18n.t('streamSummary.image.songs', { count: requester?.songs ?? 0 }) },
-    raids: {
-      label: i18n.t('streamSummary.image.raids', { count: raids?.count ?? 0 }),
-      detail: raids ? i18n.t(raids.count > 1 ? 'streamSummary.image.biggestRaid' : 'streamSummary.image.raid', { count: raids.top.viewers }) : '',
-    },
-  };
-};
-
 interface Drawn {
   /** The image in two layers, without the parts that move: the sky, and what is on it. */
   sky: string;
@@ -92,14 +50,16 @@ interface Drawn {
 }
 
 /** Draws the image to save, the same one without its moving parts, and each of those parts on its own. */
+const toPng = (canvas: HTMLCanvasElement) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+
 const draw = async (summary: StreamSummary, channelName: string, photos: Record<string, string>): Promise<Drawn | undefined> => {
-  const texts = summaryTexts(summary, channelName);
+  const texts = summaryTexts(summary, channelName, currentLanguage());
   const images = await loadSummaryImages(photos);
   const [full, sky, front] = [0, 1, 2].map(() => document.createElement('canvas'));
   const { sprites } = drawStreamSummary(full, summary, texts, images);
   drawStreamSummary(sky, summary, texts, images, 'sky');
   const { name } = drawStreamSummary(front, summary, texts, images, 'front');
-  const blob = await new Promise<Blob | null>((resolve) => full.toBlob(resolve, 'image/png'));
+  const blob = await toPng(full);
   if (!blob) return undefined;
   return {
     blob,
@@ -114,6 +74,20 @@ const draw = async (summary: StreamSummary, channelName: string, photos: Record<
       return { ...sprite, url: part.toDataURL('image/png') };
     }),
   };
+};
+
+/** Posts the picture of a stream in Discord, drawn in the language chosen for it, which may not be the panel's. */
+const shareToDiscord = async (
+  channelId: string, channelName: string, summary: StreamSummary, photos: Record<string, string>, drawn: Blob, language: Language,
+): Promise<void> => {
+  let picture = drawn;
+  if (language !== currentLanguage()) {
+    const canvas = document.createElement('canvas');
+    drawStreamSummary(canvas, summary, summaryTexts(summary, channelName, language), await loadSummaryImages(photos));
+    picture = await toPng(canvas) ?? drawn;
+  }
+  const message = i18n.t('discord.summaryMessage', { lng: language });
+  await apiSend(`/api/channels/${channelId}/discord/summary?stream=${summary.startedAt}&message=${encodeURIComponent(message)}`, picture);
 };
 
 const percent = (value: number, total: number): string => `${(value / total) * 100}%`;
@@ -202,7 +176,10 @@ const PictureSkeleton = () => {
 /** What the dialog shows while open: it goes through the finished streams, and closing it drops everything. */
 const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; channelName: string; how: OpenedBy }) => {
   const { t, i18n: { language } } = useTranslation();
-  const { failed } = useResultToast();
+  const { report, failed } = useResultToast();
+  const discord = useDiscord(channelId);
+  const [sharing, setSharing] = useState(false);
+  const [sharedImage, setSharedImage] = useState<Blob>();
   const [at, setAt] = useState(0);
   const [result, setResult] = useState<{ from: unknown; drawn: Drawn }>();
   const [copiedImage, setCopiedImage] = useState<Blob>();
@@ -259,6 +236,21 @@ const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; cha
     }
   };
 
+  const copied = !!drawn && copiedImage === drawn.blob;
+  const shared = !!drawn && sharedImage === drawn.blob;
+  // With automatic sharing there is nothing to press.
+  const connected = !!discord.data?.channels.length;
+  const showShare = !!discord.data && (!connected || !discord.data.shareSummary);
+  const share = async () => {
+    if (!drawn || !summary) return;
+    setSharing(true);
+    await report(shareToDiscord(channelId, channelName, summary, query.data?.photos ?? {}, drawn.blob, discord.data?.language ?? currentLanguage()).then(() => {
+      setSharedImage(drawn.blob);
+      trackPanelEvent('stream_summary_shared');
+    }), t('discord.summarySent'));
+    setSharing(false);
+  };
+
   const arrow = (older: boolean) => total > 1 && (
     <Button
       variant="secondary"
@@ -278,7 +270,7 @@ const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; cha
   );
 
   return (
-    <>
+    <div>
       <div className="flex items-start justify-between gap-3">
         <Dialog.Title className="m-0 text-lg font-semibold text-fg">{t('streamSummary.greeting')}</Dialog.Title>
         <Dialog.Close asChild><Button variant="ghost" size="iconSm" aria-label={t('common.close')}><X aria-hidden /></Button></Dialog.Close>
@@ -287,20 +279,31 @@ const SummaryViewer = ({ channelId, channelName, how }: { channelId: string; cha
         {t('streamSummary.invite')}
         {total > 1 && <span className="tabular-nums"> · {t('streamSummary.position', { position: total - at, total })}</span>}
       </Dialog.Description>
-      <div className="relative aspect-[4/5] max-h-[62vh] w-full">
+      <div className="summary-frame relative aspect-[4/5] w-full">
         {drawn ? <Picture drawn={drawn} /> : !query.isError && <PictureSkeleton />}
         {arrow(true)}
         {arrow(false)}
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <Button variant="primary" disabled={!drawn || !summary} onClick={save}>
-          <Download aria-hidden />{t('streamSummary.save')}
+      <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2">
+        <Button variant="primary" aria-label={t('streamSummary.save')} title={t('streamSummary.save')} disabled={!drawn || !summary} onClick={save}>
+          <Download aria-hidden />
         </Button>
-        <Button variant="secondary" disabled={!drawn} onClick={() => void copy()}>
-          <Copy aria-hidden />{drawn && copiedImage === drawn.blob ? t('streamSummary.copied') : t('streamSummary.copy')}
+        <Button variant="secondary" aria-label={copied ? t('streamSummary.copied') : t('streamSummary.copy')} title={copied ? t('streamSummary.copied') : t('streamSummary.copy')} disabled={!drawn} onClick={() => void copy()}>
+          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
         </Button>
+        {showShare && (connected ? (
+          <Button variant="secondary" aria-label={shared ? t('discord.summaryShared') : t('discord.shareOne')} title={shared ? t('discord.summaryShared') : t('discord.shareOne')} disabled={!drawn || !summary || sharing} onClick={() => void share()}>
+            {shared ? <Check aria-hidden /> : <DiscordIcon />}
+          </Button>
+        ) : (
+          <Dialog.Close asChild>
+            <Link className={buttonVariants({ variant: 'secondary' })} aria-label={t('discord.shareOne')} title={t('discord.shareOne')} to="/channels/$channelId/discord" params={{ channelId }}>
+              <DiscordIcon />
+            </Link>
+          </Dialog.Close>
+        ))}
       </div>
-    </>
+    </div>
   );
 };
 
@@ -360,7 +363,7 @@ const Summary = ({ channelId, channelName, children }: { channelId: string; chan
       <Dialog.Root open={open !== false} onOpenChange={(next) => { if (!next) setOpen(false); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />
-          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-pop outline-none">
+          <Dialog.Content className="summary-dialog fixed top-1/2 left-1/2 z-50 max-h-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-pop outline-none">
             {open && <SummaryViewer channelId={channelId} channelName={channelName} how={open} />}
           </Dialog.Content>
         </Dialog.Portal>

@@ -48,6 +48,8 @@ interface ChannelStage {
 
 export interface GiveawayStageOptions {
   announce?: (channelId: number, message: string) => void;
+  /** Somebody won, and the overlay has shown it. */
+  won?: (channelId: number, giveaway: Giveaway) => void;
   /** Something the panel shows changed. */
   onChange?: (channelId: number) => void;
   /** The music of the channel stops for the battle, and goes on after it. */
@@ -259,12 +261,17 @@ export class GiveawayStage implements OverlayListener {
     const key = current && this.keyOf(current);
     if (key === channel.told) return;
     channel.told = key;
-    const message = current && describeGiveawayPhase(current);
+    if (!current) return;
+    const message = describeGiveawayPhase(current);
     if (!message) return;
+    const say = () => {
+      this.options.announce?.(channelId, message);
+      if (current.phase === 'won') this.options.won?.(channelId, current);
+    };
     // The chat hears who won when the overlay shows it, not while the last blow is in the air.
     const wait = current.phase === 'won' && current.crySeconds && current.battle ? CRY_BLOW_SECONDS * 1000 : 0;
-    if (!wait) this.options.announce?.(channelId, message);
-    else channel.voice = setTimeout(() => this.options.announce?.(channelId, message), wait);
+    if (!wait) say();
+    else channel.voice = setTimeout(say, wait);
   }
 
   /** From the fight until the victory ended, or until a rematch or the end of the giveaway after a defeat, whose page has music of its own. */

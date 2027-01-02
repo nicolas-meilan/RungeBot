@@ -24,6 +24,7 @@ import { BotController } from './channels/botController';
 import { ChannelController } from './channels/channelController';
 import { CommandsController } from './channels/commandsController';
 import { TemplatesController } from './channels/templatesController';
+import { DiscordController } from './channels/discordController';
 import { EventsController } from './channels/eventsController';
 import { GiveawaysController } from './channels/giveawaysController';
 import { ListsController } from './channels/listsController';
@@ -64,7 +65,7 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
     HealthController, AuthController, DeviceLoginController, SessionController, OverlayController, OverlayAssetController,
     OverlayPanelController,
     CommandsController, TemplatesController, ReactionsController, EventsController, TimersController, ListsController, VariablesController, SettingsController,
-    ChannelController, BotController, AiHelperController, MusicController, GiveawaysController,
+    DiscordController, ChannelController, BotController, AiHelperController, MusicController, GiveawaysController,
   ],
   providers: [
     OverlayEventsGateway,
