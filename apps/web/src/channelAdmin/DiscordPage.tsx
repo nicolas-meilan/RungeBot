@@ -4,7 +4,8 @@ import { Link } from '@tanstack/react-router';
 import { Hash, Send, SquareTerminal, Zap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { currentLanguage, isLanguage, LANGUAGE_NAMES, LANGUAGES } from '../i18n';
+import { currentLanguage } from '../i18n';
+import { LanguageSelect } from '../i18n/LanguageSelect';
 import { z } from 'zod';
 import { apiRequest } from '../api/apiClient';
 import { useCurrentChannel } from '../channel/currentChannel';
@@ -242,18 +243,15 @@ export const DiscordPage = () => {
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <label htmlFor="discord-language" className="text-sm font-semibold text-fg">{t('discord.language')}</label>
+                    <p className="m-0 text-sm font-semibold text-fg">{t('discord.language')}</p>
                     <p className="mt-0.5 mb-0 text-xs text-fg-muted">{t('discord.languageHint')}</p>
                   </div>
-                  <div className="w-44">
-                    <Select
-                      id="discord-language"
-                      value={discord.data.language ?? currentLanguage()}
-                      disabled={write.isPending}
-                      onValueChange={(language) => { if (isLanguage(language)) save({ language }); }}
-                      options={LANGUAGES.map((language) => ({ value: language, label: LANGUAGE_NAMES[language] }))}
-                    />
-                  </div>
+                  <LanguageSelect
+                    className="w-40"
+                    ariaLabel={t('discord.language')}
+                    value={discord.data.language ?? currentLanguage()}
+                    onValueChange={(language) => save({ language })}
+                  />
                 </div>
                 <Announcements discord={discord.data} saving={write.isPending} onSave={save} />
                 <Uses channelId={channel.id} channels={channels} />
