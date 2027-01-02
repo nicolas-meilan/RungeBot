@@ -113,11 +113,11 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
             onFix={(text) => set('action', text)}
           />
           <DiscordFields form={form} onChange={(field, value) => set(field, value as never)} contexts={['event']} eventVariables={eventVariables} preview={{ kind: 'event', text: form.discordMessage, eventKey: (eventKey ?? reward.trim().toLowerCase()) || 'onpowerup' }} />
-          <Field label={t('eventEditor.cooldown')} htmlFor={`${id}-cooldown`} hint={t(eventKey === 'onstreamonline' ? 'eventEditor.cooldownStartHint' : 'eventEditor.cooldownHint')}>
-            <Input id={`${id}-cooldown`} type="number" min={0} max={86400} step={1} placeholder="0" value={cooldownSeconds} onChange={(change) => set('cooldownSeconds', change.target.value)} />
-          </Field>
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
             <Input id={`${id}-description`} value={description} onChange={(change) => set('description', change.target.value)} />
+          </Field>
+          <Field label={t('eventEditor.cooldown')} htmlFor={`${id}-cooldown`} hint={t(eventKey === 'onstreamonline' ? 'eventEditor.cooldownStartHint' : 'eventEditor.cooldownHint')}>
+            <Input className="max-w-32" id={`${id}-cooldown`} type="number" min={0} max={86400} step={1} placeholder="0" value={cooldownSeconds} onChange={(change) => set('cooldownSeconds', change.target.value)} />
           </Field>
           <FormActions>
             <Button type="submit" variant="primary" disabled={save.isPending} data-first-create={firstCreate.active ? 'events-save' : undefined}>{t('common.save')}</Button>
