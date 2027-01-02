@@ -11,6 +11,7 @@ import { apiRequest } from '../../api/apiClient';
 import { channelResourceKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
+import { SaveBar } from '../../ui/SaveBar';
 import { allowNextUnsavedNavigation, UnsavedChangesGuard } from '../../ui/UnsavedChangesGuard';
 import { Card, CardHeader } from '../../ui/Card';
 import { cn } from '../../ui/cn';
@@ -322,10 +323,9 @@ const CommandFormView = ({ commandId, stored, initial, submitLabel, onSave, onEr
         </AdvancedSection>
       </Card>
 
-      {/* Only the button floats: what is beside it can still be seen and clicked. Where the AI helper's button would cover it, it makes room for it. */}
-      <div className="pointer-events-none sticky bottom-4 z-10 flex justify-end max-[1760px]:mr-(--helper-space,0px)">
-        <Button type="submit" variant="primary" className="pointer-events-auto shadow-pop" disabled={saving} data-first-create="commands-save">{submitLabel}</Button>
-      </div>
+      <SaveBar dirty={dirty}>
+        <Button type="submit" variant="primary" disabled={saving} data-first-create="commands-save">{submitLabel}</Button>
+      </SaveBar>
       </form>
     </div>
   );

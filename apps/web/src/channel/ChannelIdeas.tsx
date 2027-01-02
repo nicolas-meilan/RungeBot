@@ -22,7 +22,7 @@ import { ideaKey, orderedIdeas, useChannelIdeas, type Idea } from './ideas';
 
 /** The color of each kind of idea: its icon's chip and the glow on top of its tile. */
 const COLORS: Record<Idea['kind'], { chip: string; glow: string }> = {
-  command: { chip: 'bg-accent-soft text-accent', glow: 'from-accent/18' },
+  command: { chip: 'bg-command/15 text-command', glow: 'from-command/16' },
   event: { chip: 'bg-ok-soft text-ok', glow: 'from-ok/16' },
   alert: { chip: 'bg-warn-soft text-warn', glow: 'from-warn/16' },
   reaction: { chip: 'bg-chat/15 text-chat', glow: 'from-chat/16' },

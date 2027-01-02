@@ -16,7 +16,8 @@ export const createDiscordRepository = (db: Database): DiscordRepository => {
       ...(row?.language ? { language: row.language } : {}),
       ...(row?.summary_channel ? { summaryChannelId: row.summary_channel } : {}),
       ...(row?.summary_message ? { summaryMessage: row.summary_message } : {}),
-      ...(row?.winner_message ? { winnerMessage: row.winner_message } : {}),
+      // Empty is a choice of its own (only the picture); never written means RungeBot's message.
+      ...(typeof row?.winner_message === 'string' ? { winnerMessage: row.winner_message } : {}),
       ...(row?.winner_channel ? { winnerChannelId: row.winner_channel } : {}),
     };
   };
@@ -66,7 +67,7 @@ export const createDiscordRepository = (db: Database): DiscordRepository => {
         share_summary: Number(next.shareSummary), shared_stream: next.sharedStream ?? null, language: next.language ?? null,
         summary_channel: next.summaryChannelId ?? null, share_winners: Number(next.shareWinners),
         share_quiet: Number(next.shareQuiet), summary_message: next.summaryMessage?.trim() || null,
-        winner_message: next.winnerMessage?.trim() || null, winner_channel: next.winnerChannelId ?? null,
+        winner_message: next.winnerMessage?.trim() ?? null, winner_channel: next.winnerChannelId ?? null,
       };
       await kysely.insertInto('discord_settings').values({ user_id: channelId, ...values })
         .onConflict((conflict) => conflict.column('user_id').doUpdateSet(values)).execute();
