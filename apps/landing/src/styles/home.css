@@ -556,6 +556,57 @@
     background: var(--color-accent-soft);
   }
 
+  /* The stream summary, hovering over a patch of its own light. */
+  .summary-float {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    padding: 26px 0 58px;
+  }
+
+  .summary-float img {
+    position: relative;
+    z-index: 1;
+    width: min(370px, 80%);
+    height: auto;
+    border-radius: 20px;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
+    box-shadow: 0 0 40px color-mix(in srgb, var(--color-accent-strong) 25%, transparent);
+    animation: hover 6s ease-in-out infinite;
+  }
+
+  .summary-float::after {
+    content: '';
+    position: absolute;
+    bottom: 12px;
+    width: min(300px, 64%);
+    height: 30px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #8f6bffb3, #8f6bff33 60%, transparent);
+    filter: blur(7px);
+    animation: hover-shadow 6s ease-in-out infinite;
+  }
+
+  @keyframes hover {
+    50% {
+      transform: translateY(-12px);
+    }
+  }
+
+  @keyframes hover-shadow {
+    50% {
+      transform: scale(0.86);
+      opacity: 0.7;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .summary-float img,
+    .summary-float::after {
+      animation: none;
+    }
+  }
+
   /* The bot name example: each new name pops in (scripts/home.ts sets .live). */
   .bot-name [data-bot-name] {
     display: inline-block;
